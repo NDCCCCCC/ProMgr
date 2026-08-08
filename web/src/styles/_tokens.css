@@ -97,6 +97,17 @@
   --kpi-seg-2: #E69D00; /* amber-orange — at limit */
   --kpi-seg-3: #C8362A; /* red — over limit (UI-SPEC ansi-red-500) */
   --kpi-seg-4: #A02B22; /* deep red — severe overflow (UI-SPEC ansi-red-700) */
+
+  /* ============================================================
+   * Phase 4 04-03 append —— Element Plus 组件 token 覆盖（UI-SPEC §10.1）
+   * 走 EP 全局 CSS 变量路由（不引 SCSS），与 02-03 单一机制一致。
+   * ============================================================ */
+  --el-progress-bar-color: var(--copper-500); /* 上传进度条 fill —— copper accent */
+  --el-progress-bar-fill-color: var(--copper-500);
+  --el-progress-bar-stroke-color: var(--ansi-grey-300); /* 进度条 track */
+  --el-upload__tip-color: var(--ansi-grey-700); /* el-upload 提示文字 */
+  --el-table-v2-fixed-left-shadow: 0 2px 6px rgba(27, 33, 43, 0.08);
+  --el-table-v2-fixed-right-shadow: 0 2px 6px rgba(27, 33, 43, 0.08);
 }
 
 /* ============================================================

@@ -1,0 +1,69 @@
+// ECharts 主题注册（04-03 Task 2a，UI-SPEC §3.4）。
+//
+// tree-shakeable 入口：echarts/core + 显式 use([GraphChart, ...components, CanvasRenderer])。
+// **禁 import * from 'echarts'**（PITFALLS §tree-shake）。
+// 主题消费 _tokens.css 的 ANSI 安全色 + copper accent（与 02-03 视觉语言一致）。
+import * as echarts from 'echarts/core'
+import { GraphChart } from 'echarts/charts'
+import { TitleComponent, TooltipComponent, LegendComponent, ToolboxComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+
+echarts.use([GraphChart, TitleComponent, TooltipComponent, LegendComponent, ToolboxComponent, CanvasRenderer])
+
+let registered = false
+
+// readToken 从 :root 读 CSS 变量，缺省回退以保证 SSR/无样式环境不崩。
+function readToken(name: string, fallback: string): string {
+  if (typeof window === 'undefined') return fallback
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return v || fallback
+}
+
+// registerParchmentTheme 注册 'parchment' 主题（力导向图用，UI-SPEC §3.4 + §0.2 anti-patterns）。
+// force 参数：repulsion 200 / gravity 0.05 / edgeLength 80 / friction 0.3（UI-SPEC §0.2 锁定）。
+// draggable:false / roam:true / rotateEnable:false（UI-SPEC §0.2）。
+export function registerParchmentTheme(): void {
+  if (registered) return
+  const copper = readToken('--copper-500', '#b87333')
+  const steel700 = readToken('--ansi-grey-700', '#374151')
+  const steel900 = readToken('--ansi-grey-900', '#111827')
+  const green = readToken('--ansi-green-700', '#316335')
+  const blue = readToken('--ansi-blue-700', '#2E5980')
+  const amber = readToken('--ansi-amber-600', '#7A5A12')
+  const red = readToken('--ansi-red-700', '#A02B22')
+  const grey = readToken('--ansi-grey-500', '#6B7280')
+
+  echarts.registerTheme('parchment', {
+    color: [copper, green, blue, amber, red, steel700, grey],
+    backgroundColor: 'transparent',
+    textStyle: {
+      fontFamily: readToken('--font-sans', 'IBM Plex Sans, sans-serif'),
+      color: steel900,
+    },
+    title: { textStyle: { color: steel900 }, subtextStyle: { color: steel700 } },
+    legend: { textStyle: { color: steel700 } },
+    tooltip: {
+      backgroundColor: steel900,
+      textStyle: { color: '#fff' },
+      borderColor: copper,
+    },
+    graph: {
+      roam: true,
+      draggable: false,
+      rotateEnable: false,
+      layout: 'force',
+      force: {
+        repulsion: 200,
+        gravity: 0.05,
+        edgeLength: 80,
+        friction: 0.3,
+      },
+      label: { show: true, color: steel900, fontSize: 11 },
+      lineStyle: { color: steel700, width: 1, curveness: 0.1 },
+      emphasis: { focus: 'adjacency', lineStyle: { width: 2 } },
+    },
+  })
+  registered = true
+}
+
+export default echarts
