@@ -9,7 +9,9 @@ const auth = useAuthStore()
 const menus = [
   { path: '/dashboard', title: '总览', icon: 'House', perm: '' },
   { path: '/products', title: '产品型号', icon: 'Goods', perm: 'product:read' },
-  { path: '/batches', title: '试制批次', icon: 'Box', perm: 'batch:read' }
+  { path: '/batches', title: '试制批次', icon: 'Box', perm: 'batch:read' },
+  // Phase 4 04-03 append：物料优选库 nav 项（D-27：仅 append，不改 Phase 2 menus 段）
+  { path: '/materials', title: '物料优选库', icon: 'Box', perm: 'material:read' },
 ]
 
 function onLogout() {

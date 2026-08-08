@@ -54,6 +54,37 @@ const routes: RouteRecordRaw[] = [
         name: 'batch-detail',
         component: () => import('@/views/BatchDetailView.vue'),
         meta: { title: '批次详情', perm: 'batch:detail' }
+      },
+      // Phase 4 04-03 append：物料优选库路由（D-27：仅 append，不改 Phase 1/2 路由）
+      {
+        path: 'materials',
+        name: 'materials',
+        component: () => import('@/views/MaterialListView.vue'),
+        meta: { title: '物料优选库', perm: 'material:read' }
+      },
+      {
+        path: 'materials/new',
+        name: 'material-new',
+        component: () => import('@/views/MaterialFormView.vue'),
+        meta: { title: '新增物料', perm: 'material:write' }
+      },
+      {
+        path: 'materials/:id/edit',
+        name: 'material-edit',
+        component: () => import('@/views/MaterialFormView.vue'),
+        meta: { title: '编辑物料', perm: 'material:write' }
+      },
+      {
+        path: 'materials/:id',
+        name: 'material-detail',
+        component: () => import('@/views/MaterialDetailView.vue'),
+        meta: { title: '物料详情', perm: 'material:read' }
+      },
+      {
+        path: 'attachments',
+        name: 'attachments',
+        component: () => import('@/views/attachment/AttachmentManager.vue'),
+        meta: { title: '附件管理', perm: 'attachment:gc' }
       }
     ]
   },
