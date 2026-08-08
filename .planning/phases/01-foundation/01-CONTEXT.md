@@ -95,6 +95,13 @@ Downstream agents MUST read these before planning or implementing.
 - **物料 DSL 筛选语法（Phase 4）**：本阶段不需要讨论
 - **鱼骨图 SVG（Phase 5）**：本阶段不需要讨论
 
+## Planning Confirmations (2026-08-08)
+
+- 依赖锁定稳定兼容线：GORM `v1.25.9`（不使用不存在的 `v1.25.12`）、Pinia `2.3.x`、Vite `6.x`；不追最新 major。
+- Phase 1 采用精简 MVP：不加入 ESLint/Prettier、Vitest、godotenv；环境变量使用 Go stdlib，优先 service 层测试。
+- handler 使用 `auth.go`/`product.go`/`batch.go` 轻量文件；service 按 auth/product/batch 分包；Swagger 描述中文、Tags 英文；Batch detail 使用真实 COUNT 聚合，空批次返回 0。
+- 演示种子保留 admin/tester1/tester2/viewer 与默认密码 `123456`；D-20 的 4 个 `BoardColumn` + 8 个 `TestTask` 在 Phase 1 种入，LTB 物料种子延后 Phase 4。
+
 ---
 *Phase: 1-Foundation*
 *Context gathered: 2026-08-08*

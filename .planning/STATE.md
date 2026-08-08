@@ -1,3 +1,17 @@
+---
+gsd_state_version: 1.0
+milestone: v1.0
+milestone_name: milestone
+status: unknown
+last_updated: "2026-08-08T02:40:40.266Z"
+progress:
+  total_phases: 8
+  completed_phases: 0
+  total_plans: 3
+  completed_plans: 0
+  percent: 0
+---
+
 # Project State — ProMgr
 
 ## Project Reference
@@ -12,9 +26,12 @@
 
 ## Current Position
 
-- **Phase**: 1 (Foundation) — pending
-- **Plan**: TBD
-- **Status**: Roadmap drafted, awaiting approval
+Phase: 01 (foundation) — EXECUTING
+Plan: 1 of 3
+
+- **Phase**: 1 (Foundation) — planned
+- **Plan**: 01-01 → 01-02 → 01-03 (3 waves)
+- **Status**: Plan verified; ready for execution
 - **Progress bar**: [░░░░░░░░░░] 0% (0/7 phases complete)
 
 ---
@@ -34,6 +51,7 @@
 ## Accumulated Context
 
 ### Architectural invariants locked at Phase 1 (non-negotiable)
+
 1. Route order: API → Swagger → `/uploads` → `/assets` → NoRoute (guards `/api/*` JSON 404)
 2. `//go:embed all:web/dist` + `fs.Sub` for SPA fallback
 3. SQLite DSN: `?_journal_mode=WAL&_busy_timeout=5000&_foreign_keys=on&_synchronous=NORMAL&_txlock=immediate` + `SetMaxOpenConns(8)`
@@ -42,6 +60,7 @@
 6. Enum reservations: `lifecycle` includes **LTB**; NCR state machine includes **Pending Disposition**
 
 ### Decisions (carry-over from PROJECT.md)
+
 - `glebarez/sqlite` (pure-Go) over `mattn/go-sqlite3` (cgo) — keeps cross-compile
 - `is_blocked` as orthogonal dimension (not 4th column state) — avoids state-machine explosion
 - `is_terminal` for analytics (not column name) — semantic/UI decoupling
@@ -51,18 +70,22 @@
 - Double-ended RBAC (frontend `v-perm` + backend service-layer check) — security posture
 
 ### Domain terms (must remain correct)
+
 8D · 5M1E · 5Why · WIP · EVT/DVT/PVT/MP · AVL · NRND · **LTB** · EOL · NCR · ICA · PCA · SIP · USL/LSL · Pareto · FMEA · 控制计划 · 让步接收
 
 ### Terminology corrections (from research, already in REQUIREMENTS.md)
+
 - `lifecycle` 增 LTB
 - NCR 状态机增 Pending Disposition
 - D5/D6 保持分立 (PCA ≠ 效果验证)
 - D8 经典定义"团队祝贺"；本系统以"结案+沉淀"实现并在 README 说明
 
 ### Out of scope (locked)
+
 Docker/K8s · 真实 ERP/MES · MySQL 生产部署 · 移动端 · 多租户 · WebSocket 多人协作 · i18n · 完整 PPAP/APQP · FMEA 编辑器 · 完整 SPC
 
 ### Reduction order if behind schedule
+
 1. DATA-04/05 Mock ERP/MES
 2. ANLY-06 相似案例推荐
 3. MAT-08 关系图谱
@@ -74,6 +97,7 @@ Docker/K8s · 真实 ERP/MES · MySQL 生产部署 · 移动端 · 多租户 · 
 **绝不削减**: FOUND-*、PROD-*、BOARD-01~08、INSP-*、NCR-01~09、RPT-01~03、ANLY-01
 
 ### Open questions for plan-phase
+
 - `vue-pdf-embed` worker/CSP surface — Phase 4/6 spike needed
 - SheetJS 0.18.5 vs 0.20.x — pin before Phase 4
 - cron `next_run_at` first-execution semantics — Phase 6
@@ -81,17 +105,19 @@ Docker/K8s · 真实 ERP/MES · MySQL 生产部署 · 移动端 · 多租户 · 
 - GORM `AutoMigrate` rename behavior with corrected enums — Phase 1 smoke
 
 ### Todos
-- [ ] User approves ROADMAP.md
-- [ ] Phase 1 Plan: project skeleton + embed + DB smoke + JWT/RBAC + Product/Batch CRUD + Swagger
+
+- [ ] Execute Phase 1 plans in order: 01-01 → 01-02 → 01-03
 - [ ] Phase 1 smoke: `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build` must pass on D1
+- [ ] Complete human verification checkpoints for embed/SPA/RBAC/Product/Batch UI
 
 ### Blockers
+
 None.
 
 ---
 
 ## Session Continuity
 
-- **Last action**: Roadmap drafted from REQUIREMENTS.md (86 reqs) + research/SUMMARY.md (7-phase breakdown)
-- **Next action**: Await user approval → `/gsd:plan-phase 1`
-- **Resume point**: Read `D:\code\ClaudeCode\ProMgr\.planning\ROADMAP.md` to restart
+- **Last action**: Phase 1 research completed; three execution plans generated and goal-backward verified PASS
+- **Next action**: `/gsd:execute-phase 1`
+- **Resume point**: Read `D:\code\ClaudeCode\ProMgr\.planning\phases\01-foundation\01-01-PLAN.md` to start Wave 1

@@ -32,7 +32,11 @@
   3. 用户可创建/编辑/停用产品型号，并在产品下创建试制批次、选择 EVT/DVT/PVT/MP 阶段门与计划起止（PROD-01, PROD-02）
   4. 首次启动自动建表与种子数据，单二进制启动后即可访问前端深链接（如 `/products/3` 刷新不 404）；`/api/*` 404 返回 JSON（FOUND-03, FOUND-04, FOUND-05）
   5. `CGO_ENABLED=0` 从 Windows 交叉编译出 linux/amd64 可执行文件，Swagger 暴露所有接口（FOUND-09, FOUND-10）
-**Plans**: TBD
+**Plans**: 3 plans
+**Plan list**:
+- [ ] 01-01-PLAN.md — 工程骨架与数据底座（Go module + 20+ schema + AutoMigrate + embed + SPA fallback + 6-pragma DSN + 种子 + CGO 交叉编译 smoke）
+- [ ] 01-02-PLAN.md — 鉴权骨架 + 前端骨架 + Swagger（JWT + RBAC + Actor 注入 + 路由守卫 + v-perm + login/me handler + swag init）
+- [ ] 01-03-PLAN.md — Product/Batch 业务闭环（service + handler + 列表分页 + 详情聚合 0 值 + 角色矩阵 + UI + README）
 **UI hint**: yes
 
 ### Phase 2: Board

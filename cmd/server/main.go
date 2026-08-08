@@ -28,6 +28,8 @@ import (
 	"github.com/CPIC/promgr/internal/config"
 	"github.com/CPIC/promgr/internal/db"
 	"github.com/CPIC/promgr/internal/handler"
+	"github.com/CPIC/promgr/internal/middleware"
+	"github.com/CPIC/promgr/internal/service/auth"
 )
 
 // @title       ProMgr API
@@ -67,16 +69,23 @@ func run(cfg config.Config) error {
 	}
 	slog.Info("bootstrap done", "seed_inserted", seedStats.Inserted, "seed_skipped", seedStats.Skipped)
 
-	// —— 3. 前端 dist ——
+	// —— 3. 装配 service（含 Actor 缓存预热）——
+	authSvc := auth.NewService(gdb, []byte(cfg.JWTSecret))
+	if err := middleware.LoadActorCache(gdb); err != nil {
+		return fmt.Errorf("load actor cache: %w", err)
+	}
+	api := handler.NewAPI(authSvc)
+
+	// —— 4. 前端 dist ——
 	dist, err := promgr.Dist()
 	if err != nil {
 		return fmt.Errorf("embed dist: %w", err)
 	}
 
-	// —— 4. 路由 ——
-	r := handler.NewRouter(dist)
+	// —— 5. 路由 ——
+	r := handler.NewRouter(dist, authSvc, api)
 
-	// —— 5. HTTP 服务 + 优雅停机 ——
+	// —— 6. HTTP 服务 + 优雅停机 ——
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
 		Handler:           r,
