@@ -30,6 +30,8 @@ import (
 	"github.com/CPIC/promgr/internal/service/auth"
 	"github.com/CPIC/promgr/internal/service/batch"
 	"github.com/CPIC/promgr/internal/service/board"
+	"github.com/CPIC/promgr/internal/service/columnscheme"
+	"github.com/CPIC/promgr/internal/service/material"
 	"github.com/CPIC/promgr/internal/service/product"
 )
 
@@ -85,10 +87,13 @@ func run(cfg config.Config) error {
 		Column: board.NewColumnService(gdb),
 		Task:   board.NewTaskService(gdb),
 	}
+	// Phase 4 append（D-27：仅 append，不改 Phase 1/2 装配顺序）
+	materialSvc := material.NewService(gdb)
+	columnSchemeSvc := columnscheme.NewService(gdb)
 	if err := middleware.LoadActorCache(gdb); err != nil {
 		return fmt.Errorf("load actor cache: %w", err)
 	}
-	api := handler.NewAPI(authSvc, productSvc, batchSvc, boardAgg)
+	api := handler.NewAPI(authSvc, productSvc, batchSvc, boardAgg, materialSvc, columnSchemeSvc)
 
 	// —— 4. 前端 dist ——
 	dist, err := promgr.Dist()

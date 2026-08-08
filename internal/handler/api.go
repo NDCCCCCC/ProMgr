@@ -5,6 +5,8 @@ import (
 	"github.com/CPIC/promgr/internal/service/auth"
 	"github.com/CPIC/promgr/internal/service/batch"
 	"github.com/CPIC/promgr/internal/service/board"
+	"github.com/CPIC/promgr/internal/service/columnscheme"
+	"github.com/CPIC/promgr/internal/service/material"
 	"github.com/CPIC/promgr/internal/service/product"
 )
 
@@ -21,20 +23,32 @@ type BoardAggregate struct {
 
 // API 是所有 HTTP handler 的聚合根。
 type API struct {
-	Auth    *auth.Service
-	Product *product.Service
-	Batch   *batch.Service
-	Board   *BoardAggregate
+	Auth         *auth.Service
+	Product      *product.Service
+	Batch        *batch.Service
+	Board        *BoardAggregate
+	Material     *material.Service      // Phase 4 append（D-27：仅 append）
+	ColumnScheme *columnscheme.Service  // Phase 4 append（D-27：仅 append）
 }
 
 // NewAPI 构造 API 聚合根。
 //
-// Phase 2 起 board 参数必填；Phase 1 兼容路径（router_test.go 传 nil）保留 nil-check。
-func NewAPI(authSvc *auth.Service, productSvc *product.Service, batchSvc *batch.Service, boardAgg *BoardAggregate) *API {
+// Phase 4 append：materialSvc / columnSchemeSvc 追加在末尾（D-27：不改 Phase 1/2 参数顺序）。
+// router_test.go 用 nil 兼容路径仍保留（构造时 nil-safe，handler 不被路由挂载即可）。
+func NewAPI(
+	authSvc *auth.Service,
+	productSvc *product.Service,
+	batchSvc *batch.Service,
+	boardAgg *BoardAggregate,
+	materialSvc *material.Service,
+	columnSchemeSvc *columnscheme.Service,
+) *API {
 	return &API{
-		Auth:    authSvc,
-		Product: productSvc,
-		Batch:   batchSvc,
-		Board:   boardAgg,
+		Auth:         authSvc,
+		Product:      productSvc,
+		Batch:        batchSvc,
+		Board:        boardAgg,
+		Material:     materialSvc,
+		ColumnScheme: columnSchemeSvc,
 	}
 }

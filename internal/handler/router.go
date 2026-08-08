@@ -114,6 +114,35 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API) *gin.Engine {
 				middleware.RequirePerm(model.PermBoardTaskDelete),
 				api.HandleDeleteTask)
 		}
+
+		// —— Materials（Phase 4 MAT-01/04/05；5 endpoints；suppliers/alts/graph 属 04-02）——
+		materials := v1.Group("/materials", middleware.JWT(authSvc))
+		{
+			materials.GET("",
+				middleware.RequirePerm(model.PermMaterialRead),
+				api.HandleListMaterials)
+			materials.POST("",
+				middleware.RequirePerm(model.PermMaterialWrite),
+				api.HandleCreateMaterial)
+			materials.GET("/:id",
+				middleware.RequirePerm(model.PermMaterialRead),
+				api.HandleGetMaterial)
+			materials.PUT("/:id",
+				middleware.RequirePerm(model.PermMaterialWrite),
+				api.HandleUpdateMaterial)
+			materials.DELETE("/:id",
+				middleware.RequirePerm(model.PermMaterialDelete),
+				api.HandleDeleteMaterial)
+		}
+
+		// —— Column Schemes（Phase 4 MAT-02/03；3 endpoints；path-level 仅 JWT，
+		//    service 层校 scheme.UserID == actor.UserID ownership，admin 不豁免 D-22）——
+		colSchemes := v1.Group("/users/me/column-schemes", middleware.JWT(authSvc))
+		{
+			colSchemes.GET("", api.HandleListColumnSchemes)
+			colSchemes.POST("", api.HandleSaveColumnScheme)
+			colSchemes.DELETE("/:id", api.HandleDeleteColumnScheme)
+		}
 	}
 
 	// —— 2. /swagger —— OpenAPI UI ——

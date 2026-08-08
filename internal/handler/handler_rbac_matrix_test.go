@@ -24,6 +24,8 @@ import (
 	"github.com/CPIC/promgr/internal/service/auth"
 	"github.com/CPIC/promgr/internal/service/batch"
 	boardsvc "github.com/CPIC/promgr/internal/service/board"
+	"github.com/CPIC/promgr/internal/service/columnscheme"
+	"github.com/CPIC/promgr/internal/service/material"
 	"github.com/CPIC/promgr/internal/service/product"
 )
 
@@ -52,7 +54,10 @@ func newMatrixRouter(t *testing.T, gdb *gorm.DB) (*gin.Engine, *auth.Service, st
 		Column: boardsvc.NewColumnService(gdb),
 		Task:   boardsvc.NewTaskService(gdb),
 	}
-	api := NewAPI(authSvc, product.NewService(gdb), batch.NewService(gdb), boardAgg)
+	api := NewAPI(
+		authSvc, product.NewService(gdb), batch.NewService(gdb), boardAgg,
+		material.NewService(gdb), columnscheme.NewService(gdb),
+	)
 	r := NewRouter(nil, authSvc, api) // nil dist = SPA fallback 503（不会测这条）
 
 	adminTok, _ := authSvc.IssueToken(userIDByName(t, gdb, "admin"), model.RoleAdmin)
