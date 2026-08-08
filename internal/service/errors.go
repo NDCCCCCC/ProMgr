@@ -12,30 +12,34 @@ import "errors"
 
 // 业务错误码（与 handler.APIError.code 字段约定一致）。
 const (
-	CodeUnauthorized      = 10001
-	CodeForbidden         = 10002
-	CodeValidation        = 10003
-	CodeNotFound          = 10004
-	CodeConflict          = 10005
-	CodeProductInactive   = 10010
-	CodeCodeExists        = 10011
-	CodeStageGateBlocked  = 10012
-	CodeWipLimitExceeded  = 10013
-	CodeReportTemplateOld = 10020
+	CodeUnauthorized         = 10001
+	CodeForbidden            = 10002
+	CodeValidation           = 10003
+	CodeNotFound             = 10004
+	CodeConflict             = 10005
+	CodeProductInactive      = 10010
+	CodeCodeExists           = 10011
+	CodeStageGateBlocked     = 10012
+	CodeWipLimitExceeded     = 10013
+	CodeBlocked              = 10014 // D-16：阻塞工单不可移动（业务错误信封，HTTP 200 + code=10014）
+	CodeInvalidBlockReason   = 10015 // 阻塞原因不在白名单（含 reason=other 但 note 为空）
+	CodeReportTemplateOld    = 10020
 )
 
 // 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
 var (
-	ErrUnauthorized      = BusinessError{Code: CodeUnauthorized, Msg: "未登录或登录已过期"}
-	ErrForbidden         = BusinessError{Code: CodeForbidden, Msg: "无权限"}
-	ErrValidation        = BusinessError{Code: CodeValidation, Msg: "请求参数校验失败"}
-	ErrNotFound          = BusinessError{Code: CodeNotFound, Msg: "资源不存在"}
-	ErrConflict          = BusinessError{Code: CodeConflict, Msg: "数据冲突"}
-	ErrProductInactive   = BusinessError{Code: CodeProductInactive, Msg: "产品已停用，无法继续操作"}
-	ErrCodeExists        = BusinessError{Code: CodeCodeExists, Msg: "业务编码已存在"}
-	ErrStageGateBlocked  = BusinessError{Code: CodeStageGateBlocked, Msg: "当前阶段门未通过，禁止进入下一阶段"}
-	ErrWipLimitExceeded  = BusinessError{Code: CodeWipLimitExceeded, Msg: "列在制品数量已达上限"}
-	ErrReportTemplateOld = BusinessError{Code: CodeReportTemplateOld, Msg: "模板版本已过期，请刷新后重试"}
+	ErrUnauthorized        = BusinessError{Code: CodeUnauthorized, Msg: "未登录或登录已过期"}
+	ErrForbidden           = BusinessError{Code: CodeForbidden, Msg: "无权限"}
+	ErrValidation          = BusinessError{Code: CodeValidation, Msg: "请求参数校验失败"}
+	ErrNotFound            = BusinessError{Code: CodeNotFound, Msg: "资源不存在"}
+	ErrConflict            = BusinessError{Code: CodeConflict, Msg: "数据冲突"}
+	ErrProductInactive     = BusinessError{Code: CodeProductInactive, Msg: "产品已停用，无法继续操作"}
+	ErrCodeExists          = BusinessError{Code: CodeCodeExists, Msg: "业务编码已存在"}
+	ErrStageGateBlocked    = BusinessError{Code: CodeStageGateBlocked, Msg: "当前阶段门未通过，禁止进入下一阶段"}
+	ErrWipLimitExceeded    = BusinessError{Code: CodeWipLimitExceeded, Msg: "列在制品数量已达上限"}
+	ErrBlocked             = BusinessError{Code: CodeBlocked, Msg: "阻塞工单不可移动"}
+	ErrInvalidBlockReason  = BusinessError{Code: CodeInvalidBlockReason, Msg: "阻塞原因无效"}
+	ErrReportTemplateOld   = BusinessError{Code: CodeReportTemplateOld, Msg: "模板版本已过期，请刷新后重试"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。

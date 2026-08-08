@@ -53,4 +53,7 @@ type Deps struct {
 	Auth    any // *auth.Service — 用 any 避免 service 包导入 auth 子包破坏分层
 	Product any // *product.Service
 	Batch   any // *batch.Service
+	// Phase 2：看板聚合根。handler 用 *handler.BoardAggregate（board 包的三个 service
+	// 聚合体）；这里仍用 any 避免 service 包反向依赖 handler 或 board 子包。
+	Board any
 }

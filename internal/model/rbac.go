@@ -2,7 +2,7 @@ package model
 
 // 权限码常量（D-10）。权限码入库，运行时中间件 RequirePerm 查表判权。
 //
-// Phase 1 只落 8 个基础码；后续阶段（看板 / 检验 / NCR / 物料 / 报表）按需扩展。
+// Phase 1 只落 8 个基础码；Phase 2 追加 6 个看板权限码。
 const (
 	PermUserRead          = "user:read"
 	PermUserWrite         = "user:write"
@@ -12,9 +12,21 @@ const (
 	PermBatchRead         = "batch:read"
 	PermBatchWrite        = "batch:write"
 	PermBatchDetail       = "batch:detail"
+
+	// Phase 2 看板（BOARD-01 ~ BOARD-12，D-17/D-18 双端 RBAC）。
+	// 顺序约定：追加在末尾，不插中间——Phase 1 测试假设顺序不变。
+	PermBoardRead         = "board:read"          // 全员（含 viewer）：看板读
+	PermBoardColumnWrite  = "board:column:write"  // admin：列 CRUD（create+update 合并）
+	PermBoardColumnDelete = "board:column:delete" // admin：删列（事务迁移）
+	PermBoardTaskWrite    = "board:task:write"    // admin+tester：工单 CRUD（create+update 合并）
+	PermBoardTaskMove     = "board:task:move"     // admin+tester：拖拽（+ service ownership）
+	PermBoardTaskDelete   = "board:task:delete"   // admin+tester：删工单
 )
 
-// AllPermCodes 是 Phase 1 的全量权限码清单，seed 与测试共用同一份真相源。
+// AllPermCodes 是全量权限码清单，seed 与测试共用同一份真相源。
+//
+// 注意（D-21 seed 幂等）：新权限码必须 append 到末尾，**不能**插中间——
+// 否则可能让旧库按位置缓存的测试断言失效。Phase 2 的 6 个看板码严格追加在 Phase 1 8 个之后。
 var AllPermCodes = []string{
 	PermUserRead,
 	PermUserWrite,
@@ -24,6 +36,13 @@ var AllPermCodes = []string{
 	PermBatchRead,
 	PermBatchWrite,
 	PermBatchDetail,
+	// Phase 2 追加
+	PermBoardRead,
+	PermBoardColumnWrite,
+	PermBoardColumnDelete,
+	PermBoardTaskWrite,
+	PermBoardTaskMove,
+	PermBoardTaskDelete,
 }
 
 // Permission 是权限码字典表。
@@ -46,11 +65,15 @@ type RolePermission struct {
 
 func (RolePermission) TableName() string { return "role_permissions" }
 
-// RolePermissionMatrix 是 Phase 1 锁定的角色权限矩阵，seed 与 RBAC 测试共用。
+// RolePermissionMatrix 是锁定的角色权限矩阵，seed 与 RBAC 测试共用。
 //
-//	admin  — 全部 8 个权限码
-//	tester — 业务 CRUD（产品/批次读写 + 批次详情 + 用户读）
-//	viewer — 只读（产品读 / 批次读 / 批次详情 / 用户读）
+//	admin  — 全部 14 个权限码（Phase 1 8 个 + Phase 2 6 个看板）
+//	tester — 业务 CRUD + 看板读 + 工单写/移/删（不给列 CRUD；D-17 路径级 admin only）
+//	viewer — 只读 + 看板读（D-17 路径层就拦下，service 不再依赖 viewer 判别）
+//
+// Phase 2 D-18 数据级 ownership 由 service 层 actor.CanMutate(task.AssigneeID) 实现，
+// 不在权限码层体现——`board:task:move` 同时给 admin + tester，tester 的 ownership
+// 在 service.MoveTask 内单独校验。
 var RolePermissionMatrix = map[Role][]string{
 	RoleAdmin: AllPermCodes,
 	RoleTester: {
@@ -60,11 +83,18 @@ var RolePermissionMatrix = map[Role][]string{
 		PermBatchRead,
 		PermBatchWrite,
 		PermBatchDetail,
+		// Phase 2 看板：列 CRUD 不给；工单 CRUD/移/删 + 看板读给
+		PermBoardRead,
+		PermBoardTaskWrite,
+		PermBoardTaskMove,
+		PermBoardTaskDelete,
 	},
 	RoleViewer: {
 		PermUserRead,
 		PermProductRead,
 		PermBatchRead,
 		PermBatchDetail,
+		// Phase 2 看板：仅读
+		PermBoardRead,
 	},
 }

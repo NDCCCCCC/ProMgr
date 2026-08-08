@@ -1,0 +1,399 @@
+package board
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"gorm.io/gorm"
+
+	"github.com/CPIC/promgr/internal/model"
+	"github.com/CPIC/promgr/internal/service"
+	"github.com/CPIC/promgr/internal/service/actor"
+)
+
+// TaskService 提供测试工单（TestTask）的 CRUD + Move + Block/Unblock。
+type TaskService struct {
+	DB *gorm.DB
+}
+
+// NewTaskService 构造 TaskService。
+func NewTaskService(db *gorm.DB) *TaskService { return &TaskService{DB: db} }
+
+// derefUint 解 *uint；nil 视为 0（即「未指派」）。
+//
+// 用于把 model.TestTask.AssigneeID（*uint）喂给 actor.CanMutate(uint)。
+func derefUint(p *uint) uint {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+// CreateTaskInput 是 Create 的入参。AssigneeID 可为 nil（未指派）。
+type CreateTaskInput struct {
+	ColumnID    uint
+	Title       string
+	ProductModel string
+	Description string
+	Priority    model.TaskPriority
+	AssigneeID  *uint
+}
+
+// Create 新建工单，sort_order = 列内 max + 10（追加到列末尾，Open Question #6 决议）。
+//
+// 权限：PermBoardTaskWrite（admin+tester，D-17）。
+// 校验：title 必填 + column 存在。
+func (s *TaskService) Create(ctx context.Context, a actor.Actor, in CreateTaskInput) (*model.TestTask, error) {
+	if !a.HasPerm(model.PermBoardTaskWrite) {
+		return nil, service.ErrForbidden
+	}
+	if in.Title == "" || in.ColumnID == 0 {
+		return nil, service.Validation(map[string]string{
+			"column_id": "required",
+			"title":     "required",
+		})
+	}
+
+	// 校验 column 存在
+	var col model.BoardColumn
+	if err := s.DB.WithContext(ctx).First(&col, in.ColumnID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, service.ErrNotFound
+		}
+		return nil, fmt.Errorf("lookup column: %w", err)
+	}
+
+	priority := in.Priority
+	if priority == "" {
+		priority = model.TaskPriorityNormal
+	}
+
+	maxOrder, err := s.maxTaskSortOrder(ctx, in.ColumnID)
+	if err != nil {
+		return nil, err
+	}
+
+	t := model.TestTask{
+		BatchID:      col.BatchID,
+		ColumnID:     in.ColumnID,
+		SortOrder:    maxOrder + 10,
+		Title:        in.Title,
+		ProductModel: in.ProductModel,
+		Description:  in.Description,
+		Priority:     priority,
+		AssigneeID:   in.AssigneeID,
+	}
+	if err := s.DB.WithContext(ctx).Create(&t).Error; err != nil {
+		return nil, fmt.Errorf("create task: %w", err)
+	}
+	return &t, nil
+}
+
+// maxTaskSortOrder 返回列内 TestTask 的 max(sort_order)；空返 0。
+func (s *TaskService) maxTaskSortOrder(ctx context.Context, columnID uint) (int, error) {
+	var maxOrder int
+	if err := s.DB.WithContext(ctx).
+		Model(&model.TestTask{}).
+		Where("column_id = ?", columnID).
+		Select("COALESCE(MAX(sort_order), 0)").
+		Scan(&maxOrder).Error; err != nil {
+		return 0, fmt.Errorf("lookup max sort_order: %w", err)
+	}
+	return maxOrder, nil
+}
+
+// UpdateTaskInput 用指针区分「不更新」与「更新为零值」。
+type UpdateTaskInput struct {
+	Title        *string
+	ProductModel *string
+	Description  *string
+	Priority     *model.TaskPriority
+	AssigneeID   *uint
+}
+
+// Update 修改工单字段（不改 column_id/sort_order —— 移动走 MoveTask）。
+//
+// 权限：PermBoardTaskWrite（admin+tester，D-17）。
+// 注意：本路径**不**做数据级 ownership 校验——D-18 仅锁 MoveTask。
+// tester 改任意工单的元数据是被允许的（演示叙事：tester 协同补全信息）。
+func (s *TaskService) Update(ctx context.Context, a actor.Actor, taskID uint, in UpdateTaskInput) (*model.TestTask, error) {
+	if !a.HasPerm(model.PermBoardTaskWrite) {
+		return nil, service.ErrForbidden
+	}
+	var t model.TestTask
+	if err := s.DB.WithContext(ctx).First(&t, taskID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, service.ErrNotFound
+		}
+		return nil, fmt.Errorf("lookup task: %w", err)
+	}
+	if in.Title != nil {
+		t.Title = *in.Title
+	}
+	if in.ProductModel != nil {
+		t.ProductModel = *in.ProductModel
+	}
+	if in.Description != nil {
+		t.Description = *in.Description
+	}
+	if in.Priority != nil {
+		t.Priority = *in.Priority
+	}
+	if in.AssigneeID != nil {
+		t.AssigneeID = in.AssigneeID
+	}
+	if err := s.DB.WithContext(ctx).Save(&t).Error; err != nil {
+		return nil, fmt.Errorf("update task: %w", err)
+	}
+	return &t, nil
+}
+
+// MoveTaskInput 是 Move 的入参。
+type MoveTaskInput struct {
+	TaskID    uint
+	ColumnID  uint
+	SortOrder int
+}
+
+// MoveTask 移动工单到指定列 + sort_order。
+//
+// 校验顺序（D-13 + D-16 + D-18 + D-19）：
+//  1. actor.HasPerm(PermBoardTaskMove) → 否则 ErrForbidden（path-level）
+//  2. task 存在 → 否则 ErrNotFound
+//  3. **幂等**：当前 (column_id, sort_order) 一致 → 返 task 不写库（D-13）
+//  4. **阻塞**：t.IsBlocked → ErrBlocked（D-16 业务错误信封，handler 翻译 200+code=10014）
+//  5. **ownership**：admin 旁路；tester 要求 assignee_id == actor.UserID（D-18）
+//  6. target column 存在 → 否则 ErrNotFound
+//  7. target column.BatchID == task.BatchID → 否则 ErrValidation（防跨 batch 拖拽）
+//  8. renumberColumn：整列按 sort_order 重排（10-based gap）
+//
+// 返回重新加载后的 task（位置已落定）。
+func (s *TaskService) MoveTask(ctx context.Context, a actor.Actor, in MoveTaskInput) (*model.TestTask, error) {
+	if !a.HasPerm(model.PermBoardTaskMove) {
+		return nil, service.ErrForbidden
+	}
+
+	var t model.TestTask
+	if err := s.DB.WithContext(ctx).First(&t, in.TaskID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, service.ErrNotFound
+		}
+		return nil, fmt.Errorf("lookup task: %w", err)
+	}
+
+	// D-13：幂等 —— 当前已符合 → 直接返
+	if t.ColumnID == in.ColumnID && t.SortOrder == in.SortOrder {
+		return &t, nil
+	}
+
+	// D-16：阻塞不能拖
+	if t.IsBlocked {
+		return nil, ErrBlocked
+	}
+
+	// D-18：数据级 ownership（tester 只能改自己名下；admin 旁路）
+	if !a.IsAdmin() {
+		if !a.CanMutate(derefUint(t.AssigneeID)) {
+			return nil, service.ErrForbidden
+		}
+	}
+
+	// 校验 target column 存在
+	var col model.BoardColumn
+	if err := s.DB.WithContext(ctx).First(&col, in.ColumnID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, service.ErrNotFound
+		}
+		return nil, fmt.Errorf("lookup column: %w", err)
+	}
+
+	// 同 batch 校验（防跨 batch 拖拽）
+	if col.BatchID != t.BatchID {
+		return nil, service.Validation(map[string]string{
+			"column_id": "must belong to the same batch",
+		})
+	}
+
+	// 整列 renumber：把目标列所有 task（含被移动的）按 sort_order 重排，写新位置
+	if err := s.renumberColumn(ctx, in.ColumnID, in.TaskID, in.SortOrder); err != nil {
+		return nil, err
+	}
+
+	// 重新加载返回
+	if err := s.DB.WithContext(ctx).First(&t, in.TaskID).Error; err != nil {
+		return nil, fmt.Errorf("reload task: %w", err)
+	}
+	return &t, nil
+}
+
+// renumberColumn 把目标列所有 task 按 sort_order 重排，并把 movedTaskID 插到 targetSort 位置。
+//
+// 算法（10-based gap，D-23）：
+//  1. 拉列内所有 task（不含 movedTaskID）按 sort_order 升序
+//  2. 把 movedTaskID「逻辑插入」到 targetSort 对应的位置：
+//     - 把所有 sort_order >= targetSort 的 task 整体后移一位（gap=10）
+//     - movedTask 的 sort_order = targetSort
+//  3. 整列按当前位置重新分配 10/20/30...（contiguous renumber，避免长期 gap 耗尽）
+//  4. UPDATE 每行的 column_id 与 sort_order
+//
+// 单事务内完成所有 UPDATE（D-09 + Pitfall 6：renumber 写穿外键约束的规避）。
+func (s *TaskService) renumberColumn(ctx context.Context, columnID, movedTaskID uint, targetSort int) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 1) 拉列内所有 task 按 sort_order 升序（包含已在该列的 + 跨列移动进来的）
+		var tasks []model.TestTask
+		if err := tx.Where("column_id = ?", columnID).
+			Order("sort_order").
+			Find(&tasks).Error; err != nil {
+			return fmt.Errorf("list column tasks: %w", err)
+		}
+
+		// 2) 把 movedTask 从列表中抽出（若存在；跨列移动时它还没在新列）
+		var moved *model.TestTask
+		rest := make([]model.TestTask, 0, len(tasks))
+		for i := range tasks {
+			if tasks[i].ID == movedTaskID {
+				moved = &tasks[i]
+				continue
+			}
+			rest = append(rest, tasks[i])
+		}
+		if moved == nil {
+			// 跨列移动：movedTask 还在原列，构造一个 stub（只关心 ID）
+			moved = &model.TestTask{BaseModel: model.BaseModel{ID: movedTaskID}}
+		}
+
+		// 3) 找到 moved 应插入的位置（基于 targetSort 升序）
+		//    插入后整个 slice 重排：contiguous renumber 10/20/30...
+		inserted := make([]model.TestTask, 0, len(rest)+1)
+		insertedAt := -1
+		for i, t := range rest {
+			if insertedAt == -1 && t.SortOrder >= targetSort {
+				inserted = append(inserted, *moved)
+				insertedAt = i
+			}
+			inserted = append(inserted, t)
+		}
+		if insertedAt == -1 {
+			// 插到末尾
+			inserted = append(inserted, *moved)
+		}
+
+		// 4) Contiguous renumber + UPDATE 每行
+		//    跨列移动的 movedTask：UPDATE column_id + sort_order
+		//    列内其它 task：仅 sort_order 改变才 UPDATE（避免无谓写入触发 UpdatedAt 抖动）
+		for i, t := range inserted {
+			newOrder := (i + 1) * 10
+			if t.SortOrder == newOrder && t.ColumnID == columnID && t.ID != movedTaskID {
+				continue // 已在位，跳过
+			}
+			if err := tx.Model(&model.TestTask{}).
+				Where("id = ?", t.ID).
+				Updates(map[string]any{
+					"column_id":  columnID,
+					"sort_order": newOrder,
+				}).Error; err != nil {
+				return fmt.Errorf("renumber task %d: %w", t.ID, err)
+			}
+		}
+		return nil
+	})
+}
+
+// BlockTask 标记工单阻塞，写入 reason + note。
+//
+// 权限：PermBoardTaskWrite（admin+tester，D-17）。
+// 校验：
+//   - IsValidBlockReason(reason) → 否则 ErrInvalidBlockReason
+//   - reason == BlockReasonOther && strings.TrimSpace(note) == "" → ErrValidation
+//     （D-06：选「其他」时 block_note 强制非空）
+//
+// 已阻塞 → 覆盖更新（不视为错误）。
+func (s *TaskService) BlockTask(ctx context.Context, a actor.Actor, taskID uint, reason, note string) (*model.TestTask, error) {
+	if !a.HasPerm(model.PermBoardTaskWrite) {
+		return nil, service.ErrForbidden
+	}
+	if !IsValidBlockReason(reason) {
+		return nil, ErrInvalidBlockReason
+	}
+	if reason == string(BlockReasonOther) && strings.TrimSpace(note) == "" {
+		return nil, service.Validation(map[string]string{
+			"block_note": "required when reason is other",
+		})
+	}
+
+	var t model.TestTask
+	if err := s.DB.WithContext(ctx).First(&t, taskID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, service.ErrNotFound
+		}
+		return nil, fmt.Errorf("lookup task: %w", err)
+	}
+
+	if err := s.DB.WithContext(ctx).
+		Model(&model.TestTask{}).
+		Where("id = ?", taskID).
+		Updates(map[string]any{
+			"is_blocked":  true,
+			"block_reason": reason,
+			"block_note":   note,
+		}).Error; err != nil {
+		return nil, fmt.Errorf("block task: %w", err)
+	}
+
+	// 重新加载返回
+	if err := s.DB.WithContext(ctx).First(&t, taskID).Error; err != nil {
+		return nil, fmt.Errorf("reload blocked task: %w", err)
+	}
+	return &t, nil
+}
+
+// UnblockTask 清除阻塞字段。
+//
+// 权限：PermBoardTaskWrite（admin+tester）。
+// 幂等：未阻塞也返成功。
+func (s *TaskService) UnblockTask(ctx context.Context, a actor.Actor, taskID uint) (*model.TestTask, error) {
+	if !a.HasPerm(model.PermBoardTaskWrite) {
+		return nil, service.ErrForbidden
+	}
+	var t model.TestTask
+	if err := s.DB.WithContext(ctx).First(&t, taskID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, service.ErrNotFound
+		}
+		return nil, fmt.Errorf("lookup task: %w", err)
+	}
+	if err := s.DB.WithContext(ctx).
+		Model(&model.TestTask{}).
+		Where("id = ?", taskID).
+		Updates(map[string]any{
+			"is_blocked":  false,
+			"block_reason": "",
+			"block_note":   "",
+		}).Error; err != nil {
+		return nil, fmt.Errorf("unblock task: %w", err)
+	}
+	if err := s.DB.WithContext(ctx).First(&t, taskID).Error; err != nil {
+		return nil, fmt.Errorf("reload unblocked task: %w", err)
+	}
+	return &t, nil
+}
+
+// Delete 删除工单。
+//
+// 权限：PermBoardTaskDelete（admin+tester，D-17）。
+// 行为：物理删除（BaseModel 不含 DeletedAt，无软删除）。
+func (s *TaskService) Delete(ctx context.Context, a actor.Actor, taskID uint) error {
+	if !a.HasPerm(model.PermBoardTaskDelete) {
+		return service.ErrForbidden
+	}
+	res := s.DB.WithContext(ctx).Delete(&model.TestTask{}, taskID)
+	if res.Error != nil {
+		return fmt.Errorf("delete task: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return service.ErrNotFound
+	}
+	return nil
+}

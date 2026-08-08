@@ -51,6 +51,13 @@ var permDescriptions = map[string]string{
 	model.PermBatchRead:         "查看试制批次",
 	model.PermBatchWrite:        "维护试制批次",
 	model.PermBatchDetail:       "查看批次详情聚合",
+	// Phase 2 看板（D-17 路径级权限码）
+	model.PermBoardRead:         "查看看板",
+	model.PermBoardColumnWrite:  "维护看板列",
+	model.PermBoardColumnDelete: "删除看板列",
+	model.PermBoardTaskWrite:    "维护工单",
+	model.PermBoardTaskMove:     "移动工单",
+	model.PermBoardTaskDelete:   "删除工单",
 }
 
 // seedProduct 描述一个演示产品型号。
