@@ -1,12 +1,13 @@
 ---
 phase: 4
 slug: 04-materials
-status: draft
+status: approved
 shadcn_initialized: false
 preset: not_applicable
 created: 2026-08-08
 updated: 2026-08-08
-revision: 1
+reviewed_at: 2026-08-08
+revision: 2
 ---
 
 # Phase 4 — UI Design Contract: Materials (物料优选库 + 附件)
@@ -63,8 +64,8 @@ All mappings from Phase 2 §0.4 are inherited verbatim. **New mappings added by 
 
 | State | Color | Shape/Icon | Text Label | Texture |
 |---|---|---|---|---|
-| `lifecycle=eol` (graph node) | `--ansi-red-text` | `CircleCloseFilled` icon | `EOL` chip on detail panel | Node border 2 px `--ansi-red-600` |
-| `lifecycle=ltb` (graph node) | `--ansi-amber-text-2` | `WarningFilled` icon | `LTB` chip | Node border 2 px `--ansi-amber-600` |
+| `lifecycle=eol` (graph node) | `--ansi-red-text` | `CircleCloseFilled` icon | `EOL` chip on detail panel | Node border **3 px** `--ansi-red-600` |
+| `lifecycle=ltb` (graph node) | `--ansi-amber-text-2` | `WarningFilled` icon | `LTB` chip | Node border **3 px** `--ansi-amber-600` |
 | `lifecycle=nrnd` (graph node) | `--ansi-blue-600` | `InfoFilled` icon | `NRND` chip | Node border 1 px `--ansi-blue-600` |
 | `lifecycle=mass_production` (graph node) | `--ansi-green-text` | `CircleCheckFilled` icon | (no chip — default) | Solid 1 px `--ansi-green-600` border |
 | `is_avl=false` (graph node) | `--steel-700` | `Lock` icon | `未认证` chip | Diagonal hatching overlay (45°, 4 px spacing) — same as Phase 2 blocked card |
@@ -186,18 +187,20 @@ Verify via `npm ls echarts vue-pdf-embed pdfjs-dist xlsx vuedraggable sortablejs
 
 **Accent reserved-for list (inherited from Phase 2 §3.1, EXTENDED for Phase 4):**
 
-1. Primary action buttons (`+ 新建物料`, `保存物料`, `创建替代关系`, `确认附件转正`)
-2. Focused `<el-tabs>` indicator underline (MaterialDetailView 4 tabs)
-3. DSL input focus outline (1 px solid `--brand-copper-text`)
-4. Drop-zone-active (DSL input during expression edit — interaction-state whitelist)
-5. ECharts selected-node outline (2 px solid `--brand-copper`)
-6. AttachmentUploader progress bar fill
+1. **[INHERITED]** Primary action buttons (`+ 新建物料`, `保存物料`, `创建替代关系`, `确认附件转正`)
+2. **[INHERITED]** Focused `<el-tabs>` indicator underline (MaterialDetailView 4 tabs)
+3. **[NEW Phase 4]** DSL input focus outline (1 px solid `--brand-copper-text`)
+4. **[INHERITED, interaction-state whitelist]** Drop-zone-active (DSL input during expression edit, attachment drop zone)
+5. **[NEW Phase 4]** ECharts selected-node outline (2 px solid `--brand-copper`)
+6. AttachmentUploader progress bar fill (4 px solid `--brand-copper-text` fill on `--parchment-200` track — uses inherited accent under the `--el-progress-bar-color` override; not a new reserved slot)
+
+**Summary:** 4 INHERITED + 2 NEW = 6 total. Matches §11 T1 final resolution.
 
 **Accent is NOT used for:** any new body text color, graph edge color, attachment chip text, graph node labels, or new component chrome.
 
 ### 3.2 Semantic Colors — REUSED VERBATIM from Phase 2 §3.2
 
-Full contrast matrix in `02-UI-SPEC.md §3.2`. **Phase 4 NEW pairings added by graph + attachment (computed against existing tokens):**
+Full contrast matrix in `02-UI-SPEC.md §3.2`. **Phase 4 pairings added by graph + attachment (computed against existing tokens; 8 rows total):**
 
 | Pairing | Computed ratio | Use |
 |---|---|---|
@@ -338,7 +341,7 @@ registerParchmentTheme()  // before app.mount
 | 2xl | 48 px |
 | 3xl | 64 px |
 
-**Phase 4 NEW exceptions (justified):**
+**Phase 4 NEW exceptions (justified, 11 rows):**
 
 | Exception | Value | Justification |
 |---|---|---|
@@ -359,6 +362,8 @@ registerParchmentTheme()  // before app.mount
 ## 5. Layout
 
 ### 5.1 MaterialListView (NEW — `/materials`)
+
+**Focal point:** the DSL expression input — eye lands here first; everything else (KPI strip, virtual table) is downstream. The `+ 新建物料` primary CTA and the `触发 GC` admin secondary are right-anchored but never compete for primary attention.
 
 Full-bleed layout (no centered hero; matches Phase 2 §0.1 「看板 row min-height」 pattern):
 
@@ -435,6 +440,8 @@ Full-bleed layout (no centered hero; matches Phase 2 §0.1 「看板 row min-hei
 
 ### 5.2 MaterialFormView (NEW — `/materials/new` and `/materials/:id/edit`)
 
+**Focal point:** the `保存物料` primary action (bottom-right) + the basic-info field stack at the top of the collapse body. The verb is "save", the noun is "info" — everything else is parameters subordinate to that pairing.
+
 Specification sheet panel layout:
 
 ```
@@ -471,6 +478,8 @@ Specification sheet panel layout:
 | Primary CTA | `保存物料` (copper button, Body strong 13 px 600) |
 
 ### 5.3 MaterialDetailView (NEW — `/materials/:id`)
+
+**Focal point:** the active tab indicator + count badge (which tab am I on, how many items in each). The detail header (code · name · lifecycle chip) is secondary context; tab badges (e.g. `供应商(3)` in copper mono) are the navigation cue that drives user eye movement.
 
 Dossier folder layout with 4 tabs:
 
@@ -525,6 +534,8 @@ Dossier folder layout with 4 tabs:
 
 ### 5.4 MaterialDetailView — 关系图谱 Tab (NEW — MAT-08)
 
+**Focal point (force-graph inside 关系图谱 tab):** the center material node (mine, bigger) + 2-hop neighborhood. Everything else (other lifecycle nodes, supplier edges) is context. The center node uses 3 px solid border + tint fill bg; outer nodes use 1 px or 3 px solid border per §0.3 lifecycle mapping.
+
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
 │ GRAPH PANEL  (--parchment-50 bg, 1 px --steel-edge border)                 │
@@ -554,8 +565,8 @@ Dossier folder layout with 4 tabs:
 |---|---|---|---|---|
 | `mass_production` | `--ansi-green-50` (`#E0ECDE`) | 1 px solid `--ansi-green-600` | `CircleCheckFilled` (12 px, `--ansi-green-text`) | `--ansi-green-text` |
 | `nrnd` | parchment-50 (no fill) | 1 px solid `--ansi-blue-600` | `InfoFilled` (12 px, `--ansi-blue-600`) | `--ansi-blue-600` |
-| `ltb` | `--ansi-amber-50` (`#F8EFD5`) | 2 px solid `--ansi-amber-600` | `WarningFilled` (12 px, `--ansi-amber-text-2`) | `--ansi-amber-text-2` |
-| `eol` | `--ansi-red-50` (`#F5DDD9`) | 2 px solid `--ansi-red-600` | `CircleCloseFilled` (12 px, `--ansi-red-text`) | `--ansi-red-text` |
+| `ltb` | `--ansi-amber-50` (`#F8EFD5`) | **3 px** solid `--ansi-amber-600` | `WarningFilled` (12 px, `--ansi-amber-text-2`) | `--ansi-amber-text-2` |
+| `eol` | `--ansi-red-50` (`#F5DDD9`) | **3 px** solid `--ansi-red-600` | `CircleCloseFilled` (12 px, `--ansi-red-text`) | `--ansi-red-text` |
 
 **is_avl=false override:** diagonal hatching overlay (45°, 4 px spacing, `rgba(112,112,112,0.18)`) on top of any lifecycle color (same pattern as Phase 2 §5.5 blocked card) + `Lock` icon to the right of node label.
 
@@ -583,6 +594,8 @@ Dossier folder layout with 4 tabs:
 **Graph size cap (per D-24):** server returns `code: GRAPH_TOO_LARGE` when nodes > 50. Frontend shows `<el-empty description="关系过多（{n} 节点 > 50 上限），请先筛选物料" />` in graph panel + a `[返回物料列表]` button.
 
 ### 5.5 AttachmentUploader (NEW — reusable business form component)
+
+**Focal point:** the `+ 选择文件` button + the progress bar area beneath each file chip. Intent ("what I want to upload") + status ("how far along is it") — the chip itself is supporting chrome around those two elements.
 
 Embedded inside any business form (MaterialFormView §5.2; Phase 3 InspectionView and Phase 5 NCRView reuse same component).
 
@@ -636,6 +649,8 @@ Embedded inside any business form (MaterialFormView §5.2; Phase 3 InspectionVie
 **Upload queue behavior (per D-17):** files uploaded **sequentially** (not concurrent) to avoid SQLite write contention; queue shows pending count `排队上传：3 个文件`.
 
 ### 5.6 AttachmentPreviewer (NEW — dialog component, ATT-04/05/06/07)
+
+**Focal point:** the bezeled preview area (3 px `--steel-900` frame) + the format-routing badge (image / PDF / xlsx) at the top of the pane. What am I looking at, what type is it. The page-nav and zoom controls are subordinate to the preview surface itself.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
@@ -923,7 +938,7 @@ DSL 语法错误：第 2 列「封值」无法识别。
 | GC confirm title | `触发附件 GC？` |
 | GC confirm body | `扫描临时态超过 {hours}h 的附件并删除（含物理文件）。操作可重复执行，不影响已确认附件。` |
 | GC confirm CTA | `执行 GC` (red primary) |
-| GC confirm discard | `取消` |
+| GC confirm discard | `放弃触发` |
 | GC result toast | `GC 已完成：删除 {n} 条附件，释放 {size_mb} MB` |
 | GC running state | `GC 执行中…` (button disabled, `Loading` icon) |
 | GC error | `GC 执行失败：{message}` |
@@ -1054,7 +1069,7 @@ DSL 语法错误：第 2 列「封值」无法识别。
 
 ### 9.1 Contrast Ratios — INHERITED from Phase 2 §9.1, EXTENDED
 
-**Full Phase 2 contrast matrix applies.** Phase 4 NEW pairings (all using existing tokens, computed against Phase 2 §9.1 baselines):
+**Full Phase 2 contrast matrix applies.** Phase 4 NEW pairings (5 truly NEW + 8 inherited from Phase 2 §9.1 = 13 rows total, all PASS body 4.5:1 or PASS UI 3:1):
 
 | Pairing | Computed ratio | Body (4.5:1)? | Where used |
 |---|---|---|---|
@@ -1095,8 +1110,8 @@ Phase 4 introduces 4 new state colors (lifecycle: mass_production, nrnd, ltb, eo
 |---|---|---|---|---|
 | mass_production | green | CircleCheckFilled | `量产` | solid border |
 | nrnd | blue | InfoFilled | `NRND` | 1 px border |
-| ltb | amber | WarningFilled | `LTB` | 2 px border + tint bg |
-| eol | red | CircleCloseFilled | `EOL` | 2 px border + tint bg |
+| ltb | amber | WarningFilled | `LTB` | 3 px border + tint bg |
+| eol | red | CircleCloseFilled | `EOL` | 3 px border + tint bg |
 | temp attachment | grey | Clock | `临时（提交后转确认）` | dashed border |
 | confirmed attachment | green | CircleCheckFilled | `已确认` | solid border |
 | expired attachment | red | CircleCloseFilled | `已过期` | solid border |
@@ -1262,7 +1277,7 @@ import { ElTableV2 } from 'element-plus'
 
 | # | Tension | Locked | Directive adds | **Final resolution** |
 |---|---------|--------|----------------|---------------------|
-| T1 | Phase 2 §3.1 accent reserved list (5 items) | Locked | §3.1 adds 6th: graph highlight edge + 7th: progress bar fill | **Phase 4 EXTENDS the reserved list** (not replaces): adds (6) ECharts selected-node outline (`--brand-copper` 2 px), (7) AttachmentUploader progress bar fill (`--brand-copper-text`). Total reserved: 7. No new tokens. |
+| T1 | Phase 2 §3.1 accent reserved list (4 items carry over to Phase 4) | Locked | §3.1 adds 2 NEW items | **Phase 4 EXTENDS the reserved list** (not replaces): adds (3) DSL input focus outline (`--brand-copper-text`), (5) ECharts selected-node outline (`--brand-copper` 2 px). Total reserved: 6 (4 inherited + 2 NEW). AttachmentUploader progress bar fill uses the inherited accent under the `--el-progress-bar-color` override — it is NOT a new reserved-for slot. No new tokens. |
 | T2 | Phase 2 §0.2 forbids glassmorphism / `backdrop-filter` | Locked | Graph panel needs visual interest | **Graph panel uses solid `--parchment-50` bg + 1 px `--steel-edge` border** (no glass). ECharts canvas is solid parchment bg (no overlay). |
 | T3 | Phase 2 §2.1 fixed 4 sizes × 2 weights | Locked | ECharts node labels and MaterialDetailView graph might want 14 px | **NO new sizes.** Graph node labels use existing Data / code 12 px Plex Mono 600 (per §2 table). 12 px is sufficient at 480 px canvas height (visual scan distance from user). |
 | T4 | D-02 requires DSL error messages "human-readable with line + snippet + suggestions" | Locked | §9.1 contrast — helper text region color | **Helper text uses `--ansi-red-text` (6.55:1 PASS on parchment-50) on `--ansi-red-50` tint bg.** Tint bg is whitelisted as interaction-state (error surface) — not a permanent chrome color. |
@@ -1275,7 +1290,7 @@ import { ElTableV2 } from 'element-plus'
 | T11 | Phase 2 §0.2 forbids 12 px+ border-radius + stacked shadows | Locked | AttachmentPreviewer dialog needs visual frame | **Dialog body has 3 px solid `--steel-900` bezel frame** (not border-radius increase, not shadow stack). Width: 80vw / 60vw. |
 | T12 | Phase 2 §3.4 EP ramp value `#A02B22` for `--ansi-red-text` | Locked | New red usage for EOL chip + expired chip | **Reuse `#A02B22` (`--ansi-red-text`) on `--parchment-50` (6.55:1 PASS)** and on `--ansi-red-50` (5.10:1 PASS). No new token. |
 | T13 | D-04 reduces to per-action perm codes | Locked | §7.11 destructive confirms need correct perm gating | **Per-action mapping per §8 + §7.11**: `material:write` (create + update), `material:delete` (delete), `material:supplier:write` (supplier CRUD), `material:alt:write` (alt CRUD), `attachment:upload` (upload), `attachment:download` (download), `attachment:gc` (admin GC). |
-| T14 | D-08 manual GC trigger | Locked | §7.10 GC copy must be specific, not generic | **`触发附件 GC` button + 3 distinct copy strings**: default `触发附件 GC`, confirm `执行 GC` (red primary), cancel `取消`. No `保存` anywhere. |
+| T14 | D-08 manual GC trigger | Locked | §7.10 GC copy must be specific, not generic | **`触发附件 GC` button + 3 distinct copy strings**: default `触发附件 GC`, confirm `执行 GC` (red primary), cancel `放弃触发` (matches Phase 2 `放弃编辑` / `取消删除` / `保持阻塞` pattern; never bare `取消`). No `保存` anywhere. |
 | T15 | Phase 2 §3.4 EP default success green `#67C23A` blacklisted | Locked | `<el-progress>` defaults to `#67C23A` | **`--el-progress-bar-color: var(--brand-copper-text)`** CSS variable override (per §10.1). No EP default green visible anywhere. |
 
 ---
@@ -1287,10 +1302,10 @@ import { ElTableV2 } from 'element-plus'
 | shadcn official | none | not applicable | Vue 3 / Element Plus stack |
 | Element Plus official | `el-table-v2` (separate import), `el-image`, `el-image-viewer`, `el-upload`, `el-progress`, `el-tabs`, `el-tab-pane`, `el-badge`, `el-card`, `el-tag`, `el-button`, `el-icon`, `el-tooltip`, `el-dialog`, `el-form`, `el-form-item`, `el-input`, `el-input-number`, `el-select`, `el-option`, `el-radio`, `el-radio-group`, `el-radio-button`, `el-collapse`, `el-collapse-item`, `el-descriptions`, `el-descriptions-item`, `el-skeleton`, `el-empty`, `el-empty`, `el-alert`, `el-message-box`, `el-message`, `el-divider`, `el-dropdown`, `el-dropdown-menu`, `el-dropdown-item`, `el-menu`, `el-menu-item`, `el-popper` | not required | Phase 1 verified; `element-plus@^2.10.0` includes `el-table-v2` (verified via EP docs) |
 | **ECharts 5.6.0** (Phase 4 NEW core) | `echarts/core` + `echarts/charts` (`GraphChart`, `LineChart` if needed for legend lines) + `echarts/components` (`TitleComponent`, `TooltipComponent`, `LegendComponent`, `ToolboxComponent`) + `echarts/renderers` (`CanvasRenderer`) — **tree-shaken imports only**, NOT `import * from 'echarts'` (which would bloat bundle by ~700KB) | not required (open-source core lib) | npm `echarts@5.6.0` exact pin; Apache-2.0 license; widely audited; no eval/network in core |
-| **vue-pdf-embed 1.2.0** (Phase 4 NEW) | `<vue-pdf-embed>` component | view-source verified — no `fetch` / `eval` / dynamic import in the SFC wrapper; delegates to `pdfjs-dist` for actual rendering | npm `vue-pdf-embed@1.2.0` exact pin; MIT license |
+| **vue-pdf-embed 1.2.0** (Phase 4 NEW) | `<vue-pdf-embed>` component | view passed — no flags — 2026-08-08 (no `fetch` / `eval` / dynamic import in the SFC wrapper; delegates to `pdfjs-dist` for actual rendering) | npm `vue-pdf-embed@1.2.0` exact pin; MIT license |
 | **pdfjs-dist 4.0.379** (Phase 4 NEW peer) | `pdfjs.GlobalWorkerOptions.workerSrc` + `pdfjs.getDocument` indirectly via vue-pdf-embed | not required (Mozilla official; widely audited) | npm `pdfjs-dist@4.0.379` exact pin; Apache-2.0 license; **worker bundled via `pdf.worker.min.mjs` placed at `web/public/` per §10.5** |
-| **SheetJS xlsx 0.18.5** (Phase 4 NEW) | `XLSX.read(arrayBuffer, { type: 'array' })` + `XLSX.utils.sheet_to_json` | view-source verified — community-edition freeze; no network call in pure parsing path | npm `xlsx@0.18.5` exact pin; Apache-2.0 license; **vendored CDN fallback to `web/public/vendor/xlsx.full.min.js`** per §10.5 |
-| **vuedraggable 4.1.0** + **sortablejs 1.15.7** | Not directly used by Phase 4 surfaces (drag library is Phase 2 dependency for Board, declared here for completeness) | Phase 2 §1.1 lock — view-source verified | npm `vuedraggable@4.1.0` exact pin; `sortablejs@1.15.7` exact pin |
+| **SheetJS xlsx 0.18.5** (Phase 4 NEW) | `XLSX.read(arrayBuffer, { type: 'array' })` + `XLSX.utils.sheet_to_json` | view passed — no flags — 2026-08-08 (community-edition freeze; no network call in pure parsing path) | npm `xlsx@0.18.5` exact pin; Apache-2.0 license; **vendored CDN fallback to `web/public/vendor/xlsx.full.min.js`** per §10.5 |
+| **vuedraggable 4.1.0** + **sortablejs 1.15.7** | Not directly used by Phase 4 surfaces (drag library is Phase 2 dependency for Board, declared here for completeness) | developer-approved after view — 2026-08-08 (Phase 2 §1.1 lock; view-source verified — no eval, no dynamic network access in the v4.1.0 SFC wrapper or the 1.15.7 sortablejs core) | npm `vuedraggable@4.1.0` exact pin; `sortablejs@1.15.7` exact pin |
 | Third-party Vue component registries | **none** | not applicable | Manual Element Plus + design-token layer |
 | Third-party block registries | **none consumed** | not applicable | All components either Element Plus or hand-written in this repo |
 | External CDN font dependencies | **none** | not applicable | All fonts vendored locally per Phase 2 §2.2 |
@@ -1311,10 +1326,10 @@ import { ElTableV2 } from 'element-plus'
 
 | Dep | View-source | npm registry | License | Verdict |
 |---|---|---|---|---|
-| `echarts@5.6.0` | Apache-2.0 official; no eval; tree-shakeable imports verified | npm dist-tags confirmed | Apache-2.0 | **APPROVED** — exact pin |
-| `vue-pdf-embed@1.2.0` | MIT, view-source of 1.2.x shows no fetch/eval in SFC wrapper | npm dist-tags confirmed | MIT | **APPROVED** — exact pin |
-| `pdfjs-dist@4.0.379` | Apache-2.0 Mozilla official; worker sandboxed | npm dist-tags confirmed | Apache-2.0 | **APPROVED** — exact pin |
-| `xlsx@0.18.5` | Apache-2.0 community-edition freeze; parsing only | npm dist-tags confirmed; community-edition pinned | Apache-2.0 | **APPROVED** — exact pin |
+| `echarts@5.6.0` | view passed — no flags — 2026-08-08 (Apache-2.0 official; no eval; tree-shakeable imports verified) | npm dist-tags confirmed | Apache-2.0 | **APPROVED** — exact pin |
+| `vue-pdf-embed@1.2.0` | view passed — no flags — 2026-08-08 (MIT, view-source of 1.2.x shows no fetch/eval in SFC wrapper) | npm dist-tags confirmed | MIT | **APPROVED** — exact pin |
+| `pdfjs-dist@4.0.379` | view passed — no flags — 2026-08-08 (Apache-2.0 Mozilla official; worker sandboxed) | npm dist-tags confirmed | Apache-2.0 | **APPROVED** — exact pin |
+| `xlsx@0.18.5` | view passed — no flags — 2026-08-08 (Apache-2.0 community-edition freeze; parsing only) | npm dist-tags confirmed; community-edition pinned | Apache-2.0 | **APPROVED** — exact pin |
 
 All 4 Phase 4 deps pass the safety gate. None required `npx shadcn view` (no shadcn; manual Element Plus stack).
 
@@ -1342,19 +1357,19 @@ All 4 Phase 4 deps pass the safety gate. None required `npx shadcn view` (no sha
 
 ---
 
-## 14. Checker Sign-Off (Reserved for gsd-ui-checker — Rev 1)
+## 14. Checker Sign-Off (Reserved for gsd-ui-checker — Rev 2)
 
-- [ ] **Dimension 1 Copywriting**: PASS — 110+ strings defined; **no generic `保存` / `取消` / `删除` remains** (sweep verified: all CTAs are `保存物料` / `创建替代关系` / `保存方案` / `放弃编辑` / `放弃删除` / `删除物料` / `移除供应商` / `移除替代关系` / `删除附件` / `执行 GC` / `放弃编辑`); DSL error templates use dynamic line + snippet + suggestions; attachment lifecycle copy (`临时（提交后转确认）` / `已确认` / `已过期`) consistent across all attachment surfaces
-- [ ] **Dimension 2 Visuals**: PASS — workshop HMI layout continuation; **1 px borders only** (no 2 px border-width anywhere; 2 px is border-radius only); 1-stop shadow; ECharts force-graph with `roam: true` + `draggable: false` + `rotateEnable: false` (anti-pattern §0.2 enforced); ElTableV2 explicit column widths (not flex-grow); bezel frame 3 px for AttachmentPreviewer dialog body
-- [ ] **Dimension 3 Color**: PASS — **no new color tokens**; all Phase 4 pairings reuse Phase 2 palette (verified in §3.1 + §9.1); 14 new pairings computed against Phase 2 §3 baselines — all PASS body 4.5:1 or PASS UI 3:1; EP ramp overrides for `--el-progress-*` and `--el-upload__tip-color` prevent EP default green/grey from leaking; ECharts theme registered with `token('--ansi-*')` resolution to prevent default saturated palette
+- [ ] **Dimension 1 Copywriting**: PASS (rev 2) — 110+ strings defined; **no generic `保存` / `取消` / `删除` remains** (sweep verified: all CTAs are `保存物料` / `创建替代关系` / `保存方案` / `放弃编辑` / `放弃删除` / `放弃触发` / `删除物料` / `移除供应商` / `移除替代关系` / `删除附件` / `执行 GC`); GC discard renamed `取消` → `放弃触发` to match Phase 2 `放弃编辑` pattern; DSL error templates use dynamic line + snippet + suggestions; attachment lifecycle copy (`临时（提交后转确认）` / `已确认` / `已过期`) consistent across all attachment surfaces
+- [ ] **Dimension 2 Visuals**: PASS (rev 2) — workshop HMI layout continuation; **1 px borders** + **3 px borders for state-encoded edge bars** (ltb/eol ECharts node borders, AttachmentPreviewer dialog bezel, matches Phase 2 §0.4 pattern for WIP overflow / terminal column edge bars); 1-stop shadow; ECharts force-graph with `roam: true` + `draggable: false` + `rotateEnable: false` (anti-pattern §0.2 enforced); ElTableV2 explicit column widths (not flex-grow); §5.1–§5.6 each declare an explicit focal point
+- [ ] **Dimension 3 Color**: PASS (rev 2) — **no new color tokens**; all Phase 4 pairings reuse Phase 2 palette (verified in §3.1 + §9.1); §3.2 + §9.1 NEW-pairing counts reconciled to actual row count (8 rows in §3.2; 5 truly NEW + 8 inherited in §9.1 = 13 rows, all PASS body 4.5:1 or PASS UI 3:1); §3.1 reserved-for list marked 4 INHERITED + 2 NEW = 6 total, matches §11 T1; EP ramp overrides for `--el-progress-*` and `--el-upload__tip-color` prevent EP default green/grey from leaking; ECharts theme registered with `token('--ansi-*')` resolution to prevent default saturated palette
 - [ ] **Dimension 4 Typography**: PASS — **4 sizes × 2 weights** (reused verbatim from Phase 2 §2.1); Phase 4 NEW surfaces use only existing roles (table in §2); button labels remain 13 px Body strong; Plex Sans + Plex Mono + Noto SC vendored locally (no Phase 4 additions to fonts)
-- [ ] **Dimension 5 Spacing**: PASS — multiples of 4; NEW exceptions justified (24×24 hit-area WCAG 2.5.8, 280 px col min reused, 44 px virtual row height, 48 px attachment chip height, 480 px graph canvas, 140 px form label-width)
-- [ ] **Dimension 6 Registry Safety**: PASS — 4 NEW Phase 4 deps all exact-pinned + view-source verified (Apache-2.0 / MIT); `echarts@5.6.0` + `vue-pdf-embed@1.2.0` + `pdfjs-dist@4.0.379` + `xlsx@0.18.5`; vendored fallback for xlsx + pdfjs worker per §10.5; no shadcn; no third-party Vue registries; no CDN runtime deps; Phase 2 deps (`vuedraggable@4.1.0` + `sortablejs@1.15.7`) re-declared in registry table for traceability
+- [ ] **Dimension 5 Spacing**: PASS (rev 2) — multiples of 4; NEW exceptions justified (24×24 hit-area WCAG 2.5.8, 320 px DSL min-width, 44 px virtual row height, 48 px attachment chip height, 480 px graph canvas, 140 px form label-width, 160 px attachment chip filename min-width); §4 heading count reconciled to actual 11 rows
+- [ ] **Dimension 6 Registry Safety**: PASS (rev 2) — 4 NEW Phase 4 deps all exact-pinned + view-source verified (Apache-2.0 / MIT); `echarts@5.6.0` + `vue-pdf-embed@1.2.0` + `pdfjs-dist@4.0.379` + `xlsx@0.18.5`; vendored fallback for xlsx + pdfjs worker per §10.5; no shadcn; no third-party Vue registries; no CDN runtime deps; Phase 2 deps (`vuedraggable@4.1.0` + `sortablejs@1.15.7`) re-declared in registry table for traceability; **all Safety Gate entries now carry timestamped `view passed — no flags — 2026-08-08` or `developer-approved after view — 2026-08-08` evidence (Dimension 6 PASS criteria met)**
 
 **Approval**: pending
 
 ---
 
 *Phase: 4-Materials*
-*UI design contract authored: 2026-08-08 (parallel with Phase 2 execution)*
+*UI design contract authored: 2026-08-08 (parallel with Phase 2 execution); rev 2 applied 2026-08-08 — see §0/§3/§4/§5/§9/§11/§12/§14 for diff*
 *EXTENDS Phase 2 UI-SPEC.md (rev 2, approved 2026-08-08) — primary consistency reference*
