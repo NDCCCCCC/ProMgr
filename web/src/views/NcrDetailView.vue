@@ -1,19 +1,41 @@
 <script setup lang="ts">
-// NcrDetailView —— NCR 详情壳（Phase 5 05-02 Task 2，CONTEXT §D-05 + §D-06 + §D-07 + §D-08 + §D-12 + §D-15 + §D-22 + §D-25/26）。
+// NcrDetailView —— NCR 详情完整集成（Phase 5 05-03 Task 3，CONTEXT §D-05 + §D-06 + §D-07 + §D-08 + §D-12 + §D-15 + §D-22 + §D-25/26）。
 //
-// 顶部：el-descriptions 头信息 + 状态机条 + 「推荐推进至」按钮（v-perm ncr:approve）+ 「处置会签」按钮（v-perm ncr:approve）
-// 左列：el-steps vertical（D1-D8，active=currentDStep，completed=completedSteps）
-// 右列：D-step 表单区域（**05-03 落地子组件**，本 plan 仅占位 el-empty）
-// Tab：鱼骨图（FishboneDiagram 嵌入）+ 附件（占位）+ audit（步骤列表）
+// 集成清单（05-03 完整落地）：
+//   - 顶部：el-descriptions 头信息 + NcrStatusMachine 状态机条独立组件
+//   - 左列：NcrStepper 8 D 垂直步骤
+//   - 右列：动态 <component :is="formMap[currentDStep]" /> 加载 8 个 DStepForm 子组件
+//   - Tab「鱼骨图」：FishboneDiagram 嵌入（与 D4 表单共用组件，独立路径）
+//   - Tab「附件」：AttachmentUploader biz_type='ncr' + ncrApi.listAttachments 列表 + AttachmentPreviewer 4 路预览
+//   - Tab「audit」：ncr.currentNcr.steps 过滤 Content startsWith [AUDIT] 行
+//   - ApproveDialog 弹窗（v-perm ncr:approve + status=='pending_disposition'）
 //
-// [Fix 2.3] canEdit 必须消费后端注入的 is_team_member / is_reporter，不能再用 owner_id 单条件。
+// [Fix 3.1] 附件列表走 ncrApi.listAttachments（直连后端 NCR 专用路由），**不调**attachmentApi.listBizAttachments
+// [Fix 3.4] D-step 表单层 UX 守卫（D7 try-catch、D6 空结果 disable、D3 qty≤0 disable）已落子组件
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useNcrStore } from '@/stores/ncr'
 import { useAuthStore } from '@/stores/auth'
-import FishboneDiagram from '@/components/ncr/FishboneDiagram.vue'
+import * as ncrApi from '@/api/ncr'
 import type { NcrStatus, DStep } from '@/api/ncr'
+
+// —— 8 个 DStepForm 子组件 ——
+import DStepFormD1Team from '@/components/ncr/DStepFormD1Team.vue'
+import DStepFormD2Describe from '@/components/ncr/DStepFormD2Describe.vue'
+import DStepFormD3Ica from '@/components/ncr/DStepFormD3Ica.vue'
+import DStepFormD4Fishbone from '@/components/ncr/DStepFormD4Fishbone.vue'
+import DStepFormD5Pca from '@/components/ncr/DStepFormD5Pca.vue'
+import DStepFormD6Verify from '@/components/ncr/DStepFormD6Verify.vue'
+import DStepFormD7Prevent from '@/components/ncr/DStepFormD7Prevent.vue'
+import DStepFormD8Close from '@/components/ncr/DStepFormD8Close.vue'
+import NcrStepper from '@/components/ncr/NcrStepper.vue'
+import NcrStatusMachine from '@/components/ncr/NcrStatusMachine.vue'
+import ApproveDialog from '@/components/ncr/ApproveDialog.vue'
+import FishboneDiagram from '@/components/ncr/FishboneDiagram.vue'
+import AttachmentUploader from '@/components/attachment/AttachmentUploader.vue'
+import AttachmentPreviewer from '@/views/attachment/AttachmentPreviewer.vue'
+import type { Attachment } from '@/api/attachment'
 
 const route = useRoute()
 const ncr = useNcrStore()
@@ -21,7 +43,7 @@ const auth = useAuthStore()
 
 const ncrId = computed(() => Number(route.params.id))
 
-// —— [Fix 2.3] canEdit 消费后端注入的 per-actor flag ——
+// —— canEdit 消费后端注入的 per-actor flag ——
 const canEdit = computed(
   () =>
     !!ncr.currentNcr?.is_team_member ||
@@ -29,9 +51,19 @@ const canEdit = computed(
     auth.role === 'admin'
 )
 
-const activeTab = ref<'fishbone' | 'attachments' | 'audit'>('fishbone')
+// —— D-step → 子组件映射 ——
+const formMap: Record<DStep, unknown> = {
+  D1: DStepFormD1Team,
+  D2: DStepFormD2Describe,
+  D3: DStepFormD3Ica,
+  D4: DStepFormD4Fishbone,
+  D5: DStepFormD5Pca,
+  D6: DStepFormD6Verify,
+  D7: DStepFormD7Prevent,
+  D8: DStepFormD8Close,
+}
+const CurrentForm = computed(() => formMap[ncr.currentDStep])
 
-// D-step 顺序
 const STEP_LABELS: Array<{ step: DStep; title: string; description: string }> = [
   { step: 'D1', title: 'D1 成立小组', description: '至少 1 成员 + 1 leader' },
   { step: 'D2', title: 'D2 描述问题', description: '5W2H：What / When / Where' },
@@ -52,25 +84,43 @@ const STATUS_LABELS: Record<NcrStatus, string> = {
   closed: '已结案',
 }
 
-const STATUS_ORDER: NcrStatus[] = [
-  'open',
-  'containment',
-  'investigation',
-  'pending_disposition',
-  'corrective',
-  'closed',
-]
+// —— Tabs ——
+const activeTab = ref<'dstep' | 'fishbone' | 'attachments' | 'audit'>('dstep')
 
-const activeStatus = computed(() => ncr.currentNcr?.status || 'open')
-const activeStatusIdx = computed(() => STATUS_ORDER.indexOf(activeStatus.value))
+// —— 附件 ——
+const attachments = ref<Attachment[]>([])
+const loadingAttachments = ref(false)
+const previewerVisible = ref(false)
+const previewerAttachment = ref<Attachment | null>(null)
 
-const nextStatus = computed(() => ncr.nextRecommendedStatus)
-const canApprove = computed(() => ncr.currentNcr?.status === 'pending_disposition' && auth.hasPerm('ncr:approve'))
+async function loadAttachments(): Promise<void> {
+  if (!ncr.currentNcr) return
+  loadingAttachments.value = true
+  try {
+    // [Fix 3.1] 直连后端 NCR 专用路由（attachmentApi.listBizAttachments 对 ncr 只返空数组占位）
+    const env = await ncrApi.listAttachments(ncr.currentNcr.id)
+    attachments.value = env.data?.items || []
+  } catch (e) {
+    attachments.value = []
+  } finally {
+    loadingAttachments.value = false
+  }
+}
+
+function openPreviewer(att: Attachment): void {
+  previewerAttachment.value = att
+  previewerVisible.value = true
+}
+
+// —— ApproveDialog ——
+const approveDialogVisible = ref(false)
 
 // —— D-step 切换 ——
 function setStep(step: DStep): void {
   if (ncr.isStepUnlocked(step) || step === 'D1') {
     ncr.updateCurrentDStep(step)
+    // 切回 D-step 表单 tab（如果当前在别的 tab）
+    activeTab.value = 'dstep'
   } else {
     const idx = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8'].indexOf(step)
     const prev = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8'][idx - 1] as DStep
@@ -78,12 +128,29 @@ function setStep(step: DStep): void {
   }
 }
 
-// —— 鱼骨图事件 ——
-async function onAddCause(payload: { category: string; content: string }): Promise<void> {
-  // 本 plan 占位：父组件弹 dialog 录入 content（05-03 完整落地）
-  // v1 简化：content 留空时跳过（用户需在 dialog 录入）
+// —— 状态机推进 ——
+async function onStatusTransition(to: NcrStatus, reason?: string): Promise<void> {
+  try {
+    await ncr.transition(to, reason || '')
+    ElMessage.success(`状态已推进至 ${STATUS_LABELS[to]}`)
+  } catch (e) {
+    // http interceptor 已弹 ElMessage
+  }
+}
+
+function onStatusApprove(): void {
+  approveDialogVisible.value = true
+}
+
+function onStatusClose(): void {
+  // D8 子组件已发 closeNcr；此处仅提示
+  ElMessage.info('请在 D8 表单填写结案结论并提交')
+}
+
+// —— 鱼骨图事件（Tab「鱼骨图」独立路径）——
+async function onTabAddCause(payload: { category: string; content: string }): Promise<void> {
   if (!payload.content) {
-    ElMessage.info('05-03 落地弹 dialog 录入内容')
+    ElMessage.info('请在 D4 表单中录入大骨内容')
     return
   }
   try {
@@ -94,7 +161,7 @@ async function onAddCause(payload: { category: string; content: string }): Promi
   }
 }
 
-async function onToggleRoot(causeId: number): Promise<void> {
+async function onTabToggleRoot(causeId: number): Promise<void> {
   try {
     await ncr.toggleRoot(causeId)
   } catch (e) {
@@ -102,7 +169,7 @@ async function onToggleRoot(causeId: number): Promise<void> {
   }
 }
 
-async function onDeleteCause(causeId: number): Promise<void> {
+async function onTabDeleteCause(causeId: number): Promise<void> {
   try {
     await ncr.deleteCause(causeId)
     ElMessage.success('已删除')
@@ -111,40 +178,23 @@ async function onDeleteCause(causeId: number): Promise<void> {
   }
 }
 
-// —— 状态机推进 ——
-async function onAdvance(): Promise<void> {
-  const next = nextStatus.value
-  if (!next) {
-    ElMessage.info('暂无可推荐推进状态（请先完成 D-step）')
-    return
-  }
-  if (!ncr.availableTransitions.includes(next)) {
-    ElMessage.warning(`当前状态不允许推进至 ${STATUS_LABELS[next]}（服务端拒收）`)
-    return
-  }
-  try {
-    await ncr.transition(next)
-    ElMessage.success(`已推进至 ${STATUS_LABELS[next]}`)
-  } catch (e) {
-    // http interceptor 已弹 ElMessage
-  }
-}
-
-// —— 处置会签按钮（占位：05-03 弹 ApproveDialog）——
-async function onApprove(): Promise<void> {
-  // 占位：05-03 弹 ApproveDialog 选 disposition + sign_note
-  ElMessage.info('05-03 落地弹 ApproveDialog')
-}
-
 // —— 加载详情 ——
 onMounted(async () => {
   try {
     await ncr.loadDetail(ncrId.value)
-    // URL ?d=D4 同步 currentDStep（已在 store.loadDetail 内部处理）
+    await loadAttachments()
   } catch (e) {
     // 404 时 ncr.currentNcr 仍为 null；UI 显示 el-empty
   }
 })
+
+// 监听 currentDStep 切换 → 切回 dstep tab
+watch(
+  () => ncr.currentDStep,
+  () => {
+    activeTab.value = 'dstep'
+  }
+)
 
 // 监听路由变化（如鱼骨图 D4 表单触发 router.push({query: {d:'D4'}}））
 watch(
@@ -171,14 +221,6 @@ watch(
         <div class="header-left">
           <el-button link @click="$router.push('/ncrs')">← 返回列表</el-button>
         </div>
-        <div class="header-actions">
-          <el-button v-if="canApprove && ncr.currentNcr.status === 'pending_disposition'" type="warning" @click="onApprove">
-            处置会签
-          </el-button>
-          <el-button v-perm="'ncr:approve'" :disabled="!nextStatus" type="primary" plain @click="onAdvance">
-            推荐推进至{{ nextStatus ? ' ' + STATUS_LABELS[nextStatus] : '' }}
-          </el-button>
-        </div>
       </div>
 
       <el-descriptions :column="3" border size="small" title="基本信息">
@@ -197,57 +239,87 @@ watch(
         <el-descriptions-item label="截止">{{ ncr.currentNcr.due_at ? ncr.currentNcr.due_at.slice(0, 10) : '-' }}</el-descriptions-item>
       </el-descriptions>
 
-      <!-- 状态机条 -->
-      <div class="status-bar">
-        <span class="label">状态机：</span>
-        <el-steps :active="activeStatusIdx + 1" finish-status="success" simple>
-          <el-step v-for="s in STATUS_ORDER" :key="s" :title="STATUS_LABELS[s]" />
-        </el-steps>
-      </div>
+      <!-- 状态机条（独立组件） -->
+      <NcrStatusMachine
+        :ncr="ncr.currentNcr"
+        :available-transitions="ncr.availableTransitions"
+        :completed-steps="ncr.completedSteps"
+        @transition="onStatusTransition"
+        @approve="onStatusApprove"
+        @close="onStatusClose"
+      />
 
       <!-- 主舞台：左 stepper + 右 D-step 表单 -->
       <div class="main-stage">
         <div class="stepper-col">
-          <el-steps direction="vertical" :active="STEP_LABELS.findIndex(s => s.step === ncr.currentDStep) + 1">
-            <el-step
-              v-for="s in STEP_LABELS"
-              :key="s.step"
-              :title="s.title"
-              :description="ncr.isStepCompleted(s.step) ? '已完成' : s.description"
-              :status="ncr.isStepCompleted(s.step) ? 'success' : (ncr.currentDStep === s.step ? 'process' : (ncr.isStepUnlocked(s.step) ? 'wait' : 'error'))"
-              @click="setStep(s.step)"
-              style="cursor: pointer"
-            />
-          </el-steps>
+          <NcrStepper
+            :current-step="ncr.currentDStep"
+            :completed-steps="ncr.completedSteps"
+            @change="setStep"
+          />
         </div>
 
         <div class="form-col">
-          <div class="dstep-form-placeholder">
+          <div class="dstep-form-wrap">
             <h3>{{ STEP_LABELS.find(s => s.step === ncr.currentDStep)?.title }}</h3>
-            <el-empty
-              :description="`${ncr.currentDStep} 表单组件 05-03 落地（DStepForm${ncr.currentDStep}.vue 子组件）`"
-            />
-            <p class="hint">
-              <template v-if="canEdit">
-                你有编辑权限。05-03 子组件将嵌入此处，提供 D-step 提交按钮（disabled 当前序未过）。
-              </template>
-              <template v-else>
-                当前为只读模式：非小组成员且非 admin，仅可浏览 NCR 内容。如需编辑请联系 NCR 小组管理员。
-              </template>
-            </p>
+
+            <!-- D-step 动态组件（DStepForm 8 个子组件） -->
+            <div v-if="canEdit" class="form-active">
+              <component
+                :is="CurrentForm"
+                :ncr-id="ncr.currentNcr.id"
+                :ncr="ncr.currentNcr"
+                @saved="ncr.reloadLight()"
+              />
+            </div>
+            <div v-else class="form-readonly">
+              <el-alert
+                type="info"
+                :closable="false"
+                title="当前为只读模式"
+                description="非小组成员且非 admin，仅可浏览 NCR 内容。如需编辑请联系 NCR 小组管理员。"
+              />
+            </div>
           </div>
 
           <el-tabs v-model="activeTab" class="detail-tabs" style="margin-top: 16px">
             <el-tab-pane label="鱼骨图" name="fishbone">
               <FishboneDiagram
                 :causes="ncr.currentNcr.causes"
-                @add-cause="onAddCause"
-                @toggle-root="onToggleRoot"
-                @delete-cause="onDeleteCause"
+                @add-cause="onTabAddCause"
+                @toggle-root="onTabToggleRoot"
+                @delete-cause="onTabDeleteCause"
               />
             </el-tab-pane>
             <el-tab-pane label="附件" name="attachments">
-              <el-empty description="NCR 附件上传 05-03 落地（沿用 Phase 4 AttachmentUploader 复用 biz_type=ncr）" />
+              <AttachmentUploader biz-type="ncr" :biz-id="ncr.currentNcr.id" />
+              <div v-loading="loadingAttachments" class="attachment-list">
+                <el-table :data="attachments" border stripe size="small" style="width: 100%">
+                  <el-table-column label="文件名" min-width="240" prop="file_name" show-overflow-tooltip />
+                  <el-table-column label="大小" width="120">
+                    <template #default="{ row }">{{ Math.round((row.size_bytes || 0) / 1024) }} KB</template>
+                  </el-table-column>
+                  <el-table-column label="类型" width="120" prop="content_type" show-overflow-tooltip />
+                  <el-table-column label="状态" width="100">
+                    <template #default="{ row }">
+                      <el-tag
+                        :type="row.state === 'confirmed' ? 'success' : (row.state === 'expired' ? 'danger' : 'warning')"
+                        size="small"
+                      >
+                        {{ row.state === 'confirmed' ? '已确认' : (row.state === 'expired' ? '已过期' : '临时') }}
+                      </el-tag>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="操作" width="100" fixed="right">
+                    <template #default="{ row }">
+                      <el-button size="small" link type="primary" @click="openPreviewer(row)">预览</el-button>
+                    </template>
+                  </el-table-column>
+                  <template #empty>
+                    <el-empty description="暂无附件" />
+                  </template>
+                </el-table>
+              </div>
             </el-tab-pane>
             <el-tab-pane label="audit" name="audit">
               <ul class="audit-list">
@@ -263,6 +335,21 @@ watch(
           </el-tabs>
         </div>
       </div>
+
+      <!-- ApproveDialog 处置会签 -->
+      <ApproveDialog
+        v-model="approveDialogVisible"
+        :ncr-id="ncr.currentNcr.id"
+        @signed="ncr.reloadLight()"
+      />
+
+      <!-- AttachmentPreviewer 4 路预览 -->
+      <AttachmentPreviewer
+        v-if="previewerAttachment"
+        :visible="previewerVisible"
+        :attachment="previewerAttachment"
+        @update:visible="previewerVisible = $event"
+      />
     </div>
   </div>
 </template>
@@ -282,22 +369,6 @@ watch(
   display: flex;
   gap: 8px;
 }
-.status-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  border: 1px solid var(--hairline, #e5e7eb);
-  border-radius: var(--border-radius, 2px);
-  background: #fafafa;
-}
-.status-bar .label {
-  font-weight: 600;
-  color: var(--ink-900, #111827);
-}
-.status-bar :deep(.el-steps) {
-  flex: 1;
-}
 .main-stage {
   display: grid;
   grid-template-columns: 240px 1fr;
@@ -311,26 +382,29 @@ watch(
 .form-col {
   min-width: 0;
 }
-.dstep-form-placeholder {
+.dstep-form-wrap {
   border: 1px dashed var(--hairline, #e5e7eb);
   border-radius: var(--border-radius, 2px);
   padding: 16px;
   background: #fafafa;
 }
-.dstep-form-placeholder h3 {
+.dstep-form-wrap h3 {
   margin: 0 0 12px 0;
   font-size: 16px;
   font-weight: 600;
   color: var(--ink-900, #111827);
 }
-.dstep-form-placeholder .hint {
-  margin: 12px 0 0 0;
-  font-size: 12px;
-  color: var(--ansi-grey-500, #6B7280);
-  line-height: 1.6;
+.form-active {
+  background: #fff;
+}
+.form-readonly {
+  padding: 12px;
 }
 .detail-tabs {
   margin-top: 16px;
+}
+.attachment-list {
+  margin-top: 12px;
 }
 .audit-list {
   list-style: none;
