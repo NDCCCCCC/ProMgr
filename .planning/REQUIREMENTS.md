@@ -90,18 +90,18 @@
 
 - [ ] **NCR-01**: 用户可从 NG 检验项一键创建异常单，自动带入产品/批次/来源记录
 - [ ] **NCR-02**: 异常单自动生成编号（如 `NCR-20260808-001`），含不良分类与严重度
-- [ ] **NCR-03**: 异常单按状态机流转，含**处置会签（Pending Disposition）**卡点
+- [x] **NCR-03**: 异常单按状态机流转，含**处置会签（Pending Disposition）**卡点
 - [ ] **NCR-04**: 用户可按 D1–D8 步骤条逐步推进，未完成前序步骤不能跳步
 - [ ] **NCR-05**: D1 可组建跨部门小组（研发/品质/工艺/生产）并指定组长
-- [ ] **NCR-06**: D2 可用 5W2H 结构化描述问题，附不良图片与影响批次数量
+- [x] **NCR-06**: D2 可用 5W2H 结构化描述问题，附不良图片与影响批次数量
 - [ ] **NCR-07**: D3 可记录临时围堵对策 ICA，含库存/在制/已出货处置与生效时间
 - [ ] **NCR-08**: D4 可在**鱼骨图**上按人机料法环测六类录入原因，支持大骨/中骨/小骨三级下钻
 - [ ] **NCR-09**: 用户可将某原因勾选为根本原因，图上高亮加粗
 - [ ] **NCR-10**: D4 支持 5Why 逐层追问记录
-- [ ] **NCR-11**: D5 可记录永久对策 PCA（内容/责任人/计划完成日）
-- [ ] **NCR-12**: D6 可记录效果验证结论并关联新的检验记录作为证据
-- [ ] **NCR-13**: D7 可记录预防再发措施（SOP/FMEA/控制计划更新项）
-- [ ] **NCR-14**: D8 结案并将经验沉淀进问题库
+- [x] **NCR-11**: D5 可记录永久对策 PCA（内容/责任人/计划完成日）
+- [x] **NCR-12**: D6 可记录效果验证结论并关联新的检验记录作为证据
+- [x] **NCR-13**: D7 可记录预防再发措施（SOP/FMEA/控制计划更新项）
+- [x] **NCR-14**: D8 结案并将经验沉淀进问题库
 
 > **NCR-03/NCR-14 说明**：研究指出 NCR 与软件 Bug 的关键差异是**物料处置会签**（返工/挑选/让步接收/报废需签核），故状态机补 Pending Disposition。D8 经典定义为「团队祝贺与结案」，README 需说明本系统将其实现为结案+沉淀。D5/D6 保持分立不合并。
 
@@ -246,18 +246,18 @@
 | MAT-08 | Phase 4 | Complete |
 | NCR-01 | Phase 5 | Pending |
 | NCR-02 | Phase 5 | Pending |
-| NCR-03 | Phase 5 | Pending |
+| NCR-03 | Phase 5 | Complete |
 | NCR-04 | Phase 5 | Pending |
 | NCR-05 | Phase 5 | Pending |
-| NCR-06 | Phase 5 | Pending |
+| NCR-06 | Phase 5 | Complete |
 | NCR-07 | Phase 5 | Pending |
 | NCR-08 | Phase 5 | Pending |
 | NCR-09 | Phase 5 | Pending |
 | NCR-10 | Phase 5 | Pending |
-| NCR-11 | Phase 5 | Pending |
-| NCR-12 | Phase 5 | Pending |
-| NCR-13 | Phase 5 | Pending |
-| NCR-14 | Phase 5 | Pending |
+| NCR-11 | Phase 5 | Complete |
+| NCR-12 | Phase 5 | Complete |
+| NCR-13 | Phase 5 | Complete |
+| NCR-14 | Phase 5 | Complete |
 | RPT-01 | Phase 6 | Pending |
 | RPT-02 | Phase 6 | Pending |
 | RPT-03 | Phase 6 | Pending |

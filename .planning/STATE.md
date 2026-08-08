@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-last_updated: "2026-08-08T23:03:52.405Z"
+last_updated: "2026-08-08T23:13:04.318Z"
 progress:
   total_phases: 8
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 16
-  completed_plans: 13
-  percent: 38
+  completed_plans: 15
+  percent: 50
 ---
 
 # Project State — ProMgr
@@ -27,7 +27,7 @@ progress:
 ## Current Position
 
 Phase: 05 (NCR/8D) — EXECUTING
-Plan: 2 of 3 (05-01 ✓ DONE — backend NCR service + 25 endpoints + RBAC + state machine; 05-02 ✓ DONE — frontend shell + Fishbone SVG + Pinia ncrStore; 05-03 ⏳ next — DStepForm*D1..D8 child components + ApproveDialog + NCR attachments)
+Plan: 3 of 3 (05-01 ✓ DONE — backend NCR service + 25 endpoints + RBAC + state machine; 05-02 ✓ DONE — frontend shell + Fishbone SVG + Pinia ncrStore; 05-03 ⏳ next — DStepForm*D1..D8 child components + ApproveDialog + NCR attachments)
 
 **Phase 5 05-01 status**: NCR service layer（11 sentinels 10054..10064, 6 RBAC perms admin 35 / tester 26 / viewer 12 = 73 role-perm rows）+ 6-status state machine + 8 D-step required-field guards + 50-node fishbone cap + 5Why tree levels + delete-with-children refusal + single-sign pending-disposition + ICA three-segment + idempotent problem library sink + 25 HTTP endpoints；30+ 测试 PASS；CGO_ENABLED=0 cross-compile 41 MB binary；3 处 schema 增量（ncr_ica_scopes 新表 + verification_record_id/signed_by_id/signed_at ALTER）；6 偏差（sentinel 起始码 10054、audit 唯一索引、NCR seed 批次 PRJ001-INSP-01、close+sink 双事务、cascade delete NCR 子树）
 
@@ -66,6 +66,8 @@ Plan: 2 of 3 (05-01 ✓ DONE — backend NCR service + 25 endpoints + RBAC + sta
 | Phase 03 P01 | 25m | 3 tasks | 16 files | DONE |
 | Phase 03 P02 | quota-aborted | partial 2/3 | uncommitted 11 files | resume after plan top-up; b31bd8f RED landed |
 | Phase 03 P02 | ~40min | 3 tasks | 17 files |
+| Phase 05 P03 | 354 | 3 tasks | 16 files |
+| Phase 03 P03-03 | ~22 min | 3 tasks | 9 files |
 
 ### Plan execution log
 
@@ -231,3 +233,8 @@ None.
 - [Phase 03]: attachment.ConfirmBatchTx signature extended with tx *gorm.DB parameter — required to share outer SubmitRecordTx connection; nil path remains for standalone HandleConfirmAttachments; closes SQLite WAL single-writer deadlock
 - [Phase 03]: BuildNcrHandoffURL exposes 11 snake_case fields with from=test_record — Phase 5 NCR creation page consumes via router.push; no NCR row insert at handoff time (D-13/D-14/D-16 stable contract)
 - [Phase 03]: LockedAt != nil is the v1 hard lock on TestRecord — admin not exempt — D-12 invariant; correction path is reverse-record in v2 (audit-trail), not unlock
+- [Phase ?]: Fix 3.4 zero-deps test strategy: pure functions in _dstep-helpers.ts (serializePrevent/filterTestRecords/validateIcaScope), Node --test covers 15 cases
+- [Phase ?]: Fix 3.1 attachment routing: NcrDetailView calls ncrApi.listAttachments (GET /ncrs/:id/attachments) instead of attachmentApi.listBizAttachments placeholder
+- [Phase ?]: Fix 3.4 users API abolished: D1/D5 hardcode 4 seed users (Phase 1 has no users list endpoint); Phase 6 will expand
+- [Phase 03]: Client-side echo judgement for UX (number closed-interval + manual radio); backend JudgeItem is authoritative — T-03-09 mitigation: client judgement is for UX only; backend rejudges every item in SubmitRecordTx and ignores client result
+- [Phase 03]: vite.config build.target=es2022 (was default chrome87/es2020) — pdfjs-dist 4.0.x top-level await in pdf.worker.min.mjs rejected by chrome87 target; bumped to es2022 to match tsconfig target. Pre-existing infra fix blocking npm run build verify gate.
