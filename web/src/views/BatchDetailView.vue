@@ -14,6 +14,7 @@ import { onMounted, ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getBatchDetail, type BatchDetailData } from '@/api/batch'
 import BoardView from './BoardView.vue'
+import TestRecordListView from './TestRecordListView.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -105,14 +106,14 @@ onMounted(load)
           <BoardView v-if="activeTab === 'board'" :batch-id="batchId" />
         </el-tab-pane>
 
-        <!-- 检验（Phase 3 占位） -->
+        <!-- 检验（Phase 3 03-04 实装：TestRecordListView） -->
         <el-tab-pane name="inspection">
           <template #label>
-            <el-badge :value="data.counts.ncrs" :max="99" class="tab-badge" type="danger">
+            <el-badge :value="data.counts.records" :max="99" class="tab-badge" type="danger">
               检验
             </el-badge>
           </template>
-          <el-empty description="检验模块 Phase 3 开发中" />
+          <TestRecordListView v-if="activeTab === 'inspection'" :batch-id="batchId" />
         </el-tab-pane>
       </el-tabs>
     </template>

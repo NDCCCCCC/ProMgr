@@ -117,6 +117,25 @@ const routes: RouteRecordRaw[] = [
         name: 'ncr-detail',
         component: () => import('@/views/NcrDetailView.vue'),
         meta: { title: '异常单详情', perm: 'ncr:read' }
+      },
+      // Phase 3 03-04 append：产品详情 + 批次检验记录列表 + 检验分类管理（D-27：仅 append）
+      {
+        path: 'batches/:id/test-records',
+        name: 'batch-test-records',
+        component: () => import('@/views/TestRecordListView.vue'),
+        meta: { title: '批次检验记录', perm: 'testrecord:read' }
+      },
+      {
+        path: 'products/:id',
+        name: 'product-detail',
+        component: () => import('@/views/ProductDetailView.vue'),
+        meta: { title: '产品详情', perm: 'product:read' }
+      },
+      {
+        path: 'admin/dicts/test-categories',
+        name: 'dict-test-categories',
+        component: () => import('@/views/dict/DictTestCategoryView.vue'),
+        meta: { title: '检验分类管理', perm: 'testparam:write' }
       }
     ]
   },

@@ -14,6 +14,8 @@ const menus = [
   { path: '/materials', title: '物料优选库', icon: 'Box', perm: 'material:read' },
   // Phase 5 05-02 append：异常管理 nav 项（CONTEXT §D-38，D-25 ncr:read 全员）
   { path: '/ncrs', title: '异常管理', icon: 'WarningFilled', perm: 'ncr:read' },
+  // Phase 3 03-04 append：检验分类管理 nav 项（admin only，testparam:write）
+  { path: '/admin/dicts/test-categories', title: '检验分类管理', icon: 'Grid', perm: 'testparam:write' },
 ]
 
 function onLogout() {
