@@ -10,7 +10,7 @@
 ## Phases
 
 - [x] **Phase 1: Foundation** — 地基与权限 (D1–D2)：schema + embed + GORM/SQLite + JWT/RBAC 双端 + Product/Batch CRUD + Swagger (completed 2026-08-08)
-- [ ] **Phase 2: Board** — 试制看板 (D3–D4)：列 CRUD + 双层拖拽 + 乐观更新 + `is_blocked` + WIP 告警 + 删列迁移 (planned 2026-08-08; 3 plans, plan-checker PASS)
+- [x] **Phase 2: Board** — 试制看板 (D3–D4)：列 CRUD + 双层拖拽 + 乐观更新 + `is_blocked` + WIP 告警 + 删列迁移 (planned 2026-08-08; 3 plans, plan-checker PASS) (completed 2026-08-08)
 - [ ] **Phase 3: Test** — 检验数据 (D5)：TestParam 字典 + 动态表单 + 自动 OK/NG + 主+子+附件单事务
 - [ ] **Phase 4: Materials** — 物料优选库 (D6–D9)：附件生命周期 + Material CRUD (含 LTB 种子) + ElTableV2 虚拟滚动 + DSL 筛选 + ECharts 关系图谱
 - [ ] **Phase 5: NCR/8D** — 异常单与 8D (D10–D11)：NCR 状态机 (含 Pending Disposition) + 鱼骨图 SVG + 5M1E 三级下钻 + 5Why
@@ -54,7 +54,7 @@
 **Plan list**:
 - [x] 02-01-PLAN.md — 后端切片：service 层 GetBoard/CreateColumn/UpdateColumn/DeleteWithMigrate/ReorderColumns/CreateTask/UpdateTask/MoveTask/BlockTask/UnblockTask + handler 11 endpoint + RBAC 矩阵 + ErrBlocked 信封 + service 单测（Wave 1，autonomous）
 - [x] 02-02-PLAN.md — 前端核心：Pinia store snapshot/opID + vuedraggable@4.1.0 + sortablejs@1.15.7 双层拖拽 + 4 dialog（创建/编辑/阻塞/删列迁移）+ BatchDetailView 3 tabs（Wave 2，autonomous）— DONE 2026-08-08; vue-tsc 0 err + build PASS; 4 Rule-1 auto-fix（reorder {items} wrap / Task wire-format types / begin-commit move pattern / onTaskDrop DOM targetCol）
-- [ ] 02-03-PLAN.md — UI-SPEC 视觉收敛：HMI dashboard 美学 + copper/parchment/ANSI Z535 调色板 + IBM Plex Sans/Mono + Noto Sans SC 字体 vendoring + 阻塞卡 hatched + KPI 5 段（Wave 3，autonomous）
+- [x] 02-03-PLAN.md — UI-SPEC 视觉收敛：HMI dashboard 美学 + copper/parchment/ANSI Z535 调色板 + IBM Plex Sans/Mono + Noto Sans SC 字体 vendoring + 阻塞卡 hatched + KPI 5 段（Wave 3，autonomous）
 **Cross-cutting constraints**:
 - 02-02 + 02-03 共享 5 个 .vue 文件（BoardView.vue + 4 dialog）的 `<style scoped>`，必须 02-01 → 02-02 → 02-03 顺序执行，不可并行
 - 删空列或 `migrate_to_column_id=0` 走 service 快速路径（不查 dst，直接 DELETE），前后端契约锁定于 02-01 Task 1 + 02-02 Task 2
@@ -159,7 +159,7 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 3/3 | Complete    | 2026-08-08 |
-| 2. Board | 2/3 | In Progress|  |
+| 2. Board | 3/3 | Complete   | 2026-08-08 |
 | 3. Test | 0/0 | Not started | - |
 | 4. Materials | 1/3 | In Progress|  |
 | 5. NCR/8D | 0/0 | Not started | - |

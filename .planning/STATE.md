@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-last_updated: "2026-08-08T08:17:49Z"
+last_updated: "2026-08-08T08:29:18.442Z"
 progress:
   total_phases: 8
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 9
-  completed_plans: 6
-  percent: 19
+  completed_plans: 7
+  percent: 25
 ---
 
 # Project State — ProMgr
@@ -31,8 +31,8 @@ Plan: 1 of 3 (04-01 ✓ DONE — Wave 1 backend baseline + DSL engine + 5 npm de
 
 - **Phase 4**: 04-01 ✓ DONE → 04-02 (Wave 2: supplier/alt/graph + detail endpoints) → 04-03 (Wave 3: attachments + frontend UI). **MUST run sequentially** (04-02 聚合根宿主依赖 04-01 Material service；04-03 复用 04-01 列方案 + 5 npm 依赖)
 - **Phase 4 04-01 status**: DSL 引擎（~700 行 lexer/parser/compile）+ Material service ListWithDSL + ColumnScheme user-scoped + 9 RBAC perm + 30 物料 LTB 种子 + 8 handler 端点 + 5 npm 依赖（echarts/vue-pdf-embed/pdfjs-dist/xlsx/vuedraggable）+ vendored pdf worker；后端垂直切片全 PASS（25 新测试 + 活 curl 烟测）；T-04-SC 包合法性 checkpoint 经用户 approved
-- **Phase**: 2 (Board) — 02-01 backend ✓ + 02-02 frontend core ✓ → 02-03 (UI-SPEC visual)
-- **Progress bar**: [██░░░░░░░░] 19% (Phase 4 Wave 1 of 3 done; 1/7 phases + 6/9 plans complete)
+- **Phase**: 2 (Board) — **CLOSED** ✓✓✓ — 02-01 backend + 02-02 frontend core + 02-03 UI-SPEC visual all done (Wave 1→2→3 sequential honored; 02-03 replaced the scoped CSS 02-02 established)
+- **Progress bar**: [███░░░░░░░] 25% (Phase 2 closed 3/3 + Phase 4 Wave 1 of 3; 2/7 phases + 7/9 plans complete)
 
 ---
 
@@ -40,11 +40,12 @@ Plan: 1 of 3 (04-01 ✓ DONE — Wave 1 backend baseline + DSL engine + 5 npm de
 
 | Metric | Target | Current |
 |--------|--------|---------|
-| Phases complete | 7 | 1 (Phase 1) |
+| Phases complete | 7 | 2 (Phase 1 + Phase 2 Board closed) |
 | Requirements covered | 86/86 | 86 (in roadmap) |
-| Core loop demoable | end-to-end | backend slice ready (Phase 2 board API + Phase 4 material DSL/CRUD) |
+| Core loop demoable | end-to-end | board leg closed (Phase 2 3/3 + backend slice + UI-SPEC visual + fonts vendored); material DSL ready (Phase 4 04-01) |
 | Cross-compile | CGO_ENABLED=0 linux/amd64 OK | OK (Phase 1 + Phase 2 + Phase 4 04-01 verified, 40.9 MB) |
 | Service-layer unit tests | OK/NG, blocked, reorder, RBAC, DSL | OK (board 31 + material 17 + columnscheme 4 + dsl 6 tests PASS) |
+| Visual spec compliance | 12-pt UI-SPEC ANSI tokens | 7 auto-PASS + 4 visual pending human smoke + 1 partial deferred (COLOR_PRESETS) |
 
 ### Plan execution log
 
@@ -52,6 +53,7 @@ Plan: 1 of 3 (04-01 ✓ DONE — Wave 1 backend baseline + DSL engine + 5 npm de
 |------------|----------|-------|-------|-------|
 | 02-01 | 18 min | 3 | 20 | Board backend slice: 11 endpoint + 6 perm + D-13/16/18 + 删列事务 + 空列快速路径 |
 | 02-02 | 12 min | 3 | 9 | Board frontend core: Pinia store (snapshot/opCounter) + 双层 vuedraggable + 4 dialog + BatchDetailView 3 tabs; vue-tsc 0 err + build PASS; 4 Rule-1 auto-fix (reorder {items} wrap, Task wire-format types, begin/commit move pattern, onTaskDrop DOM targetCol) |
+| 02-03 | 24 min | 3 | 16 | Board UI-SPEC visual polish: _tokens.css (18 ANSI + 4 shape + 3 font stack + 5 KPI seg) + base.css + 5 vendored woff2 (IBM Plex Sans/Mono + Noto SC) + 2 @font-face CSS + BoardView + 4 dialog ANSI migration (blocked hatched / WIP pulse / KPI 5-seg gradient); 2 plan defects (woff2 path bug + 4-vs-5 @font-face inconsistency) + 1 Rule-2 (.gitattributes binary marking); vue-tsc 0 / build PASS; 12-pt UI-SPEC acceptance 7 auto-PASS + 4 visual pending human + 1 partial deferred |
 | 04-01 | ~45 min | 3 | 28 | Material baseline: 自研 DSL 引擎（lexer/parser/compile 布尔树）+ Material service ListWithDSL + ColumnScheme user-scoped + 9 RBAC perm + 30 物料 LTB 种子 + 8 handler 端点 + 5 npm 依赖 + vendored pdf worker; 25 新测试 + 活 curl 烟测全 PASS; T-04-SC checkpoint approved; 4 偏差（AST Root 布尔树 / seed 计数 / DSL 测试用真实列 / NewAPI 4→6 参）|
 
 ## Accumulated Context
@@ -90,6 +92,16 @@ Plan: 1 of 3 (04-01 ✓ DONE — Wave 1 backend baseline + DSL engine + 5 npm de
 - 阻塞卡双重防御：SortableJS `:filter="'.card--blocked'"` + `:prevent-on-filter="true"` + 模板 `@mousedown/@touchstart` stop+prevent（PITFALLS #5）
 - 业务错误信封由 axios 拦截器统一弹 toast（store catch 不重复弹 ElMessage）
 - 02-02 视觉用最小 scoped CSS（grayscale(0.6) opacity(0.85)）；02-03 用 _tokens.css ANSI 颜色 + IBM Plex 替换
+
+**Phase 2 02-03 新增（视觉收敛 + 字体 vendoring）：**
+
+- `_tokens.css` 作为 single source of truth：18 ANSI Z535 安全色 + 2 copper accent + 1 hairline + 4 shape vars + 3 font stack + 5 KPI segment vars；其他 CSS 通过 var() 消费——不动 EP 的 --el-color-* 全局（避免副作用）
+- WOFF2 path resolution：co-locate woff2 + @font-face CSS under web/public/fonts/ + same-dir relative URLs（`./IBM*.woff2`）。Plan 原方案的 `url('../assets/fonts/')` 会解析到 `/assets/fonts/`（不存在），字体静默失败
+- 字体来源：IBM 官方 `IBM/plex@v6.4.2` complete woff2（不是 fontsource latin subset；后者天然 ~22KB，过不了 plan 的 50KB gate）+ fontsource noto-sans-sc chinese-simplified 子集。SIL OFL，离线 vendored，无 CDN 依赖
+- 阻塞卡 4 通道冗余（color + lock icon + "阻塞" text + hatched texture + cursor）超出 UI-SPEC §0.4 ≥3 通道要求——`filter: none` 显式去除 02-02 grayscale
+- KPI 5 段渐变（绿→黄→橙→红→深红）通过 `data-ratio="0..4"` 属性选择器切换 1..5 linear-gradient stops——纯 CSS，无 JS class swap
+- WCAG 2.5.8：`--touch-target-min: 24px` 应用到 button / .el-button / [role="button"] / drag handle / action icon
+- `.gitattributes` 标记 woff2/png/jpg/pdf 等为 binary——防 Windows `core.autocrlf=true` 在 status pass 时把二进制 LF 字节扩展为 CRLF（caught when NotoSansSC-Bold.woff2 grew +1890 bytes）
 
 **Phase 4 04-01 新增（物料主线基座）：**
 
@@ -142,7 +154,7 @@ Docker/K8s · 真实 ERP/MES · MySQL 生产部署 · 移动端 · 多租户 · 
 - [x] Complete human verification checkpoints for embed/SPA/RBAC/Product/Batch UI
 - [x] Phase 2 02-01: Board backend slice (11 endpoint + 6 perm + 31 service test + 5 handler test)
 - [x] Phase 2 02-02: Frontend Board core (Pinia store + vuedraggable + 4 modal) — vue-tsc 0 err + npm run build PASS; 4 Rule-1 auto-fix
-- [ ] Phase 2 02-03: UI-SPEC visual polish (block visual + WIP soft warning)
+- [x] Phase 2 02-03: UI-SPEC visual polish (ANSI Z535 + IBM Plex + Noto SC + KPI 5-seg + blocked hatched + WIP pulse) — Phase 2 (Board) closed; 7/12 UI-SPEC auto-PASS + 4 visual pending human smoke + 1 partial deferred (COLOR_PRESETS)
 - [x] Phase 4 04-01: Material baseline (DSL engine + service + columnScheme + RBAC + 30 seed + 8 endpoint + 5 npm deps) — T-04-SC checkpoint approved; 25 new tests PASS
 - [ ] Phase 4 04-02: supplier/alt/graph (聚合根宿主 = 04-01 Material service)
 - [ ] Phase 4 04-03: attachments + frontend UI（复用 04-01 列方案 + 5 npm 依赖）
@@ -158,9 +170,9 @@ None.
 - **Last action (Phase 4)**: 04-01 committed (5 task commits fdbef71 / 1547fd8 / 234104c / a7da388 / 6b6f668 + SUMMARY 03bbdec) — material baseline live; 自研 DSL 引擎 + Material/ColumnScheme service + 9 RBAC perm + 30 物料 LTB 种子 + 8 handler 端点 + 5 npm 依赖; 25 新测试 + 活 curl 烟测全 PASS; T-04-SC checkpoint user-approved
 - **Next action (Phase 4)**: `/gsd:execute-phase 4 --plan 02` (Wave 2: supplier/alt/graph + detail 聚合端点；聚合根宿主 = 04-01 Material service)
 - **Resume point**: Read `D:\code\ClaudeCode\ProMgr\.planning\phases\04-materials\04-02-PLAN.md` to start Wave 2
-- **Last action (Phase 2, parallel)**: 02-02 committed — board frontend core live
-- **Next action (Phase 2)**: `/gsd:execute-phase 2 --plan 03` (Wave 3: UI-SPEC visual polish)
+- **Last action (Phase 2, parallel)**: 02-03 committed (3 task commits 6268b85 / ecbedf0 / 33e31ce) — board UI-SPEC visual polish live; _tokens.css + base.css + 5 vendored woff2 + BoardView + 4 dialog ANSI migration; Phase 2 (Board) CLOSED
+- **Next action (Phase 2)**: Phase 2 closed; suggest `/gsd:verify-work 2` for end-to-end visual smoke (admin/tester/viewer × 6 scenarios marked ⚠ pending human in 02-03-SUMMARY), then `/gsd:plan-phase 3` (Inspection — dynamic form with USL/LSL OK/NG auto-judge)
 - **Phase 4 status**: 04-01 done (Wave 1 backend baseline); 04-02/04-03 remaining (MUST run sequentially)
 - **Phase 1 status**: 3 plans executed; Phase 1 closed; foundation ready
-- **Phase 2 status**: 02-01 done (backend) + 02-02 done (frontend core); 02-03 remaining (UI-SPEC visual)
-- **Parallel note**: Phase 2 与 Phase 4 并行执行；STATE.md 同时反映两者进度，互不 clobber
+- **Phase 2 status**: 02-01 + 02-02 + 02-03 all done; Phase 2 (Board) CLOSED — kanban leg of core demo loop is end-to-end runnable
+- **Parallel note**: Phase 2 closure happened during Phase 4 04-01/04-02 interstitial; one coordination conflict observed (04-01 metadata commit briefly swept in 02-03 Task 2 .vue files, then reverted by 04-01 in next commit — see 02-03-SUMMARY §Deviations #6); STATE.md retains both phase states
