@@ -287,3 +287,45 @@ func TestAttachmentStateAndTempUntilAdded(t *testing.T) {
 	assert.Equal(t, "temp", back.State, "state 默认值应为 temp")
 	assert.Nil(t, back.TempUntil, "temp_until 默认 nil")
 }
+
+// TestNcrSchemaExceptions verifies the Phase 5 schema increments:
+//   - ncrs.verification_record_id, signed_by_id, signed_at (D-33/D-34)
+//   - ncr_ica_scopes new table (D-32)
+//   - problem_library new table (D-30)
+func TestNcrSchemaExceptions(t *testing.T) {
+	gdb := newTestDB(t)
+	require.NoError(t, Migrate(gdb))
+
+	for _, col := range []string{"verification_record_id", "signed_by_id", "signed_at"} {
+		assert.Truef(t, gdb.Migrator().HasColumn(&model.Ncr{}, col),
+			"ncrs 应有 %s 列（D-33/D-34）", col)
+	}
+	assert.True(t, gdb.Migrator().HasTable(&model.NcrIcaScope{}), "ncr_ica_scopes 表应存在")
+	assert.True(t, gdb.Migrator().HasTable(&model.ProblemLibrary{}), "problem_library 表应存在")
+}
+
+// TestSchemaMigrationBackwardCompatible ensures an existing ncrs row (pre-D-32~D-34)
+// survives ADD COLUMN migrations. We simulate the upgrade by seeding the legacy
+// rows via the existing seed helper then running Migrate a second time.
+func TestSchemaMigrationBackwardCompatible(t *testing.T) {
+	gdb := newTestDB(t)
+	require.NoError(t, Migrate(gdb))
+	_, err := SeedIfEmpty(gdb)
+	require.NoError(t, err)
+	_, err = SeedBusinessIfEmpty(gdb, SeedStats{})
+	require.NoError(t, err)
+
+	// Capture the NCR created by SeedBusinessIfEmpty to act as the "legacy" row.
+	var pre model.Ncr
+	require.NoError(t, gdb.Where("code = ?", "NCR-20260808-001").First(&pre).Error)
+
+	require.NoError(t, Migrate(gdb))
+
+	var post model.Ncr
+	require.NoError(t, gdb.First(&post, pre.ID).Error)
+	assert.Equal(t, pre.Code, post.Code)
+	assert.Equal(t, pre.Title, post.Title)
+	assert.Nil(t, post.VerificationRecordID)
+	assert.Nil(t, post.SignedByID)
+	assert.Nil(t, post.SignedAt)
+}

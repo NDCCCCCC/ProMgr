@@ -69,6 +69,9 @@ func AllModels() []any {
 
 		// —— 列方案（Phase 4 D-09 NEW；独立表，无外键依赖）——
 		&model.ColumnScheme{},
+		// —— NCR/8D Phase 5 schema increments ——
+		&model.NcrIcaScope{},
+		&model.ProblemLibrary{},
 	}
 }
 

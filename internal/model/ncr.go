@@ -93,12 +93,17 @@ type Ncr struct {
 	ReportedByID *uint          `gorm:"index:idx_ncr_reporter" json:"reported_by_id"`
 	DueAt        *time.Time     `json:"due_at"`
 	ClosedAt     *time.Time     `json:"closed_at"`
+	VerificationRecordID *uint     `gorm:"index:idx_ncr_verification" json:"verification_record_id"`
+	SignedByID          *uint     `gorm:"index:idx_ncr_signed_by" json:"signed_by_id"`
+	SignedAt            *time.Time `json:"signed_at"`
 
 	Batch      *Batch      `gorm:"foreignKey:BatchID;constraint:OnDelete:RESTRICT,OnUpdate:CASCADE" json:"batch,omitempty"`
 	Task       *TestTask   `gorm:"foreignKey:TaskID;constraint:OnDelete:RESTRICT,OnUpdate:CASCADE" json:"task,omitempty"`
 	Record     *TestRecord `gorm:"foreignKey:RecordID;constraint:OnDelete:RESTRICT,OnUpdate:CASCADE" json:"record,omitempty"`
 	Owner      *User       `gorm:"foreignKey:OwnerID;constraint:OnDelete:RESTRICT,OnUpdate:CASCADE" json:"owner,omitempty"`
 	ReportedBy *User       `gorm:"foreignKey:ReportedByID;constraint:OnDelete:RESTRICT,OnUpdate:CASCADE" json:"reported_by,omitempty"`
+	VerificationRecord *TestRecord `gorm:"foreignKey:VerificationRecordID;constraint:OnDelete:RESTRICT,OnUpdate:CASCADE" json:"verification_record,omitempty"`
+	SignedBy *User `gorm:"foreignKey:SignedByID;constraint:OnDelete:RESTRICT,OnUpdate:CASCADE" json:"signed_by,omitempty"`
 }
 
 func (Ncr) TableName() string { return "ncrs" }

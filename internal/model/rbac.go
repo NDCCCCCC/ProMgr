@@ -40,6 +40,14 @@ const (
 	PermTestRecordCreate = "testrecord:create" // admin+tester：新建检验记录
 	PermTestRecordUpdate = "testrecord:update" // admin+tester：修改未锁定记录
 	PermTestRecordSubmit = "testrecord:submit" // admin+tester：提交检验记录
+
+	// Phase 5 NCR / 8D（D-25），追加在既有权限之后。
+	PermNcrRead       = "ncr:read"
+	PermNcrWrite      = "ncr:write"
+	PermNcrApprove    = "ncr:approve"
+	PermNcrTeamWrite  = "ncr:team:write"
+	PermNcrCauseWrite = "ncr:cause:write"
+	PermNcrClose      = "ncr:close"
 )
 
 
@@ -80,6 +88,13 @@ var AllPermCodes = []string{
 	PermTestRecordCreate,
 	PermTestRecordUpdate,
 	PermTestRecordSubmit,
+	// Phase 5 NCR / 8D
+	PermNcrRead,
+	PermNcrWrite,
+	PermNcrApprove,
+	PermNcrTeamWrite,
+	PermNcrCauseWrite,
+	PermNcrClose,
 }
 
 // Permission 是权限码字典表。
@@ -138,9 +153,14 @@ var RolePermissionMatrix = map[Role][]string{
 		PermTestRecordRead,
 		PermTestRecordCreate,
 		PermTestRecordUpdate,
-		PermTestRecordSubmit,
-	},
-	RoleViewer: {
+			PermTestRecordSubmit,
+			// Phase 5 NCR: tester can maintain assigned/reporting NCRs.
+			PermNcrRead,
+			PermNcrWrite,
+			PermNcrTeamWrite,
+			PermNcrCauseWrite,
+		},
+		RoleViewer: {
 		PermUserRead,
 		PermProductRead,
 		PermBatchRead,
@@ -154,6 +174,8 @@ var RolePermissionMatrix = map[Role][]string{
 		PermColumnSchemeWrite,
 		// Phase 3：viewer 只读字典与记录
 		PermTestParamRead,
-		PermTestRecordRead,
-	},
-}
+			PermTestRecordRead,
+			// Phase 5 NCR read-only access.
+			PermNcrRead,
+		},
+	}

@@ -75,6 +75,13 @@ var permDescriptions = map[string]string{
 	model.PermTestRecordCreate: "新建检验记录",
 	model.PermTestRecordUpdate: "修改检验记录",
 	model.PermTestRecordSubmit: "提交检验记录",
+	// Phase 5 NCR / 8D (D-25)
+	model.PermNcrRead:       "查看异常单",
+	model.PermNcrWrite:      "维护异常单",
+	model.PermNcrApprove:    "处置会签异常单",
+	model.PermNcrTeamWrite:  "维护异常单小组",
+	model.PermNcrCauseWrite: "维护鱼骨图原因",
+	model.PermNcrClose:      "结案异常单",
 }
 
 // seedProduct 描述一个演示产品型号。
@@ -207,6 +214,15 @@ func SeedBusinessIfEmpty(db *gorm.DB, base SeedStats) (SeedStats, error) {
 			return err
 		}
 		if err := seedDictTestCategoriesInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedDictDefectCategoriesInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedNcrsInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedNcrIcaScopesInto(tx, &stats); err != nil {
 			return err
 		}
 		return nil
@@ -949,3 +965,301 @@ func seedDictTestCategoriesInto(tx *gorm.DB, stats *SeedStats) error {
 }
 
 func fptr(v float64) *float64 { return &v }
+
+// —— Phase 5 NCR / 8D 字典与种子（D-40 / Fix 3.3）——
+
+type seedDictDefectCategorySpec struct {
+	Code, Name, ParentCode, Severity string
+	SortOrder                        int
+}
+
+// seedDictDefectCategories covers at least the codes used by the demo NCRs and
+// mirrors the typical 5M1E defect taxonomy.
+var seedDictDefectCategories = []seedDictDefectCategorySpec{
+	{"APPEARANCE", "外观不良", "", "minor", 10},
+	{"APPEARANCE-SCRATCH", "外观划伤", "APPEARANCE", "minor", 11},
+	{"APPEARANCE-FOREIGN", "外观异物", "APPEARANCE", "minor", 12},
+	{"DIMENSION", "尺寸超差", "", "major", 20},
+	{"DIMENSION-OOT", "尺寸超差", "DIMENSION", "major", 21},
+	{"ASSEMBLY", "装配不良", "", "major", 30},
+	{"ASSEMBLY-GAP", "装配间隙", "ASSEMBLY", "major", 31},
+	{"FUNCTION", "功能失效", "", "critical", 40},
+	{"FUNCTION-FAIL", "功能失效", "FUNCTION", "critical", 41},
+	{"ELECTRICAL-VOLT", "电压异常", "", "critical", 50},
+	{"ELECTRICAL-CURR", "电流异常", "", "critical", 51},
+}
+
+func seedDictDefectCategoriesInto(tx *gorm.DB, stats *SeedStats) error {
+	for _, c := range seedDictDefectCategories {
+		var existing model.DictDefectCategory
+		err := tx.Where("code = ?", c.Code).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup dict defect category %s: %w", c.Code, err)
+		}
+		dc := model.DictDefectCategory{
+			Code:       c.Code,
+			Name:       c.Name,
+			ParentCode: c.ParentCode,
+			Severity:   c.Severity,
+			SortOrder:  c.SortOrder,
+			Enabled:    true,
+		}
+		if err := tx.Create(&dc).Error; err != nil {
+			return fmt.Errorf("create dict defect category %s: %w", c.Code, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}
+
+// seedNcrSpec describes one demo NCR.
+type seedNcrSpec struct {
+	Code, Title, Description, DefectCode, Severity string
+	Status                                         model.NcrStatus
+	OwnerUsername, ReporterUsername                string
+	HasTeam                                        bool
+	HasCauses                                      bool
+	HasICA                                         bool
+	SignByUsername                                 string // empty = no sign
+	Disposition                                    model.NcrDisposition
+	DueOffsetDays                                  int
+}
+
+var seedNcrSpecs = []seedNcrSpec{
+	{
+		Code:           "NCR-20260808-001",
+		Title:          "电压异常首批回流",
+		Description:    "回流焊后实测电压 2.8V，超 LSL=3.0V；首批 10 台全数 NG。",
+		DefectCode:     "ELECTRICAL-VOLT",
+		Severity:       "major",
+		Status:         model.NcrStatusOpen,
+		OwnerUsername:  "tester1",
+		ReporterUsername: "tester1",
+		DueOffsetDays:  -7,
+	},
+	{
+		Code:           "NCR-20260808-002",
+		Title:          "机加主轴磨损根因调查",
+		Description:    "DVT-01 振动测试中主轴端跳动超 USL=0.05mm，连续 3 台复现。",
+		DefectCode:     "DIMENSION-OOT",
+		Severity:       "critical",
+		Status:         model.NcrStatusCorrective,
+		OwnerUsername:  "admin",
+		ReporterUsername: "tester2",
+		HasTeam:        true,
+		HasCauses:      true,
+		HasICA:         true,
+		DueOffsetDays:  -3,
+	},
+}
+
+// seedNcrsInto inserts the two demo NCRs along with team, causes, and 8D steps
+// needed to exercise the lifecycle end-to-end.
+func seedNcrsInto(tx *gorm.DB, stats *SeedStats) error {
+	var demoBatch model.Batch
+	if err := tx.Where("code = ?", "PRJ001-EVT-01").First(&demoBatch).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil
+		}
+		return fmt.Errorf("lookup demo batch: %w", err)
+	}
+	var demoTask model.TestTask
+	if err := tx.Where("batch_id = ? AND title = ?", demoBatch.ID, "电源纹波测试").
+		First(&demoTask).Error; err != nil && err != gorm.ErrRecordNotFound {
+		return fmt.Errorf("lookup demo task: %w", err)
+	}
+	demoTaskID := demoTask.ID
+
+	userID := func(username string) uint {
+		var u model.User
+		if err := tx.Where("username = ?", username).First(&u).Error; err != nil {
+			return 0
+		}
+		return u.ID
+	}
+
+	for _, spec := range seedNcrSpecs {
+		var existing model.Ncr
+		err := tx.Where("code = ?", spec.Code).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup ncr %s: %w", spec.Code, err)
+		}
+
+		owner := userID(spec.OwnerUsername)
+		reporter := userID(spec.ReporterUsername)
+		due := time.Now().Add(time.Duration(spec.DueOffsetDays) * 24 * time.Hour)
+
+		batchID := demoBatch.ID
+		taskID := demoTaskID
+		ncr := model.Ncr{
+			Code:         spec.Code,
+			Title:        spec.Title,
+			Description:  spec.Description,
+			Status:       spec.Status,
+			Severity:     model.NcrSeverity(spec.Severity),
+			Disposition:  model.NcrDispositionUndecided,
+			BatchID:      &batchID,
+			TaskID:       &taskID,
+			DefectCode:   spec.DefectCode,
+			OwnerID:      &owner,
+			ReportedByID: &reporter,
+			DueAt:        &due,
+		}
+		if err := tx.Create(&ncr).Error; err != nil {
+			return fmt.Errorf("create ncr %s: %w", spec.Code, err)
+		}
+		stats.Inserted++
+
+		if !spec.HasTeam && !spec.HasCauses && !spec.HasICA {
+			continue
+		}
+
+		// Team: admin leader + tester1 + tester2 (for NCR2 only).
+		if spec.HasTeam {
+			adminID := userID("admin")
+			tester1ID := userID("tester1")
+			tester2ID := userID("tester2")
+			members := []struct {
+				uid      uint
+				role     string
+				isLeader bool
+			}{
+				{adminID, "品质", true},
+				{tester1ID, "工艺", false},
+				{tester2ID, "研发", false},
+			}
+			for _, m := range members {
+				tm := model.NcrTeamMember{
+					NcrID:    ncr.ID,
+					UserID:   m.uid,
+					RoleInD8: m.role,
+				}
+				if err := tx.Create(&tm).Error; err != nil {
+					return fmt.Errorf("create team member for %s: %w", spec.Code, err)
+				}
+				stats.Inserted++
+			}
+		}
+
+		// Causes: 6 categories + 1 root + 1 level=2 sub-cause.
+		if spec.HasCauses {
+			categoryCauses := []struct {
+				Category string
+				Content  string
+				IsRoot   bool
+				Parent   *uint
+			}{
+				{"man", "操作员未确认治具就绪", false, nil},
+				{"machine", "主轴端跳动 0.06mm", true, nil},
+				{"material", "来料轴杆硬度偏低", false, nil},
+				{"method", "现行 SOP 未规定预热", false, nil},
+				{"measurement", "测量治具校准过期", false, nil},
+				{"environment", "车间湿度超 80%RH", false, nil},
+			}
+			var machineRoot *uint
+			for _, c := range categoryCauses {
+				level := 1
+				cause := model.NcrCause{
+					NcrID:    ncr.ID,
+					Category: model.CauseCategory(c.Category),
+					Content:  c.Content,
+					Level:    level,
+					IsRoot:   c.IsRoot,
+				}
+				if err := tx.Create(&cause).Error; err != nil {
+					return fmt.Errorf("create cause %s/%s: %w", spec.Code, c.Category, err)
+				}
+				stats.Inserted++
+				if c.Category == "machine" {
+					id := cause.ID
+					machineRoot = &id
+				}
+			}
+			if machineRoot != nil {
+				sub := model.NcrCause{
+					NcrID:    ncr.ID,
+					Category: model.CauseCategoryMachine,
+					Content:  "5Why: 主轴端跳动 → 维护周期未按时",
+					ParentID: machineRoot,
+					Level:    2,
+				}
+				if err := tx.Create(&sub).Error; err != nil {
+					return fmt.Errorf("create 5Why sub-cause: %w", err)
+				}
+				stats.Inserted++
+			}
+
+			// D-step audit & completion for NCR2.
+			now := time.Now()
+			for _, step := range []model.DStep{model.DStepD1, model.DStepD2, model.DStepD3, model.DStepD4} {
+				ownerID := userID(spec.OwnerUsername)
+				s := model.NcrStep{
+					NcrID:       ncr.ID,
+					Step:        step,
+					Content:     "demo seed: " + string(step),
+					Conclusion:  "demo seed: conclusion for " + string(step),
+					OwnerID:     &ownerID,
+					CompletedAt: &now,
+				}
+				if err := tx.Create(&s).Error; err != nil {
+					return fmt.Errorf("create step %s: %w", step, err)
+				}
+				stats.Inserted++
+			}
+		}
+	}
+	return nil
+}
+
+// seedNcrIcaScopesInto attaches ICA segments to NCR2 (corrective) by code.
+func seedNcrIcaScopesInto(tx *gorm.DB, stats *SeedStats) error {
+	var ncr model.Ncr
+	if err := tx.Where("code = ?", "NCR-20260808-002").First(&ncr).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil
+		}
+		return err
+	}
+	now := time.Now()
+	segments := []struct {
+		Segment model.NcrIcaSegment
+		Qty     int
+		Action  model.NcrIcaAction
+		Note    string
+	}{
+		{model.IcaSegmentStock, 10, model.IcaActionRework, "库存 10 件隔离返工"},
+		{model.IcaSegmentWip, 5, model.IcaActionReworkSelect, "在制 5 件挑选返工"},
+		{model.IcaSegmentShipped, 3, model.IcaActionUseAsIs, "已出货 3 件让步接收"},
+	}
+	for _, s := range segments {
+		var existing model.NcrIcaScope
+		err := tx.Where("ncr_id = ? AND segment = ?", ncr.ID, s.Segment).First(&existing).Error
+		switch {
+		case err == nil:
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return err
+		}
+		scope := model.NcrIcaScope{
+			NcrID:       ncr.ID,
+			Segment:     s.Segment,
+			Qty:         s.Qty,
+			Action:      s.Action,
+			EffectiveAt: now,
+			Note:        s.Note,
+		}
+		if err := tx.Create(&scope).Error; err != nil {
+			return fmt.Errorf("create ica scope %s: %w", s.Segment, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}

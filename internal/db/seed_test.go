@@ -15,18 +15,18 @@ func TestSeedIdempotent(t *testing.T) {
 	gdb := newTestDB(t)
 	require.NoError(t, Migrate(gdb))
 
-	// 第一次：4 账号 + 29 权限（Phase 1 8 + Phase 2 6 board + Phase 4 9 + Phase 3 6 testparam/testrecord）+
-	//         62 条 role-permission（admin 29 + tester 22 + viewer 11）= 95 行
+	// 第一次：4 账号 + 35 权限（Phase 1 8 + Phase 2 6 board + Phase 4 9 + Phase 3 6 testparam/testrecord + Phase 5 6 NCR）+
+	//         73 条 role-permission（admin 35 + tester 26 + viewer 12）= 112 行
 	stats1, err := SeedIfEmpty(gdb)
 	require.NoError(t, err)
-	assert.Equal(t, 95, stats1.Inserted, "首次应插入 95 行（4+29+62）")
+	assert.Equal(t, 112, stats1.Inserted, "首次应插入 112 行（4+35+73）")
 	assert.Equal(t, 0, stats1.Skipped)
 
 	// 第二次：什么都不应写入
 	stats2, err := SeedIfEmpty(gdb)
 	require.NoError(t, err)
 	assert.Equal(t, 0, stats2.Inserted, "二次种子不应再插入任何行")
-	assert.Equal(t, 95, stats2.Skipped, "二次种子应全部按 business key 跳过")
+	assert.Equal(t, 112, stats2.Skipped, "二次种子应全部按 business key 跳过")
 
 	// 行数稳定
 	var userCount, permCount, rpCount int64
@@ -34,8 +34,8 @@ func TestSeedIdempotent(t *testing.T) {
 	require.NoError(t, gdb.Model(&model.Permission{}).Count(&permCount).Error)
 	require.NoError(t, gdb.Model(&model.RolePermission{}).Count(&rpCount).Error)
 	assert.EqualValues(t, 4, userCount)
-	assert.EqualValues(t, 29, permCount, "Phase 3 后 29 条 perm（8+6 board+9 material/attachment/columnscheme+6 testparam/testrecord）")
-	assert.EqualValues(t, 62, rpCount, "admin(29) + tester(22) + viewer(11) = 62")
+	assert.EqualValues(t, 35, permCount, "Phase 5 35 条 perm（8+6 board+9 material/attachment/columnscheme+6 testparam/testrecord+6 ncr）")
+	assert.EqualValues(t, 73, rpCount, "admin(35) + tester(26) + viewer(12) = 73")
 }
 
 // TestSeedDefaultPassword 验证 4 个种子账号的密码都是约定的 123456。
@@ -63,9 +63,9 @@ func TestSeedRolePermissionMatrix(t *testing.T) {
 	require.NoError(t, err)
 
 	want := map[model.Role]int{
-		model.RoleAdmin:  29, // Phase 1 8 + Phase 2 6 board + Phase 4 9 + Phase 3 6 testparam/testrecord
-		model.RoleTester: 22, // Phase 1 6 + Phase 2 4 board + Phase 4 7 + Phase 3 5 testparam:read + testrecord:{read,create,update,submit}
-		model.RoleViewer: 11, // Phase 1 4 + Phase 2 1 board:read + Phase 4 4 + Phase 3 2 testparam:read/testrecord:read
+		model.RoleAdmin:  35, // Phase 1 8 + Phase 2 6 board + Phase 4 9 + Phase 3 6 testparam/testrecord + Phase 5 6 ncr
+		model.RoleTester: 26, // Phase 1 6 + Phase 2 4 board + Phase 4 7 + Phase 3 5 testparam/testrecord + Phase 5 4 ncr (read/write/team:write/cause:write)
+		model.RoleViewer: 12, // Phase 1 4 + Phase 2 1 board:read + Phase 4 4 + Phase 3 2 testparam/testrecord + Phase 5 1 ncr:read
 	}
 	for role, expected := range want {
 		var got int64
@@ -149,4 +149,68 @@ func matCountAfter(t *testing.T, gdb *gorm.DB) int64 {
 	var c int64
 	require.NoError(t, gdb.Model(&model.Material{}).Count(&c).Error)
 	return c
+}
+
+// TestDictDefectCategorySeed verifies the Phase 5 defect dictionary seed has
+// at least 6 rows and covers the codes used by the demo NCRs.
+func TestDictDefectCategorySeed(t *testing.T) {
+	gdb := newTestDB(t)
+	require.NoError(t, Migrate(gdb))
+	_, err := SeedIfEmpty(gdb)
+	require.NoError(t, err)
+	_, err = SeedBusinessIfEmpty(gdb, SeedStats{})
+	require.NoError(t, err)
+
+	var count int64
+	require.NoError(t, gdb.Model(&model.DictDefectCategory{}).Count(&count).Error)
+	assert.GreaterOrEqual(t, count, int64(6), "dict_defect_categories 至少 6 行")
+
+	for _, code := range []string{"ELECTRICAL-VOLT", "DIMENSION-OOT"} {
+		var c model.DictDefectCategory
+		require.NoErrorf(t, gdb.Where("code = ?", code).First(&c).Error,
+			"演示 NCR 字典应包含 code=%s", code)
+		assert.True(t, c.Enabled)
+	}
+}
+
+// TestNcrSeed_Idempotent exercises the Phase 5 NCR seed inserts.
+func TestNcrSeed_Idempotent(t *testing.T) {
+	gdb := newTestDB(t)
+	require.NoError(t, Migrate(gdb))
+	_, err := SeedIfEmpty(gdb)
+	require.NoError(t, err)
+
+	stats1, err := SeedBusinessIfEmpty(gdb, SeedStats{})
+	require.NoError(t, err)
+	assert.Greater(t, stats1.Inserted, 0, "首次业务种子应插入 NCR 行")
+
+	var ncr1 model.Ncr
+	require.NoError(t, gdb.Where("code = ?", "NCR-20260808-001").First(&ncr1).Error)
+	assert.Equal(t, model.NcrStatusOpen, ncr1.Status)
+
+	var ncr1Team, ncr1Causes, ncr1Ica int64
+	gdb.Model(&model.NcrTeamMember{}).Where("ncr_id = ?", ncr1.ID).Count(&ncr1Team)
+	gdb.Model(&model.NcrCause{}).Where("ncr_id = ?", ncr1.ID).Count(&ncr1Causes)
+	gdb.Model(&model.NcrIcaScope{}).Where("ncr_id = ?", ncr1.ID).Count(&ncr1Ica)
+	assert.EqualValues(t, 0, ncr1Team)
+	assert.EqualValues(t, 0, ncr1Causes)
+	assert.EqualValues(t, 0, ncr1Ica)
+
+	var ncr2 model.Ncr
+	require.NoError(t, gdb.Where("code = ?", "NCR-20260808-002").First(&ncr2).Error)
+	assert.Equal(t, model.NcrStatusCorrective, ncr2.Status)
+
+	var teamCount, causeCount, icaCount, l2Count int64
+	gdb.Model(&model.NcrTeamMember{}).Where("ncr_id = ?", ncr2.ID).Count(&teamCount)
+	gdb.Model(&model.NcrCause{}).Where("ncr_id = ?", ncr2.ID).Count(&causeCount)
+	gdb.Model(&model.NcrIcaScope{}).Where("ncr_id = ?", ncr2.ID).Count(&icaCount)
+	gdb.Model(&model.NcrCause{}).Where("ncr_id = ? AND level >= 2", ncr2.ID).Count(&l2Count)
+	assert.EqualValues(t, 3, teamCount)
+	assert.GreaterOrEqual(t, causeCount, int64(7))
+	assert.GreaterOrEqual(t, l2Count, int64(1))
+	assert.EqualValues(t, 3, icaCount)
+
+	stats2, err := SeedBusinessIfEmpty(gdb, SeedStats{})
+	require.NoError(t, err)
+	assert.EqualValues(t, 0, stats2.Inserted, "二次业务种子应全部按业务键跳过")
 }
