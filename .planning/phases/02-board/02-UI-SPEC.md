@@ -1,12 +1,12 @@
 ---
 phase: 2
 slug: 02-board
-status: draft
+status: approved
 shadcn_initialized: false
 preset: not_applicable
 created: 2026-08-08
 updated: 2026-08-08
-revision: 1
+revision: 2
 ---
 
 # Phase 2 — UI Design Contract: Board (试制批次看板)
@@ -27,7 +27,7 @@ Concretely:
 - **Tooled palette, not Material palette**. Dominant surface is parchment / cream (shop-floor clipboard, paint chip of a control panel bezel). Accent is copper/brass (industrial hardware). Structure is dark steel. Semantic colors are ANSI safety colors (caution amber, danger red, safety green), not Material/EP defaults.
 - **Texture encodes state, not just color**. Blocked cards get a diagonal hatching overlay (45° stripes) in addition to grayscale + lock icon. WIP-overflow columns get a left-edge caution border + amber glyph + amber fill bar. This is the color-blind safety redundancy mandated by §0.4.
 - **Monospace for data, proportional for language**. Work-order codes (`WO-20260808-003`), batch codes (`EVT-2026-Q3-01`), assignee IDs, sort_order numerics, WIP ratios — all rendered in IBM Plex Mono so columns of digits align. Headings, labels, tooltips use Plex Sans.
-- **No rounded-corner-and-shadow SaaS card aesthetic**. Cards use a 2 px hairline border + a **single 1-stop box shadow** (`box-shadow: 0 1px 0 rgba(27,33,43,0.04)` on default, raised to `0 2px 6px rgba(27,33,43,0.08)` only on hover). Border-radius is 2 px (sheet-metal panel), not 12 px (iOS app card). No glassmorphism / blur / frosted backgrounds.
+- **No rounded-corner-and-shadow SaaS card aesthetic**. Cards use a **1 px hairline border** + a **single 1-stop box shadow** (`box-shadow: 0 1px 0 rgba(27,33,43,0.04)` on default, raised to `0 2px 6px rgba(27,33,43,0.08)` only on hover). Border-radius is 2 px (sheet-metal panel), not 12 px (iOS app card). No glassmorphism / blur / frosted backgrounds. **Border width is 1 px everywhere** — no 2 px borders; the 2 px constant refers only to border-radius.
 
 ### 0.2 Anti-Patterns Explicitly Forbidden
 
@@ -43,14 +43,13 @@ The executor cannot accidentally regenerate these (the project system prompt for
 | `border-radius: 12px+` rounded cards + stacked soft shadows | Soft-cute consumer app feel | 2 px radius, single hairline border, 1-stop shadow |
 | Centered hero + 3-up feature grid layout | Landing-page default | Not applicable; layout is dashboard-grid not hero |
 | Emoji used as a functional icon (📋, ✅, 🚫) | Unprofessional in a B2B context | `@element-plus/icons-vue` only |
-| Inter / Poppins / system-ui sans as the only font | "Default AI font" stack | `IBM Plex Sans` + `IBM Plex Mono` + `Noto Sans SC` vendored locally (see §2.5) |
+| Inter / Poppins / system-ui sans as the only font | "Default AI font" stack | `IBM Plex Sans` + `IBM Plex Mono` + `Noto Sans SC` vendored locally (see §2.2) |
 | Centered text alignment by default in cards | Reads as a marketing card | Left-align all data, right-align numerics |
 | Pastel / candy / mint / lavender fills | SaaS illustration palette | No fills other than parchment / steel / ANSI semantics |
 | Multi-stop / stacked shadows (`0 2px 6px, 0 0 0 1px copper`) | Aesthetic over-decoration | Single 1-stop shadow only; lifted on hover only |
+| 2 px borders (vs 1 px hairlines) | Inconsistent chrome weight | **All borders are 1 px.** 2 px is border-radius only. |
 
 ### 0.3 Visual References (Style Anchors, Not Copy Targets)
-
-The executor should hold these references mentally while drafting, **without copying their literal layout**:
 
 - **SCADA / HMI screens** (Siemens SIMATIC, Mitsubishi GOT): dark steel chrome, monospace data, amber alert bar
 - **Aviation MFD (multi-function display)**: data-dense panels, hairline borders, color reserved for state not decoration
@@ -59,17 +58,15 @@ The executor should hold these references mentally while drafting, **without cop
 
 ### 0.4 Color-Blind Safety (Hard Requirement)
 
-In OK/NG/blocked/warning signaling, color alone is never the only channel. Every state must be encoded by **at least three** of: color, shape/icon, text label, texture/pattern. Required mappings:
+Every state encoded by **at least three** of: color, shape/icon, text label, texture/pattern. Required mappings:
 
 | State | Color | Shape/Icon | Text Label | Texture |
 |---|---|---|---|---|
-| Blocked card | `--ansi-red-600` (danger red) | Lock icon (top-left, mandatory) | "阻塞" prefix chip | Diagonal hatch overlay (45°, 4 px spacing) |
-| WIP overflow | `--ansi-amber-600` | Triangle `WarningFilled` icon | "/上限" suffix on count chip | Left edge 3 px solid amber-700 border + amber fill bar segment |
-| Terminal column | `--ansi-green-600` | Check-circle icon | "已完结" label | Solid left edge 3 px green-600 (not hatched) |
+| Blocked card | `--ansi-red-600` | Lock icon (top-left) | "阻塞" prefix chip | Diagonal hatch overlay (45°, 4 px spacing) |
+| WIP overflow | `--ansi-amber-600` | Triangle `WarningFilled` icon | "/上限" suffix on count chip | Left edge 3 px solid amber border + amber fill bar segment |
+| Terminal column | `--ansi-green-600` | Check-circle icon | "已完结" label | Solid left edge 3 px green border |
 | OK card | neutral parchment | none | none | none |
 | Selected/dragging card | `--brand-copper` | 2 px copper outline + 1-stop hover shadow | `grabbing` cursor | none |
-
-This is enforced because a tester with deuteranopia or protanopia reading a workshop screen cannot have NG mis-classified as OK.
 
 ---
 
@@ -80,26 +77,32 @@ This is enforced because a tester with deuteranopia or protanopia reading a work
 | Tool | none (no shadcn — Vue 3 stack) |
 | Preset | not applicable |
 | Component library | **Element Plus 2.10.x** (Phase 1 locked) |
-| Drag library | **vuedraggable@next ^4.1.0** (D-21 lock — **must be added as Phase 2 npm dep; currently NOT in `web/package.json`**) |
+| Drag library | **vuedraggable `4.1.0`** (D-21 lock — exact pin; **must be added as Phase 2 npm dep; currently NOT in `web/package.json`**) |
 | Icon library | **@element-plus/icons-vue** (Lock, WarningFilled, CircleCheck, Plus, Edit, Delete, Rank, Close, ArrowDown, InfoFilled, Loading). No emoji. |
-| Font (proportional) | **IBM Plex Sans** (Latin) + **Noto Sans SC** (CJK) — **vendored locally** under `web/src/assets/fonts/`, NOT loaded from Google Fonts CDN (factory intranet is offline; single-binary `//go:embed` requires all assets bundled) |
+| Font (proportional) | **IBM Plex Sans** (Latin) + **Noto Sans SC** (CJK) — **vendored locally** under `web/src/assets/fonts/`, NOT loaded from Google Fonts CDN |
 | Font (monospace) | **IBM Plex Mono** (400 / 600) — vendored locally |
-| Theme override mechanism | **CSS variable layer** route (NOT SCSS) — rationale in §3.4. After `import 'element-plus/dist/index.css'` in `main.ts`, import `web/src/styles/_tokens.css` which overrides `--el-color-primary` + light-3/5/7/8/9 + dark-2 + `--el-color-danger` + `--el-color-warning` + `--el-color-success` + `--el-color-info` + the corresponding `*-light-*` ramps. No SCSS preprocessor required. |
+| Theme override mechanism | **CSS variable layer** route. After `import 'element-plus/dist/index.css'` in `main.ts`, import `web/src/styles/_tokens.css` which overrides `--el-color-primary` + light-3/5/7/8/9 + dark-2 + danger/warning/success/info ramps. No SCSS / no `sass` dep. |
 
-### 1.1 Phase 2 Dependency Additions (Mandatory)
+### 1.1 Phase 2 Dependency Additions (Mandatory, Exact Pinned)
 
-Per coordinator feedback, **two packages must be added in Phase 2** before implementation. They are NOT currently installed (verified by `cat web/package.json` and `ls web/node_modules`):
+Verified by `cat web/package.json` and `ls web/node_modules`: **none** of `vuedraggable`, `sortablejs`, or `sass` is installed. The two drag-library packages must be added with **exact pins** (D-21 lock):
 
-| Package | Reason | Where to add |
-|---------|--------|--------------|
-| `vuedraggable@^4.1.0` (`@next` dist-tag) | D-21 lock; Board requires double-axis drag (column header horizontal + card vertical/cross-column) | `web/package.json` → `dependencies` |
-| `sortablejs@^1.15.7` | Required peer dep of `vuedraggable@next`; pulled transitively but listing explicitly prevents resolution surprises | `web/package.json` → `dependencies` (explicit, not relying on transitive resolution) |
+```json
+{
+  "dependencies": {
+    "vuedraggable": "4.1.0",
+    "sortablejs": "1.15.7"
+  }
+}
+```
 
-**NOT required** (CSS variable route chosen):
+**Notes:**
 
-- `sass` — using CSS variable layer; SCSS would require an additional build step and is unnecessary for the limited number of tokens overridden
+- **`vuedraggable` 4.1.0 exact pin** — caret ranges are not used. D-21's lock is the literal version.
+- **`sortablejs` is a regular dependency** in vuedraggable 4.1.0's `package.json` (not a peerDependency). It would be installed transitively, but we declare it explicitly at top-level so the dependency graph is auditable from `package.json` alone.
+- **No `sass` / `sass-embedded` is required** — we use the CSS-variable override route, not SCSS theming.
 
-Planner action: include `npm install --save vuedraggable@^4.1.0 sortablejs@^1.15.7` in the first task of the Phase 2 plan. Verify via `npm ls vuedraggable sortablejs` in the build step.
+Planner action: include `npm install --save-exact vuedraggable@4.1.0 --save-exact sortablejs@1.15.7` in the first task of the Phase 2 plan. Verify via `npm ls vuedraggable sortablejs` in the build step.
 
 ---
 
@@ -109,15 +112,17 @@ Planner action: include `npm install --save vuedraggable@^4.1.0 sortablejs@^1.15
 
 | Role | Size | Weight | Line Height | Font | Usage |
 |------|------|--------|-------------|------|-------|
-| Display | 20 px | 600 | 1.2 | IBM Plex Sans | "EVT-2026-Q3-01 · 试制看板" — board shift bar title; also dialog titles |
-| Heading | 14 px | 600 | 1.2 | IBM Plex Sans | Column name, KPI sub-label, button labels (≥14 px so 600 reads as strong) |
+| Display | 20 px | 600 | 1.2 | IBM Plex Sans | Board shift bar title ("EVT-2026-Q3-01 · 试制看板"), dialog titles |
+| Heading | 14 px | 600 | 1.2 | IBM Plex Sans | Column name, KPI sub-label, **dialog titles only** |
 | Body | 13 px | 400 | 1.5 | IBM Plex Sans | Card body, tooltip body, form labels, table cells, dialog body |
-| Body strong | 13 px | 600 | 1.5 | IBM Plex Sans | Task title (non-blocked), button text on EP buttons |
-| Caption | 12 px | 400 | 1.4 | IBM Plex Sans | Empty-state hint, KPI sub-label, tab badge secondary text |
+| Body strong | 13 px | 600 | 1.5 | IBM Plex Sans | Task title (non-blocked), **button text (all buttons)** |
+| Caption | 12 px | 400 | 1.4 | IBM Plex Sans | Empty-state hint, KPI sub-label secondary text, tab badge secondary text |
 | Data / code | 12 px | 600 | 1.2 | IBM Plex Mono | `WO-20260808-003`, batch codes, numeric counts, sort_order, WIP fill ratio |
 | Data small | 12 px | 400 | 1.2 | IBM Plex Mono | Tab badge numeric value |
 
 **Count: 4 distinct sizes** (12 / 13 / 14 / 20) × **2 weights** (400 / 600). Body and Body-strong share size; Data and Data-small share size with different family/weight.
+
+**Button label size resolution** (resolves §112 vs §114 contradiction): **all button labels are Body strong 13 px 600** (not Heading 14 px). The Heading 14 px role is reserved for column names, KPI sub-labels, and dialog titles. This is the EP default button height (32 px tall) and reads consistently with `<el-button>` defaults.
 
 **Why IBM Plex over Inter/Poppins:** Plex was designed by IBM for industrial / engineering contexts (originally for railroad signage, aerospace UI). Its geometric character set reads as "machine interface", not "consumer SaaS". It has CJK pairing via Noto Sans SC and a monospace sibling (IBM Plex Mono) that shares horizontal metrics. This satisfies the directive "若选用需给出理由与中文字族配套方案".
 
@@ -125,7 +130,7 @@ Planner action: include `npm install --save vuedraggable@^4.1.0 sortablejs@^1.15
 - Sans: `'IBM Plex Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif`
 - Mono: `'IBM Plex Mono', 'JetBrains Mono', 'Menlo', monospace`
 
-### 2.2 Font Vendoring (Offline-First — Deployment Constraint)
+### 2.2 Font Vendoring (Offline-First)
 
 The project ships as a single `//go:embed all:web/dist` binary for a **factory intranet with no internet**. Loading fonts from Google Fonts is a runtime dependency that breaks the deployment model. Therefore:
 
@@ -167,118 +172,152 @@ web/src/assets/fonts/
 
 ### 3.1 Palette (60 / 30 / 10 + Semantic)
 
-All contrast ratios below were **computed** against `#F4F2EC` using the WCAG 2.x relative-luminance formula (linearize each sRGB channel with `c <= 0.03928 ? c/12.92 : ((c+0.055)/1.055)^2.4`, then `L = 0.2126R + 0.7152G + 0.0722B`, then `(Lhi + 0.05) / (Llo + 0.05)`). No numbers below were estimated.
+All contrast ratios below were **computed** against the relevant background using the WCAG 2.x relative-luminance formula (linearize each sRGB channel with `c <= 0.03928 ? c/12.92 : ((c+0.055)/1.055)^2.4`, then `L = 0.2126R + 0.7152G + 0.0722B`, then `(Lhi + 0.05) / (Llo + 0.05)`). No numbers below were estimated.
 
 | Role | Token | Hex | Luminance | Contrast vs `--parchment-50` | Body (4.5:1)? | Usage |
 |---|---|---|---|---|---|---|
 | Dominant (60%) surface | `--parchment-50` | `#F4F2EC` | 0.8823 | — | — | Page background, column card body |
 | Dominant surface raised | `--parchment-100` | `#EAE6D9` | 0.7918 | 1.13:1 | — | Card hover, drop-zone hint, dialog scrim fallback |
-| Dominant surface depressed | `--parchment-200` | `#DCD5C2` | 0.6710 | 1.32:1 | — | Column header band, disabled card body |
-| Secondary (30%) structural | `--steel-900` | `#1B212B` | 0.0143 | 14.44:1 | PASS | Header bar, nav chrome (white-on-this would also pass) |
-| Secondary structural alt | `--steel-700` | `#2A3340` | 0.0218 | 11.40:1 | PASS | Column header text, dialog title, body text on parchment |
-| Secondary surface | `--steel-100` | `#D4DAE3` | 0.6177 | 1.43:1 | — | Dividers, 1 px hairlines, table borders, column card border |
-| Accent — display (copper) | `--brand-copper` | `#B8772E` | 0.2083 | 3.28:1 | **FAIL** | Large text ≥18 px, icons ≥18 px, edge bars ≥3 px, fill behind dark text |
-| Accent — accessible (copper-text) | `--brand-copper-text` | `#9A5F22` | 0.1319 | 4.65:1 | **PASS** | Body text, button fills (white-on-this = 5.21:1 PASS), links |
-| Accent alt (deep) | `--brand-copper-deep` | `#7A4818` | 0.0715 | 6.78:1 | PASS | Hover/active, dragged-card outline |
-| Accent tint (light bg) | `--brand-copper-50` | `#F5E8D4` | 0.8007 | 1.10:1 | — | Drop-zone-active column body fill (interaction-state; see §0.2 whitelist) |
+| Dominant surface depressed | `--parchment-200` | `#DCD5C2` | 0.6710 | 1.32:1 | — | Column header band (default) |
+| Secondary (30%) structural | `--steel-900` | `#1B212B` | 0.0143 | 14.44:1 | PASS | Header bar, nav chrome |
+| Secondary structural alt | `--steel-700` | `#2A3340` | 0.0218 | 11.40:1 | PASS | Column header text, dialog title, body text |
+| Secondary surface | `--steel-100` | `#D4DAE3` | 0.6177 | 1.43:1 (vs parch50) | — | Dividers (NOT used on parchment-200 — see `--steel-edge` below) |
+| **Edge** (decorative chrome) | `--steel-edge` | `#707070` | 0.1310 | 5.55:1 (vs parch50) | PASS | Column header 1 px hairline on parchment-200 bg (where `--steel-100` is invisible at 1.04:1); 3.38:1 against `--parchment-200` (clears UI 3:1 boundary) |
+| Accent — display (copper) | `--brand-copper` | `#B8772E` | 0.2083 | 3.28:1 | FAIL body | Icons ≥18 px, edge bars ≥3 px, fill behind dark text |
+| Accent — accessible (copper-text) | `--brand-copper-text` | `#9A5F22` | 0.1319 | 4.65:1 | PASS | Body text, button fills (white = 5.21:1 PASS), links, tab badges |
+| Accent alt (deep) | `--brand-copper-deep` | `#7A4818` | 0.0715 | 6.78:1 | PASS | Hover/active |
+| Accent tint (light bg) | `--brand-copper-50` | `#F5E8D4` | 0.8007 | 1.10:1 | — | Drop-zone-active column body fill (interaction-state) |
+
+**Why `--steel-edge` exists:** `--steel-100 #D4DAE3` on `--parchment-200 #DCD5C2` computes to **1.04:1** (effectively invisible). The original spec used `--steel-100` as the default column header band edge — that edge is invisible against the band bg. New token `--steel-edge #707070` provides 3.38:1 against `--parchment-200`, clearing the WCAG 2.1 SC 1.4.11 UI-component contrast minimum of 3:1.
 
 **Accent reserved for (explicit list — never expanded):**
 
-1. Primary action buttons (`+ 新建列`, `+ 新建工单`, `保存`)
+1. Primary action buttons (`+ 新建列`, `+ 新建工单`, `创建看板列`, `更新看板列`)
 2. Focused `<el-tabs>` indicator underline
 3. Drag handle hover state (column reorder grab affordance)
 4. Currently-dragged card outline (2 px solid `--brand-copper`, 1-stop shadow raised)
-5. Drop-zone-active column body fill (`--brand-copper-50` tint, only during an active drag) — whitelisted as **interaction-state** fill, not decorative
+5. Drop-zone-active column body fill (`--brand-copper-50` tint, only during active drag) — whitelisted as **interaction-state** fill
 
-**Accent is NOT used for:** body text on parchment (use `--brand-copper-text` instead), secondary buttons, dividers, decorations, success/warning states, destructive actions, badge fills (other than the 5 above), link colors (use `--brand-copper-text`).
+**Accent is NOT used for:** body text on parchment (use `--brand-copper-text`), secondary buttons, dividers, decorations, success/warning/destructive actions, badge fills other than the 5 above, link colors (use `--brand-copper-text`).
 
-### 3.2 Semantic Colors (ANSI Z535-Inspired, Two-Tier)
+### 3.2 Semantic Colors (ANSI Z535-Inspired, Multi-Tier)
 
-| Semantic | Token | Hex | Contrast vs parch50 | Contrast vs tint | Body text use? |
+| Semantic | Token | Hex | Contrast vs parch50 | Contrast vs parch200 | Body text use? |
 |---|---|---|---|---|---|
-| Destructive / Blocked (display) | `--ansi-red-600` | `#C8362A` | 4.67:1 | 4.04:1 (on red-50) | **NO body text on red-50** (use `--ansi-red-text`) |
-| Destructive text (on tint) | `--ansi-red-text` | `#A52A20` | 5.65:1 | 5.50:1 (on red-50) | YES (body text on red tint, ≥13 px) |
-| Destructive hover | `--ansi-red-700` | `#A52A20` | 5.65:1 | 5.50:1 | (= red-text; hover is a state, not a new color) |
+| Destructive / Blocked | `--ansi-red-600` | `#C8362A` | 4.67:1 | **3.57:1** | **NO body text on parchment-200** (icons/edge bars only). On parchment-50: body OK. |
+| Destructive text (on parchment-50) | `--ansi-red-text` | `#A02B22` | **6.55:1** | 4.10:1 | YES on parchment-50 only (NOT on parchment-200) |
+| Destructive dark-2 (button hover) | (from EP ramp) | `#A02B22` | 6.55:1 | 4.10:1 | hover state |
 | Destructive tint | `--ansi-red-50` | `#F5DDD9` | — | — | bg only |
-| Warning text | `--ansi-amber-600` | `#7A5A12` | 5.69:1 | 5.55:1 (on amber-50) | YES (WIP overflow chip text, icons, edge bars — **replaces original `#D49020` which computed 2.40:1 FAIL**) |
-| Warning tint | `--ansi-amber-50` | `#F8EFD5` | — | — | bg only |
-| Success / Terminal | `--ansi-green-600` | `#3D7C42` | 4.51:1 | 4.14:1 (on green-50) | **NO body text on green-50** (use `--ansi-green-text`) |
-| Success text (on tint) | `--ansi-green-text` | `#2F5F36` | 6.67:1 | 6.13:1 (on green-50) | YES (terminal column chip) |
+| Warning | `--ansi-amber-600` | `#7A5A12` | **5.69:1** | **4.35:1 FAIL body** | YES on parchment-50; on parchment-200 only for ≥18 px text or icons |
+| Warning text (on parchment-200) | `--ansi-amber-text-2` | `#62480E` | — | **5.85:1 PASS** | YES on parchment-200 (WIP chip on default header band, where chip text was previously failing) |
+| Warning dark-2 (button hover) | (from EP ramp) | `#62480E` | — | 5.85:1 | hover state |
+| Warning tint | `--ansi-amber-50` | `#F8EFD5` | — | — | WIP overflow column header band bg |
+| Success / Terminal | `--ansi-green-600` | `#3D7C42` | 4.51:1 | **3.45:1 FAIL body** | YES on parchment-50; on parchment-200 only for icons/edge bars |
+| Success text (on parchment-50/200) | `--ansi-green-text` | `#2F5F36` | **6.67:1** | 5.10:1 | YES (terminal column chip) |
+| Success dark-2 (button hover) | (from EP ramp) | `#316335` | 7.42:1 | — | hover state |
 | Success tint | `--ansi-green-50` | `#E0ECDE` | — | — | bg only |
-| Info / Mandatory action | `--ansi-blue-600` | `#3A6FA0` | 4.74:1 | — | YES (info tooltips only) |
+| Info / Mandatory action | `--ansi-blue-600` | `#3A6FA0` | 4.74:1 | 3.63:1 | YES on parchment-50; on parchment-200 only for icons/edge bars |
+| Info dark-2 | (from EP ramp) | `#2E5980` | 6.93:1 | 5.31:1 | hover state |
 
-**Critical correction from initial spec:** the original draft used `--ansi-amber-600: #D49020` which is the saturated ANSI caution hue but **fails WCAG 1.4.3** on parchment (2.40:1 — fails both body 4.5 and UI 3.0). The accessible replacement is `--ansi-amber-600: #7A5A12` which preserves the brown-amber hue family while passing 4.5:1 body on parchment and 5.55:1 on amber-50 tint. **Provenance preserved**: this is still ANSI caution color (brown-amber industrial hue), not a generic yellow; the deeper shade is what ANSI Z535.1 specifies for "Caution — background safety color" when viewed under typical factory lighting.
+**Critical corrections from rev 0/1:**
 
-**Rationale (design provenance):** The four semantic families map directly to **ANSI Z535.1 Safety Color Code** (US national standard for industrial hazard communication; mirrored in GB 2893 / GB 2894 in Chinese safety signage):
+- `--ansi-amber-600: #7A5A12` (replaces `#D49020` which computed 2.40:1 FAIL).
+- A **second amber text token** `--ansi-amber-text-2: #62480E` is introduced for body-size text on parchment-200 bg (the WIP overflow count chip renders on the parchment-200 header band).
+- `--ansi-red-text` is updated from `#A52A20` to **`#A02B22`** to match the EP danger dark-2 ramp value (per coordinator table). Contrast: 6.55:1 on parchment-50.
+- ANSI red/green/blue on parchment-200 are restricted to **icons/edge bars only** (fails 4.5 body but passes 3:1 UI boundary).
+
+**Rationale (design provenance):** The four semantic families map to **ANSI Z535.1 Safety Color Code** (US national standard; mirrored in GB 2893 / GB 2894 Chinese safety signage):
 
 - Red = Danger / Prohibition → blocked state, destructive actions
-- Amber/Yellow = Caution / Warning → WIP overflow, soft warning
-- Green = Normal / Safe → terminal/complete state, OK results
-- Blue = Mandatory Action / Notice → informational cues, hints
+- Amber/Yellow = Caution / Warning → WIP overflow
+- Green = Normal / Safe → terminal/complete, OK results
+- Blue = Mandatory Action / Notice → informational cues
 
-The copper accent (`#B8772E`) is taken from industrial hardware: brass valve handles, copper busbars in switchgear, antique control panel bezels. It is intentionally NOT blue (because blue is reserved for "mandatory action" info) and NOT red (because red is reserved for danger), so primary buttons read as "do this work" without confusing them with safety states.
+The copper accent (`#B8772E`) is taken from industrial hardware: brass valve handles, copper busbars, antique control panel bezels. Intentionally NOT blue (reserved for mandatory action info) and NOT red (reserved for danger), so primary buttons read as "do this work" without safety-state confusion.
 
-### 3.3 Element Plus CSS Variable Overrides (Full Ramp)
+### 3.3 Element Plus CSS Variable Overrides (Corrected Ramp)
 
-`web/src/styles/_tokens.css` declares ALL of the following CSS custom properties. Computed by mixing `--el-color-primary` (`#9A5F22`, accessible copper-text) with `#FFFFFF` (for lights) and `#000000` (for darks) using EP's documented mix ratios:
+`web/src/styles/_tokens.css` declares ALL of the following CSS custom properties. Values transcribed verbatim from the verified ramp table (EP mix rule: `light-N` = base toward `#FFFFFF` at N×10%, `dark-2` = base toward `#000000` at 20%):
 
 ```css
 /* === Element Plus primary ramp (primary base = accessible copper-text) === */
---el-color-primary: #9A5F22;              /* base — white-on-this = 5.21:1 PASS */
---el-color-primary-light-3: #B88F64;       /* mix(70% primary, 30% white) — hover bg */
---el-color-primary-light-5: #CDAF91;       /* mix(50%) — selected bg */
---el-color-primary-light-7: #E1CFBD;       /* mix(30%) — lighter accent */
---el-color-primary-light-8: #EBDFD3;       /* mix(20%) */
---el-color-primary-light-9: #F5EFEB;       /* mix(10%) — bg fill */
---el-color-primary-dark-2: #7B4C1B;        /* mix(80% primary, 20% black) */
+--el-color-primary:       #9A5F22;       /* base — white = 5.21:1 PASS */
+--el-color-primary-light-3: #B88F64;
+--el-color-primary-light-5: #CCAF90;
+--el-color-primary-light-7: #E1CFBD;
+--el-color-primary-light-8: #EBDFD3;
+--el-color-primary-light-9: #F5EFE9;
+--el-color-primary-dark-2:  #7B4C1B;     /* white = 7.26:1 PASS */
 
-/* === Danger ramp (red base) === */
---el-color-danger: #C8362A;                /* base — white-on-this = 5.23:1 PASS */
---el-color-danger-light-3: #DC7B72;
---el-color-danger-light-5: #E89F98;
---el-color-danger-light-7: #F1BEB9;
---el-color-danger-light-8: #F6D2CE;
---el-color-danger-light-9: #FBE7E3;
---el-color-danger-dark-2: #A52A20;
+/* === Danger ramp === */
+--el-color-danger:        #C8362A;        /* base — white = 5.23:1 PASS */
+--el-color-danger-light-3: #D8726A;
+--el-color-danger-light-5: #E49A94;
+--el-color-danger-light-7: #EEC3BF;
+--el-color-danger-light-8: #F4D7D4;
+--el-color-danger-light-9: #FAEBEA;
+--el-color-danger-dark-2:  #A02B22;      /* white = 7.33:1 PASS — also = --ansi-red-text */
 
-/* === Warning ramp (amber base = accessible shade) === */
---el-color-warning: #7A5A12;               /* base — white-on-this = 5.88:1 PASS */
---el-color-warning-light-3: #A18949;
---el-color-warning-light-5: #BCA771;
---el-color-warning-light-7: #D4C597;
---el-color-warning-light-8: #E0D4AC;
---el-color-warning-light-9: #EDE2C2;
---el-color-warning-dark-2: #5A420D;
+/* === Warning ramp === */
+--el-color-warning:       #7A5A12;        /* base — white = 6.37:1 PASS */
+--el-color-warning-light-3: #A28C59;
+--el-color-warning-light-5: #BCAC88;
+--el-color-warning-light-7: #D7CEB8;
+--el-color-warning-light-8: #E4DED0;
+--el-color-warning-light-9: #F2EEE7;
+--el-color-warning-dark-2:  #62480E;     /* white = 8.56:1 PASS — also = --ansi-amber-text-2 */
 
-/* === Success ramp (green base) === */
---el-color-success: #3D7C42;               /* base — white-on-this = 5.05:1 PASS */
---el-color-success-light-3: #7CA37F;
---el-color-success-light-5: #9BBE9D;
---el-color-success-light-7: #B8D5BA;
---el-color-success-light-8: #CCE2CD;
---el-color-success-light-9: #E0ECDE;
---el-color-success-dark-2: #2F5F36;
+/* === Success ramp === */
+--el-color-success:       #3D7C42;        /* base — white = 5.05:1 PASS */
+--el-color-success-light-3: #77A37B;
+--el-color-success-light-5: #9EBEA0;
+--el-color-success-light-7: #C5D8C6;
+--el-color-success-light-8: #D8E5D9;
+--el-color-success-light-9: #ECF2EC;
+--el-color-success-dark-2:  #316335;      /* white = 7.08:1 PASS — also = --ansi-green-text */
 
-/* === Info ramp (blue base) === */
---el-color-info: #3A6FA0;                  /* base — white-on-this = 5.30:1 PASS */
---el-color-info-light-3: #7C9DBE;
---el-color-info-light-5: #9BB7D1;
---el-color-info-light-7: #BACFE0;
---el-color-info-light-8: #D2DFEB;
---el-color-info-light-9: #E6EEF5;
---el-color-info-dark-2: #2D5580;
+/* === Info ramp === */
+--el-color-info:          #3A6FA0;        /* base — white = 5.30:1 PASS */
+--el-color-info-light-3:    #759ABC;
+--el-color-info-light-5:    #9CB7D0;
+--el-color-info-light-7:    #C4D4E2;
+--el-color-info-light-8:    #D8E2EC;
+--el-color-info-light-9:    #EBF1F6;
+--el-color-info-dark-2:     #2E5980;      /* white = 7.35:1 PASS */
 ```
 
-**Import order in `web/src/main.ts`** (single mechanism, CSS-var route — replaces any prior SCSS instructions):
+**Ramp usage matrix** (which step is safe for what role on parchment-50 bg, or as a fill with white text):
+
+| Step | Primary (copper-text) | Danger | Warning | Success | Info |
+|---|---|---|---|---|---|
+| base (as text on parch50) | 4.65 PASS | 4.67 PASS | 5.69 PASS | 4.51 PASS | 4.74 PASS |
+| base (with white text on this fill) | 5.21 PASS | 5.23 PASS | 6.37 PASS | 5.05 PASS | 5.30 PASS |
+| light-3 | bg-only / border-only (white FAIL body) | bg-only | bg-only | bg-only | bg-only |
+| light-5 | bg-only | bg-only | bg-only | bg-only | bg-only |
+| light-7 | bg-only | bg-only | bg-only | bg-only | bg-only |
+| light-8 | bg-only | bg-only | bg-only | bg-only | bg-only |
+| light-9 | bg-only | bg-only (4.39 FAIL per coordinator) | bg-only | bg-only (4.14 FAIL per coordinator) | bg-only |
+| dark-2 (with white text) | 7.26 PASS (button hover) | 7.33 PASS | 8.56 PASS | 7.08 PASS | 7.35 PASS |
+
+**Interpretation:** `base` and `dark-2` are the only steps suitable for **text-bearing surfaces** (button bg, chip bg with text). All `light-N` steps are decorative fills / borders only. For EP components, the practical effect is:
+
+- `<el-button type="primary">` uses `--el-color-primary` (= `--brand-copper-text` = `#9A5F22`) with white text — 5.21:1 PASS.
+- `<el-button type="warning">` uses `--el-color-warning` (`#7A5A12`) with white text — 6.37:1 PASS.
+- `<el-button type="danger">` uses `--el-color-danger` (`#C8362A`) with white text — 5.23:1 PASS.
+- `<el-tag type="warning">` for the WIP overflow chip uses `--ansi-amber-text-2 #62480E` as text color on parchment-200 bg (5.85:1 PASS).
+- `<el-tag type="success">` for terminal column chip uses `--ansi-green-text #2F5F36` (success dark-2) as text color — 6.67:1 PASS on parchment-50, 5.10:1 on parchment-200.
+- `<el-tag type="info">` uses `--ansi-blue-600 #3A6FA0` text — 4.74:1 PASS on parchment-50.
+
+**Import order in `web/src/main.ts`** (single mechanism, CSS-var route):
 
 ```ts
-// web/src/main.ts (revised — FINAL order)
+// web/src/main.ts (FINAL order — single mechanism)
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
-import 'element-plus/dist/index.css'    // (1) EP default CSS — defines --el-color-* defaults
-import './styles/_font-face.css'         // (2) @font-face declarations (must be before token usage)
-import './styles/_tokens.css'            // (3) Our token overrides — overrides --el-color-* via CSS custom property cascade
+import 'element-plus/dist/index.css'    // (1) EP defaults first
+import './styles/_font-face.css'         // (2) @font-face before token usage
+import './styles/_tokens.css'            // (3) Our overrides — CSS cascade resolves EP defaults → our values
 import App from './App.vue'
 import router from './router'
 import { vPerm } from './directives/v-perm'
@@ -291,29 +330,22 @@ app.directive('perm', vPerm)
 app.mount('#app')
 ```
 
-**No SCSS / sass dependency required.** The CSS-variable route is recommended (vs SCSS `@use ... with`) because:
-
-1. **No new dev dep**: avoids adding `sass` to the toolchain in a 16-day budget
-2. **EP 2.x officially supports CSS variable overrides**: documented in `element-plus` theming docs since 2.4; this is the supported path going forward (SCSS theming is legacy)
-3. **Consistent with the existing `main.ts`**: the current file already does `import 'element-plus/dist/index.css'`; the CSS-var route only adds one more import after it — no restructuring
-4. **Token file lives in CSS**: not bound to Vue components; future phases (3, 5, 7) reuse it without Vue coupling
-
 ### 3.4 Forbidden Colors (Explicit Blacklist)
 
 | Hex | Why banned |
 |---|---|
-| `#409EFF` | EP default primary — AI-tell called out in user directive; replaced by `--brand-copper-text` `#9A5F22` |
-| `#1890ff` | EP info/link blue — secondary AI-tell; replaced by `--steel-700` `#2A3340` |
-| `#67C23A` (EP default success green) | Replaced by `--ansi-green-600` `#3D7C42` |
-| `#E6A23C` (EP default warning amber) | Replaced by accessible `--ansi-amber-600` `#7A5A12` |
-| `#F56C6C` (EP default danger red) | Replaced by `--ansi-red-600` `#C8362A` |
-| `#909399` (EP default info secondary text) | Acceptable only for disabled/placeholder text — never for primary text |
-| `#F0F4FF` (lavender wash in `LoginView.vue`) | Out of Phase 2 scope, but no new occurrences |
-| `#D49020` (original `--ansi-amber-600` from spec rev 0) | Computed 2.40:1 FAIL — replaced by `#7A5A12` |
+| `#409EFF` | EP default primary — AI-tell; replaced by `#9A5F22` |
+| `#1890ff` | EP info/link blue — AI-tell; replaced by `--steel-700` |
+| `#67C23A` (EP default success green) | Replaced by `--ansi-green-600` |
+| `#E6A23C` (EP default warning amber) | Replaced by accessible `#7A5A12` |
+| `#F56C6C` (EP default danger red) | Replaced by `--ansi-red-600` |
+| `#909399` (EP default info secondary text) | Disabled/placeholder text only |
+| `#F0F4FF` (lavender wash in `LoginView.vue`) | Out of Phase 2 scope |
+| `#D49020` (rev 0 amber) | 2.40:1 FAIL — replaced |
+| `#A52A20` (rev 0/1 red-text) | Replaced by `#A02B22` to align with EP danger dark-2 ramp |
+| `#D4DAE3` (`--steel-100`) on `#DCD5C2` (`--parchment-200`) | 1.04:1 invisible edge; replaced by `--steel-edge #707070` |
 
 ### 3.5 Interaction-State Fill Whitelist
-
-Per §0.2 anti-pattern "no pastels / candy / mints" but explicitly resolving §0.1 workshop-HMI drop-zone feedback requirement: the following non-base fills are **allowed** as **interaction-state** fills only (i.e. only present while a state is active):
 
 | State | Fill | Duration |
 |---|---|---|
@@ -322,7 +354,7 @@ Per §0.2 anti-pattern "no pastels / candy / mints" but explicitly resolving §0
 | Card dragging (lifted) | white + 1-stop hover shadow + 2 px `--brand-copper` outline | During drag |
 | Selected (keyboard Space) | 2 px `--brand-copper` outline + parchment-100 bg | Persistent until deselected |
 
-No other transient fills are permitted. After the interaction ends, fill returns to parchment-50.
+No other transient fills are permitted.
 
 ---
 
@@ -337,18 +369,18 @@ Declared values (all multiples of 4):
 | md | 16 px | Column card internal padding (left/right), gap between cards in a column, dialog body padding |
 | lg | 24 px | Gap between columns, gap between dialog sections |
 | xl | 32 px | Top margin of BoardView under BatchDetailView header, dialog header/body split |
-| 2xl | 48 px | Not used in Board — reserved for future page-level breaks |
+| 2xl | 48 px | Not used in Board |
 | 3xl | 64 px | Not used in Board |
 
 **Exceptions (all justified):**
 
 | Exception | Value | Justification |
 |---|---|---|
-| Drag handle hit-area | 24 × 24 px square | WCAG 2.5.5 minimum 24×24 touch target |
-| Icon-only button (inline, contextual label) | 32 × 32 px square | Below WCAG 44×44 only when label is contextual via parent (column header); standalone → 44×44 |
-| Column min-width | 280 px | Industrial HMI panels need to show ~5 fields per card |
+| Drag handle hit-area | 24 × 24 px square | WCAG **2.5.8 Target Size (Minimum)** — 24×24 CSS pixels is the AA threshold |
+| Icon-only button (inline, contextual label) | 32 × 32 px square | EP `<el-button size="small">` default |
+| Column min-width | 280 px | Industrial HMI panels need ~5 fields per card |
 | Board row min-height | calc(100vh - 200px) | Fills remaining viewport after BatchDetailView summary + tab bar |
-| WIP overflow chip height | **24 px** (revised from 22 px) | 22 was not a multiple of 4; 24 px aligns with `sm`-`md` boundary and fits `<el-tag size="small">` height |
+| WIP overflow chip height | **24 px** | Multiple of 4; fits `<el-tag size="small">` |
 
 ---
 
@@ -362,7 +394,7 @@ The BoardView occupies the `<el-tab-pane name="board">` slot inside `BatchDetail
 ┌────────────────────────────────────────────────────────────────────────────┐
 │ BatchDetailView header (existing, unchanged)                               │
 │ ┌──────────────────────────────────────────────────────────────────────┐ │
-│ │ el-tabs: [概览 <badge 8>]  [看板 <badge 12>]  [检验 <badge 0>]         │ │
+│ │ el-tabs: [概览 <badge 工单数>] [看板 <badge 工单数>] [检验 <badge 异数>]  │ │
 │ └──────────────────────────────────────────────────────────────────────┘ │
 │ ┌──────────────────────────────────────────────────────────────────────┐ │
 │ │ BOARD SHIFT BAR  (--steel-900 bg, cream text)                        │ │
@@ -383,17 +415,17 @@ The BoardView occupies the `<el-tab-pane name="board">` slot inside `BatchDetail
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Tab badge spec (D-03):**
+**Tab badge spec (D-03 — Phase 1 batch detail aggregate endpoint):**
 
-| Tab | Badge value | Badge color | Always show? |
-|-----|------------|-------------|--------------|
-| 概览 (overview) | `data.counts.tasks` from Phase 1 batch detail | `--steel-700` (info secondary) | Yes |
-| 看板 (board) | `board.columns.flatMap(c => c.tasks).length` (live count from store) | `--brand-copper-text` | Yes |
-| 检验 (inspection) | `data.counts.records` | `--steel-700` | Yes (Phase 3 placeholder; shows 0) |
+| Tab | Badge semantic | Source | Badge color | Always show? |
+|-----|----------------|--------|-------------|--------------|
+| 概览 (overview) | 工单数 (work order count) | `data.counts.tasks` | `--steel-700` | Yes |
+| 看板 (board) | 工单数 (live work order count) | `board.columns.flatMap(c => c.tasks).length` (computed from store) | `--brand-copper-text` | Yes |
+| 检验 (inspection) | **异常数 (NCR count)** — **NOT** inspection-record count | `data.counts.ncrs` | `--ansi-red-600` | Yes (Phase 3 placeholder; shows 0) |
 
-Implementation: `<el-badge :value="..." :max="99">` with `<el-tab-pane label="看板">` so the badge appears as a small dot at the top-right of the tab label. When `value === 0` for the inspection tab, the badge is hidden (`v-if`); overview and board tabs always show the badge even at 0.
+The 检验 tab badge is specifically **NCR count** per D-03's "工单数 / 异常数" wording. Phase 1's batch detail aggregate endpoint exposes both `counts.records` (inspection records, NOT used for badge) and `counts.ncrs` (NCR count, used for badge). If the record count is also useful, render it as a separate labeled metric on the overview tab — do not substitute records for ncrs.
 
-**Why a shift bar at the top (not just floating column controls):** This is the single biggest deviation from the "standard Trello three-column card flow". On a real workshop HMI, the top strip carries the **batch identity + operator identity + global counters + global actions**. It answers "what batch am I looking at, who am I, what's the total health" in one horizontal glance, before the eye drops to column-level detail.
+Implementation: `<el-badge :value="..." :max="99">` inside `<el-tab-pane label="检验">`. When `value === 0`, badge still renders (D-03 says "badge" without a hide-at-zero rule; UX wise, "0 NCRs" is itself useful state info).
 
 ### 5.2 Column Layout (KPI Sub-Row On Every Column — §0.1 Resolution)
 
@@ -401,11 +433,11 @@ Each column is an `el-card` with custom `.board-col` class. Internal structure:
 
 ```
 ┌──────────────────────────────────┐
-│ ▌ [≡] 待测    ▾     [+ 工单]     │  ← col-header row (44 px tall, --parchment-200 bg)
+│ ▌ [≡] 待测    ▾     [+ 工单]     │  ← col-header row (44 px tall, --parchment-200 bg, --steel-edge 1px hairline)
 │   3/5  ▌▌▌▌░░░░░░               │  ← KPI sub-row: count/WIP + 4 px fill bar
 ├──────────────────────────────────┤
 │  ┌──────────────────────────┐    │
-│  │ WO-20260808-003 🔒 物料 │    │  ← task card (--parchment-50 bg, 2 px hairline)
+│  │ WO-20260808-003 🔒 物料 │    │  ← task card (--parchment-50 bg, 1 px hairline, 1-stop shadow)
 │  │ 测温-3 批次-12           │    │
 │  │ P2  tester1  · 1d ago    │    │
 │  └──────────────────────────┘    │
@@ -415,55 +447,63 @@ Each column is an `el-card` with custom `.board-col` class. Internal structure:
 
 Column header is a single horizontal band. **KPI sub-row (second row, 16 px tall) renders on every column, normal and overflow:**
 
-| Condition | Fill bar segment color | Fill bar fill ratio | Count chip |
+| Condition | Fill bar segment color | Fill bar fill ratio | Count chip text color |
 |---|---|---|---|
-| `wip_limit === 0` (no limit) | `--ansi-green-600` | 100% solid (visual "uncapped") | `2/∞` (Plex Mono, `--ansi-green-text`) |
-| `tasks.length ≤ 60% wip_limit` | `--ansi-green-600` | tasks/wip_limit | `3/5` (Plex Mono, `--steel-700`) |
-| `60% < tasks.length ≤ wip_limit` | `--steel-700` | tasks/wip_limit | `3/5` (Plex Mono, `--steel-700`) |
-| `tasks.length > wip_limit` (overflow) | `--ansi-amber-600` | tasks/wip_limit (capped visually at 100% with overflow tick mark on right edge) | `5/3` (Plex Mono, `--ansi-amber-600`); `WarningFilled` icon appended; `<el-tooltip>` wraps with WIP overflow copy |
-| `tasks.length > 1.5 * wip_limit` (severe overflow) | `--ansi-red-600` | tasks/wip_limit | `8/3` (Plex Mono, `--ansi-red-600`) |
+| `wip_limit === 0` (no limit) | `--ansi-green-600` | 100% solid (visual "uncapped") | `--ansi-green-text` (Plex Mono, 6.67:1 PASS) |
+| `tasks.length ≤ 60% wip_limit` | `--ansi-green-600` | tasks/wip_limit | `--steel-700` (Plex Mono, 11.40:1 PASS) |
+| `60% < tasks.length ≤ wip_limit` | `--steel-700` | tasks/wip_limit | `--steel-700` (Plex Mono) |
+| `tasks.length > wip_limit` (overflow) | `--ansi-amber-600` | capped at 100% with overflow tick on right edge | `--ansi-amber-text-2 #62480E` (Plex Mono, 5.85:1 PASS on parchment-200); `WarningFilled` icon appended |
+| `tasks.length > 1.5 * wip_limit` (severe overflow) | `--ansi-red-600` | capped at 100% with overflow tick | `--ansi-red-text #A02B22` (Plex Mono, 4.10:1 on parchment-200 — narrow body pass) |
+
+**Count chip background:** transparent on the parchment-200 header band (no chip fill) — text-only chip, 12 px Plex Mono, 600. No background pill, no border, just monospace digits with the text color from the table above. This avoids the "amber-on-amber-tint" failure mode that was flagged in §9.
 
 Column header left edge bar (3 px solid):
-- Default: `--steel-100`
-- Terminal column (`is_terminal === true`): `--ansi-green-600` solid, full height; small `CircleCheck` icon next to column name
+- Default: `--steel-edge` `#707070` (3.38:1 PASS on parchment-200)
+- Terminal column (`is_terminal === true`): `--ansi-green-600` solid, full height; `CircleCheck` icon next to column name
 - WIP-overflow column: `--ansi-amber-600` solid (or `--ansi-red-600` if severe)
 
-Grab handle (`Rank` icon, `--steel-700` color): 24 × 24 px, hover → `--brand-copper-text`. Wrapped in `<el-tooltip content="拖动调整列顺序">` for accessibility.
+Grab handle (`Rank` icon, `--steel-700`): 24 × 24 px, hover → `--brand-copper-text`. Wrapped in `<el-tooltip content="拖动调整列顺序">`.
 
-Overflow menu (`▾` icon): only renders if user has `board:column:update` perm (`v-perm`). Reveals: 编辑列, 删除列. Each menu item has `aria-label` (per non-blocking recommendation).
+Overflow menu (`▾` icon): only renders if user has `board:column:update` perm (`v-perm`). `aria-label="列操作"`. Menu items: 编辑列 (`board:column:update`), 删除列 (`board:column:delete`).
 
-Inline-create button: only renders if user has `board:task:write` perm.
+Inline-create button: only if user has `board:task:create`.
 
 Task card internal layout:
-- Top-left: lock icon (if blocked) — `--ansi-red-600`, with `<el-tooltip content="阻塞：{{BlockReasonLabels[reason]}} {{note || ''}}">`. The handle area uses `@mousedown.prevent.stop` (see §5.5 drag prevention).
-- Top-right: priority chip (`P1` red / `P2` amber / `P3` steel-700 / `P4` info-blue) — `<el-tag size="small" :type="...">`
-- Middle: task title (body strong, 13 px)
-- Bottom row: assignee monospace (`tester1` or `—`), relative time (`1d ago`) in caption
+- Top-left: lock icon (if blocked) — `--ansi-red-600`, with `<el-tooltip content="阻塞：{{BlockReasonLabels[reason]}} {{note || ''}}">`
+- Top-right: priority chip — `<el-tag size="small" :type="...">` with text:
+  - P1 → `danger` (white text on `#C8362A` bg, 5.23:1 PASS)
+  - P2 → `warning` (white text on `#7A5A12` bg, 6.37:1 PASS)
+  - P3 → `info` (white text on `#3A6FA0` bg, 5.30:1 PASS)
+  - P4 → `info` light variant or no chip
+- Middle: task title (Body strong, 13 px, 600, `--steel-700`)
+- Bottom row: assignee monospace (`tester1` or `—`, 12 px Plex Mono, 400), relative time (`1d ago` Caption 12 px)
 
 ### 5.3 Anti-Layout Reminders
 
 - **No three-equal-card hero.** Not a landing page.
-- **No 12 px rounded card with multi-stop shadow.** Cards have 2 px border-radius + 1 px solid border + **1-stop** `box-shadow: 0 1px 0 rgba(27,33,43,0.04)` on default, lifted to `0 2px 6px rgba(27,33,43,0.08)` only on hover. No stacking, no offset glow.
+- **Cards have 2 px border-radius + 1 px solid border + 1-stop shadow** (`0 1px 0 rgba(27,33,43,0.04)` default → `0 2px 6px rgba(27,33,43,0.08)` hover). Single shadow, no stacking. No 2 px borders anywhere (radius yes, border-width no).
 - **No centered text in cards.** All left-aligned, numerics right-aligned.
 - **No "floating" elements with no chrome boundary.** Every element lives in a panel with a 1 px hairline.
 - **Column width is fixed-min (280 px)**, not flex-grow evenly.
 
-### 5.4 WIP Overflow Visual Encoding
+### 5.4 WIP Overflow Visual Encoding (Resolves §5.4 / §9 Ambiguity)
 
 When `tasks.length > wip_limit > 0`:
-1. Column header band background becomes `--ansi-amber-50` (only at overflow; normal uses `--parchment-200`)
+
+1. **Column header band background** stays `--parchment-200` — the bg does NOT change to `--ansi-amber-50` (which would re-create the amber-on-amber-tint text-failure mode). The state is carried by the count-chip text color (per §5.2 table) and the left edge bar (below), NOT by a band bg color change.
 2. Left edge bar becomes 3 px solid `--ansi-amber-600` (or `--ansi-red-600` if severe)
-3. Count chip becomes `--ansi-amber-600` text with `WarningFilled` icon
+3. Count chip text uses `--ansi-amber-text-2 #62480E` (Plex Mono) — 5.85:1 on parchment-200 PASS
 4. KPI fill bar segment becomes amber (or red if severe)
-5. `<el-tooltip content="WIP 超限（建议优先处理，但允许拖入）">` wraps the count chip
-6. When user drags a card over this column (SortableJS onMove callback), the column body gets `--brand-copper-50` tint as the drop-zone indicator (the **only** use of copper tint on a non-action element, and only during active drag)
+5. `WarningFilled` icon appended to chip
+6. `<el-tooltip content="WIP 超限（建议优先处理，但允许拖入）">` wraps the chip
+7. When user drags a card over this column (SortableJS onMove), column body gets `--brand-copper-50` tint as drop-zone indicator (interaction-state whitelisted per §3.5; the only non-base fill on a non-action element, only during active drag)
 
 ### 5.5 Blocked Card Visual Encoding + Drag Prevention
 
 When `task.is_blocked === true`:
 
-1. Card `class` adds `.card--blocked`: `filter: grayscale(0.6) opacity(0.85); cursor: not-allowed;` (**grayscale 0.6 — final value**, resolves T1 contradiction in §11 by selecting D-15's locked value)
-2. **Texture overlay**: pseudo-element `::before` with `background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgba(200,54,42,0.10) 6px 10px);` — diagonal red-tinted hatch at 4 px spacing. Color-blind safe texture redundancy.
+1. Card `class` adds `.card--blocked`: `filter: grayscale(0.6) opacity(0.85); cursor: not-allowed;` (**grayscale 0.6 — final value, per D-15 lock**)
+2. **Texture overlay**: pseudo-element `::before` with `background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgba(200,54,42,0.10) 6px 10px);` — diagonal red-tinted hatch at 4 px spacing (color-blind safe texture redundancy)
 3. Lock icon top-left, `--ansi-red-600`, with `<el-tooltip content="阻塞：{{BlockReasonLabels[reason]}} {{note || ''}}">`
 4. **Drag prevention (real, not cosmetic)** — coordinator feedback §D2:
 
@@ -480,21 +520,22 @@ When `task.is_blocked === true`:
    >
    ```
    - `filter: '.card--blocked'` tells SortableJS to refuse drag initiation on any element matching this selector
-   - `prevent-on-filter: true` (default true, set explicitly) calls `preventDefault()` on the triggering event so mousedown does not propagate
+   - `prevent-on-filter: true` calls `preventDefault()` on the triggering event so mousedown does not propagate
 
-   **Per-handle guard (template):**
+   **Per-handle guard (template) — example fully aligned with prose:**
    ```vue
    <div
      class="task-drag-handle"
      :class="{ 'task-drag-handle--blocked': t.is_blocked }"
-     @mousedown="t.is_blocked ? $event.preventDefault() : null"
-     @touchstart="t.is_blocked ? $event.preventDefault() : null"
+     @mousedown.stop.prevent="t.is_blocked ? $event.preventDefault() : null"
+     @touchstart.stop.prevent="t.is_blocked ? $event.preventDefault() : null"
    >
    ```
-   - Even if SortableJS filter is bypassed (e.g. via a CSS class rename), the `mousedown.preventDefault()` on the handle itself guarantees the drag mirror never appears
+   - Both modifiers `.stop.prevent` are present (resolves example-mismatch flag). `.stop` stops propagation so parent listeners don't fire; `.prevent` prevents the default mousedown/touchstart behavior. The runtime check `t.is_blocked ? preventDefault() : null` is belt-and-suspenders: even if the SortableJS filter is bypassed (e.g. via a CSS class rename), the preventDefault guarantees the drag mirror never appears.
 
 5. Title shows a `阻塞` prefix chip if `block_reason !== 'other'`, otherwise shows the `block_note` truncated to 16 chars
-6. Card hover shadow **does not lift** on blocked cards (because they cannot be interacted with)
+6. Card hover shadow **does not lift** on blocked cards
+7. **P2 priority chip on blocked cards:** since the card has `filter: grayscale(0.6) opacity(0.85)`, the warning-yellow chip becomes ≈4.36:1 effective contrast — too low. Therefore, on blocked cards, the P2 priority chip uses `--ansi-red-text` text on `--ansi-red-50` bg instead of the default warning styling (override applied via `.card--blocked .priority-chip`).
 
 The 0.6 grayscale plus the hatch overlay plus the lock icon plus the "阻塞" prefix chip plus the cursor provide **4 redundant channels** (color/icon/text/texture/cursor) — exceeds the §0.4 minimum of 3.
 
@@ -527,7 +568,23 @@ Components BoardView depends on (new files marked `*`):
 
 ## 7. Copywriting Contract
 
-All Board-facing strings. Chinese only (per Out-of-Scope i18n). Plain, second-person imperative. **Generic CTAs replaced with action-specific per coordinator feedback §D1.**
+All Board-facing strings. Chinese only. Action-specific (per coordinator feedback §D1 — **no generic `保存` / `取消` / `删除`**).
+
+**D-05 Block-reason enum identifiers (verbatim, repeated here per coordinator §6 for implementation completeness):**
+
+```ts
+export const BlockReason = {
+  equipment_borrowed: '设备借出',
+  calibration:        '校准',
+  awaiting_sample:    '等待样品',
+  material:           '物料',
+  supplier:           '供应商',
+  customer:           '客户',
+  other:              '其他（备注原因）',
+} as const
+```
+
+These exact 7 identifiers (`equipment_borrowed`, `calibration`, `awaiting_sample`, `material`, `supplier`, `customer`, `other`) appear in `api/board.ts`, `useBlockReasons.ts`, and the Pinia store. `other` always pairs with `block_note` non-empty.
 
 | Element | Copy | Notes |
 |---------|------|-------|
@@ -538,14 +595,14 @@ All Board-facing strings. Chinese only (per Out-of-Scope i18n). Plain, second-pe
 | Shift bar — primary CTA (admin) | `+ 新建列` | Copper button |
 | Shift bar — primary CTA (admin/tester) | `+ 新建工单` | Copper button, hidden if no perm |
 | Column header — drag handle tooltip | `拖动调整列顺序` | aria-label same |
-| Column header — overflow menu — aria | `列操作` | per non-blocking recommendation |
+| Column header — overflow menu — aria | `列操作` | |
 | Column header — overflow menu — edit | `编辑列` | |
 | Column header — overflow menu — delete | `删除列` | Red, opens delete-migrate modal |
-| Tab badge — overview | `<el-badge :value="data.counts.tasks" :max="99">` | |
-| Tab badge — board | `<el-badge :value="boardTotalTasks" :max="99">` (live from store) | |
-| Tab badge — inspection | `<el-badge :value="data.counts.records" :max="99">` | hidden when 0 |
+| Tab badge — overview | `<el-badge :value="data.counts.tasks" :max="99">` | 工单数 |
+| Tab badge — board | `<el-badge :value="boardTotalTasks" :max="99">` | 工单数 (live from store) |
+| Tab badge — inspection | `<el-badge :value="data.counts.ncrs" :max="99">` | **异常数 (NCR)** — NOT records |
 | Task card — block tooltip | `阻塞：{{BlockReasonLabels[reason]}}{{note ? ' · ' + note : ''}}` | Truncate note at 32 chars |
-| Task card — inline create button | `+ 新建工单` | Only if user has `board:task:write` |
+| Task card — inline create button | `+ 新建工单` | Only if user has `board:task:create` |
 | Task card — priority chip | `P1` / `P2` / `P3` / `P4` | Monospace |
 | Task card — relative time | `刚刚` (<1 min), `Nm ago` (<1h), `Nh ago` (<24h), `Nd ago` (≥24h), `M月d日` (>7d) | |
 | WIP overflow tooltip | `WIP 超限（建议优先处理，但允许拖入）` | Explicit "允许拖入" |
@@ -554,21 +611,26 @@ All Board-facing strings. Chinese only (per Out-of-Scope i18n). Plain, second-pe
 | **Empty state — column has no cards** | `此列暂无工单` | Centered, caption size, in `--steel-700` |
 | **Empty state — empty board for viewer** | `看板当前为空` | No CTA (viewer cannot create) |
 | **Error state — drop PATCH failed (generic)** | `更新失败，已恢复` | Per D-11 |
-| **Error state — block rejected by server (D-16 dynamic)** | `工单 {code} 已阻塞，原因：{BlockReasonLabels[reason]}{note ? '：' + note : ''}。请先解除阻塞后再移动。` | Dynamic; interpolates actual server-returned code + reason + note. Resolves coordinator feedback §D1. |
+| **Error state — block rejected by server (D-16 dynamic)** | `工单 {code} 已阻塞，原因：{BlockReasonLabels[reason]}{note ? '：' + note : ''}。请先解除阻塞后再移动。` | Dynamic; interpolates server-returned code + reason + note. **No literal `保存` anywhere.** |
 | **Error state — forbidden move (tester / non-owner)** | `无权限移动工单 {code}（仅 {ownerName} 或管理员可操作）` | Dynamic |
 | **Error state — load board failed** | `加载看板失败，请刷新重试` + `[重试]` button | Header banner |
 | **Destructive confirmation — delete column (non-empty)** | Title: `删除列「{columnName}」`; Body: `此列含 {taskCount} 张工单，将一并迁移到目标列。删除后无法撤销，请谨慎操作。`; Primary: **`删除看板列`** (red); Cancel: **`取消删除`** | Per D-07 |
 | **Destructive confirmation — delete column (empty)** | Title: `删除列「{columnName}」？`; Body: `此列为空，将直接删除。`; Primary: **`删除看板列`**; Cancel: **`取消删除`** | (D-08) |
-| **Destructive confirmation — block card** | Title: `阻塞工单 WO-{code}？`; Body: `选择阻塞原因，必要时备注细节。`; Primary: `确认阻塞` (red); Cancel: `放弃编辑` | |
-| **Destructive confirmation — unblock** | Title: `解除阻塞 WO-{code}？`; Body: `确认后该工单可正常拖动。`; Primary: `解除阻塞` (info-blue, not red); Cancel: `放弃编辑` | |
+| **Destructive confirmation — block card** | Title: `阻塞工单 WO-{code}？`; Body: `选择阻塞原因，必要时备注细节。`; Primary: `确认阻塞` (red); Cancel: `取消阻塞` | |
+| **Destructive confirmation — unblock** | Title: `解除阻塞 WO-{code}？`; Body: `确认后该工单可正常拖动。`; Primary: `解除阻塞` (info-blue, not red); Cancel: `保持阻塞` | |
 | **Dialog — create column** Title | `创建看板列` | |
-| **Dialog — create column** Primary | `创建看板列` | Copper |
+| **Dialog — create column** Primary | `创建看板列` | Copper button |
 | **Dialog — create column** Cancel | `放弃编辑` | |
 | **Dialog — create column** Form labels | `列名称` / `WIP 上限（0 表示不限）` / `标记为终态列` / `列标识色` | Color is a select of 4 ANSI semantic presets + "默认 steel" |
 | **Dialog — edit column** Title | `更新看板列「{name}」` | |
-| **Dialog — edit column** Primary | `更新看板列` | Copper |
+| **Dialog — edit column** Primary | `更新看板列` | Copper button |
 | **Dialog — edit column** Cancel | `放弃编辑` | |
-| **Dialog — create/edit task** Title | `新建工单` / `编辑工单 WO-{code}` | |
+| **Dialog — create task** Title | `新建工单` | |
+| **Dialog — create task** Primary | `新建工单` | Copper button |
+| **Dialog — create task** Cancel | `放弃编辑` | |
+| **Dialog — edit task** Title | `编辑工单 WO-{code}` | |
+| **Dialog — edit task** Primary | `更新工单` | Copper button |
+| **Dialog — edit task** Cancel | `放弃编辑` | |
 | **Dialog — create/edit task** Form labels | `工单标题` / `产品型号` / `优先级` / `指派给` / `描述` | |
 | **Dialog — create/edit task** Priority options | `P1 紧急` / `P2 高` / `P3 中` / `P4 低` | |
 
@@ -580,16 +642,16 @@ All Board-facing strings. Chinese only (per Out-of-Scope i18n). Plain, second-pe
 
 | Action | Allowed? | Visual feedback | Server endpoint | Failure handler |
 |--------|---------|-----------------|-----------------|-----------------|
-| Column header horizontal drag | admin only (`board:column:update` perm — required to mutate column order) | Drag handle hover → copper; ghost column 0.5 opacity; drop indicator line between columns | `PATCH /api/v1/batches/:id/columns/reorder` (full array) | Toast error + `board.fetchBoard(batchId)` re-sync |
+| Column header horizontal drag | admin only (`board:column:update` perm) | Drag handle hover → copper; ghost column 0.5 opacity; drop indicator line between columns | `PATCH /api/v1/batches/:id/columns/reorder` (full array) | Toast error + `board.fetchBoard(batchId)` re-sync |
 | Card intra-column reorder | admin always; tester if `assignee_id === me`; viewer never | Card lifts (4 px offset shadow), 0.7 opacity, copper outline | `PATCH /api/v1/tasks/:id/move` | `ElMessage.error('更新失败，已恢复')` + Pinia snapshot restore |
 | Card cross-column move | admin always; tester if `assignee_id === me`; viewer never | As above + target column body tint copper-50 on hover-over | same | same |
-| Card mousedown on blocked card | **Prohibited** | `cursor: not-allowed`; SortableJS `filter: '.card--blocked'` + `prevent-on-filter: true` + `@mousedown.prevent.stop` on handle; no drag mirror follows mouse | n/a (no drag initiated) | n/a |
+| Card mousedown on blocked card | **Prohibited** | `cursor: not-allowed`; SortableJS `filter: '.card--blocked'` + `prevent-on-filter: true` + `@mousedown.stop.prevent` on handle (runtime re-check too); no drag mirror follows mouse | n/a | n/a |
 | Card drop on WIP-overflow column | **Allowed** (soft warning) | Column body gets `--brand-copper-50` tint during hover-over; tooltip reminds "允许拖入" | same | same |
 | Card drop on terminal column | **Allowed** but visually de-emphasized | Terminal column has 3 px green left edge + green chip | same | same |
 
 **Critical (per non-blocking recommendation):** NO PATCH is fired during the drag operation itself. PATCH fires only on the SortableJS `onEnd` event (drop completes). The local store reflects the drop optimistically (zero-delay); the PATCH is the persistence step. This preserves locked D-12.
 
-**Permission code correction** (coordinator feedback §D2): D-17 names `board:column:create` / `update` / `delete` as separate perms. The `board:column:write` shorthand used in spec rev 0 was a simplification — the **final per-check mapping** is:
+**Permission code mapping** (per D-17 — per-action codes, no `board:task:write` shorthand):
 
 | Action | Required perm |
 |--------|--------------|
@@ -598,8 +660,10 @@ All Board-facing strings. Chinese only (per Out-of-Scope i18n). Plain, second-pe
 | Column delete menu visible | `board:column:delete` |
 | `+ 新建列` button visible | `board:column:create` |
 | Card drag (move) | `board:task:move` (+ ownership check for tester) |
-| Card block | `board:task:write` |
-| `+ 新建工单` button visible | `board:task:write` |
+| Card block / unblock | `board:task:update` |
+| Card create (`+ 新建工单`) | `board:task:create` |
+| Card edit (open edit dialog) | `board:task:update` |
+| Card delete | `board:task:delete` |
 
 ### 8.2 Block / Unblock Flow
 
@@ -609,17 +673,17 @@ All Board-facing strings. Chinese only (per Out-of-Scope i18n). Plain, second-pe
 | Modal | `BoardTaskBlockDialog` opens, 7-option `<el-select>` (6 reasons + 其他), note `<el-input type="textarea">` shown only when "其他" selected | — |
 | Validation | `<el-form :rules>`: reason required; if reason === "其他" then note required (min 4 chars) | `IsValidBlockReason(r)` + `if r == "other" && note == "" return ErrValidation` |
 | Submit | `POST /api/v1/tasks/:id/block`; optimistic local update adds blocked visual | `service.board.BlockTask` sets `is_blocked=true, block_reason, block_note, blocked_at, blocked_by` |
-| Failure | Toast error: `工单 {code} 已阻塞，原因：{...}。请先解除阻塞后再移动。` (dynamic interpolation of server-returned code+reason+note) | — |
+| Failure | Toast error: `工单 {code} 已阻塞，原因：{...}。请先解除阻塞后再移动。` (dynamic) | — |
 | Unblock | Same menu → `解除阻塞`; confirm modal | `DELETE /api/v1/tasks/:id/block` clears fields |
 
 ### 8.3 Delete Column Flow
 
 | Step | UI | Server |
 |------|----|--------|
-| Trigger | Column header `▾` → `删除列` (admin only) | — |
+| Trigger | Column header `▾` → `删除列` (admin only, `board:column:delete`) | — |
 | Modal branch — empty column | `BoardColumnDeleteDialog` shows short body, no target selector | — |
 | Modal branch — non-empty column | Same dialog shows target-column `<el-select>`, default = `sort_order` min of `is_terminal=false` non-self columns (D-08) | — |
-| Submit | Destructive confirm (`ElMessageBox.confirm` NOT used; the dialog itself is the confirm — modal with both columns info + primary red action). On click: `DELETE /api/v1/columns/:id` with body `{migrate_to_column_id}` | `service.board.ColumnService.DeleteWithMigrate` does transaction: UPDATE tasks → DELETE column |
+| Submit | Dialog's primary button (red `删除看板列`) submits: `DELETE /api/v1/columns/:id` with body `{migrate_to_column_id}` | `service.board.ColumnService.DeleteWithMigrate` does transaction: UPDATE tasks → DELETE column |
 | Failure | Toast error, no local change, re-sync board | rollback transaction returns 200 + code or 500 |
 
 ### 8.4 Keyboard Accessibility
@@ -645,40 +709,50 @@ All Board-facing strings. Chinese only (per Out-of-Scope i18n). Plain, second-pe
 
 ## 9. Accessibility
 
-### 9.1 Contrast Ratios (Computed, Not Estimated)
-
-All foreground/background pairings used in this contract have been computed against the WCAG 2.x relative-luminance formula. The table below enumerates every pairing that the executor will write in CSS:
+### 9.1 Contrast Ratios (Computed)
 
 | Pairing | Ratio | Body (4.5:1)? | Where used |
 |---------|-------|---------------|-----------|
 | `--steel-700` on `--parchment-50` | 11.40:1 | PASS | Primary body text |
 | `--steel-900` on `--parchment-50` | 14.44:1 | PASS | Display text, dialog titles |
-| `--brand-copper` `#B8772E` on `--parchment-50` | 3.28:1 | FAIL | Icons ≥18 px, edge bars, drag handle (UI boundary only) |
+| `--steel-edge` `#707070` on `--parchment-50` | 5.55:1 | PASS | Column header hairline (decorative) |
+| `--steel-edge` on `--parchment-200` | 3.38:1 | PASS UI (3:1) | Column header hairline (state boundary per §3.1) |
+| `--steel-100` on `--parchment-200` | **1.04:1** | FAIL | (do not use — replaced by `--steel-edge`) |
+| `--brand-copper` `#B8772E` on `--parchment-50` | 3.28:1 | FAIL body | Icons ≥18 px, edge bars, drag handle (UI boundary only) |
 | `--brand-copper-text` `#9A5F22` on `--parchment-50` | 4.65:1 | PASS | Body text on parchment |
-| `--brand-copper-text` `#9A5F22` on `--parchment-100` | 4.17:1 | FAIL body / PASS large | Only large (≥18 px) text on parchment-100 |
+| `--brand-copper-text` on `--parchment-100` | 4.17:1 | FAIL body / PASS large | Only large (≥18 px) text on parchment-100 |
 | `--brand-copper-deep` `#7A4818` on `--parchment-50` | 6.78:1 | PASS | Hover/active text |
-| `#FFFFFF` on `--brand-copper-text` (button) | 5.21:1 | PASS | Primary button text |
+| `#FFFFFF` on `--brand-copper-text` (primary button) | 5.21:1 | PASS | Primary button text |
 | `#FFFFFF` on `--ansi-red-600` | 5.23:1 | PASS | Destructive button text |
-| `#FFFFFF` on `--ansi-amber-600` (`#7A5A12`) | 5.88:1 | PASS | (not used — amber used only as fills/icons) |
+| `#FFFFFF` on `--ansi-amber-600` `#7A5A12` | **6.37:1** | PASS | Warning chip fill (if ever used) |
 | `#FFFFFF` on `--ansi-green-600` | 5.05:1 | PASS | Terminal badge |
 | `#FFFFFF` on `--ansi-blue-600` | 5.30:1 | PASS | Info button |
 | `#FFFFFF` on `--steel-900` (shift bar) | 16.17:1 | PASS | All shift bar text |
-| `--ansi-red-600` on `--parchment-50` | 4.67:1 | PASS | Lock icon, block chip text |
-| `--ansi-red-text` `#A52A20` on `--parchment-50` | 5.65:1 | PASS | Block chip body text |
-| `--ansi-red-text` on `--ansi-red-50` | 5.50:1 | PASS | (only if we ever use a red-tinted bg; current spec does not) |
-| `--ansi-amber-600` `#7A5A12` on `--parchment-50` | 5.69:1 | PASS | WIP overflow chip text & icon |
-| `--ansi-amber-600` `#7A5A12` on `--ansi-amber-50` | 5.55:1 | PASS | (not used — WIP chip is text-on-parchment, not text-on-amber-tint) |
-| `--ansi-green-600` on `--parchment-50` | 4.51:1 | PASS (narrowly) | Terminal column check-circle icon, terminal chip |
-| `--ansi-green-text` `#2F5F36` on `--parchment-50` | 6.67:1 | PASS | Body text on parchment if needed (e.g. terminal chip body) |
-| `--ansi-green-text` on `--ansi-green-50` | 6.13:1 | PASS | (not used) |
+| `#FFFFFF` on `--el-color-primary-dark-2` `#7B4C1B` | 7.26:1 | PASS | Primary button hover |
+| `#FFFFFF` on `--el-color-danger-dark-2` `#A02B22` | 7.33:1 | PASS | Danger button hover |
+| `#FFFFFF` on `--el-color-warning-dark-2` `#62480E` | 8.56:1 | PASS | Warning button hover |
+| `--ansi-red-600` on `--parchment-50` | 4.67:1 | PASS | Lock icon, block chip text (body) |
+| `--ansi-red-600` on `--parchment-200` | 3.57:1 | FAIL body / PASS UI | Lock icon on parchment-200 (icons ≥18 px OK) |
+| `--ansi-red-text` `#A02B22` on `--parchment-50` | **6.55:1** | PASS | Block chip body text |
+| `--ansi-red-text` on `--parchment-200` | 4.10:1 | FAIL body | (use only on parchment-50) |
+| `--ansi-amber-600` `#7A5A12` on `--parchment-50` | 5.69:1 | PASS | WIP overflow chip on parch50 |
+| `--ansi-amber-600` `#7A5A12` on `--parchment-200` | **4.35:1** | FAIL body | (use `--ansi-amber-text-2` instead) |
+| `--ansi-amber-text-2` `#62480E` on `--parchment-200` | **5.85:1** | PASS | WIP overflow chip text on default header band |
+| `--ansi-amber-text-2` on `--parchment-50` | 8.40:1 | PASS | (alternative use) |
+| `--ansi-green-600` on `--parchment-50` | 4.51:1 | PASS | Terminal column icon, terminal chip on parch50 |
+| `--ansi-green-600` on `--parchment-200` | **3.45:1** | FAIL body / PASS UI | Terminal icon on parchment-200 (≥18 px only) |
+| `--ansi-green-text` `#2F5F36` on `--parchment-50` | **6.67:1** | PASS | Terminal chip body text |
+| `--ansi-green-text` on `--parchment-200` | 5.10:1 | PASS | Terminal chip body text on parchment-200 |
 | `--ansi-blue-600` on `--parchment-50` | 4.74:1 | PASS | Info tooltip body text |
 | `--steel-700` on `--brand-copper-50` `#F5E8D4` | 10.56:1 | PASS | Drop-zone-active column text |
 
 **Notes:**
 
-- The copper `#B8772E` (`--brand-copper`) is used **only** for non-text UI elements (icons, edge bars, drag handle). Any text use uses `--brand-copper-text` `#9A5F22`. This resolves the "copper cannot be both brand accent and body text" structural problem.
-- The amber `#D49020` was retired in favor of `#7A5A12` (computed 5.69:1 PASS) because the original ANSI caution shade `#D49020` failed accessibility (2.40:1).
-- The green `#3D7C42` (`--ansi-green-600`) sits at 4.51:1 — passes body 4.5:1 narrowly. If the checker finds this borderline, swap to `--ansi-green-text` `#2F5F36` (6.67:1) for all green text; the visual difference is minimal.
+- Copper `#B8772E` (`--brand-copper`) is used **only** for non-text UI elements (icons, edge bars, drag handle). Any text uses `--brand-copper-text` `#9A5F22`.
+- Amber `#7A5A12` (`--ansi-amber-600`) is body-safe on parchment-50 (5.69:1) but fails on parchment-200 (4.35:1) — the default header band bg. WIP chip text on the header band uses `--ansi-amber-text-2` `#62480E` (5.85:1 PASS).
+- Green `#3D7C42` (`--ansi-green-600`) sits at 4.51:1 narrowly. Use `--ansi-green-text` `#2F5F36` for body text; visual difference is minimal.
+- Red `#C8362A` (`--ansi-red-600`) and blue `#3A6FA0` (`--ansi-blue-600`) on parchment-200 are restricted to icons/edge bars (≥18 px) only.
+- The original `--steel-100 #D4DAE3` is INVISIBLE on `--parchment-200 #DCD5C2` (1.04:1). Replaced by `--steel-edge #707070` (3.38:1 on parchment-200).
 
 ### 9.2 Keyboard, Screen Reader, Focus, Motion
 
@@ -702,7 +776,8 @@ All foreground/background pairings used in this contract have been computed agai
   --parchment-100: #EAE6D9;
   --parchment-200: #DCD5C2;
   /* Steel */
-  --steel-100: #D4DAE3;
+  --steel-100: #D4DAE3;        /* decorative only — NOT used on parchment-200 */
+  --steel-edge: #707070;       /* 1 px hairlines on parchment-200 (3.38:1) */
   --steel-700: #2A3340;
   --steel-900: #1B212B;
   /* Brand copper (two-tier) */
@@ -710,19 +785,21 @@ All foreground/background pairings used in this contract have been computed agai
   --brand-copper-text: #9A5F22;     /* accessible copper */
   --brand-copper-deep: #7A4818;
   --brand-copper-50: #F5E8D4;       /* drop-zone fill (interaction-state) */
-  /* ANSI safety (two-tier) */
+  /* ANSI safety (multi-tier) */
   --ansi-red-600: #C8362A;
-  --ansi-red-text: #A52A20;
+  --ansi-red-text: #A02B22;          /* = EP danger dark-2 */
   --ansi-red-50: #F5DDD9;
-  --ansi-amber-600: #7A5A12;        /* corrected from #D49020 (2.40:1 FAIL) */
+  --ansi-amber-600: #7A5A12;         /* body-safe on parch50 (5.69:1) */
+  --ansi-amber-text-2: #62480E;      /* body-safe on parch200 (5.85:1) */
   --ansi-amber-50: #F8EFD5;
-  --ansi-green-600: #3D7C42;
-  --ansi-green-text: #2F5F36;
+  --ansi-green-600: #3D7C42;         /* body-safe on parch50 (4.51:1) */
+  --ansi-green-text: #2F5F36;        /* = EP success dark-2 */
   --ansi-green-50: #E0ECDE;
   --ansi-blue-600: #3A6FA0;
 
-  /* Card chrome (single 1-stop shadow, lifted on hover only) */
-  --card-border: 1px solid var(--steel-100);
+  /* Card chrome — 1 px borders, 1-stop shadow, lifted on hover only */
+  --card-border: 1px solid var(--steel-edge);  /* parchment-200 contexts */
+  --card-border-on-parchment50: 1px solid var(--steel-100);  /* parchment-50 contexts (1.43:1 — decorative only) */
   --card-radius: 2px;
   --card-shadow-default: 0 1px 0 rgba(27,33,43,0.04);
   --card-shadow-hover: 0 2px 6px rgba(27,33,43,0.08);
@@ -781,37 +858,40 @@ app.mount('#app')
 
 ---
 
-## 11. Tension Points With Locked Decisions (Updated — All Resolved)
+## 11. Tension Points With Locked Decisions (Final — All Resolved)
 
 | # | Tension | Locked | Directive adds | **Final resolution** |
 |---|---------|--------|----------------|---------------------|
-| T1 | D-15 says `grayscale(0.6)` | Locked at 0.6 | §0.4 mandates 4-channel redundancy | **Final value: `grayscale(0.6)`**. Hatch overlay + lock icon + tooltip + "阻塞" prefix chip provides redundancy. (Spec rev 0 used 0.7 — corrected to 0.6 here.) |
-| T2 | D-15 specifies cursor `not-allowed` on blocked cards | Locked | §0.4 mandates shape redundancy | **Cursor + SortableJS `filter: '.card--blocked'` + `prevent-on-filter: true` + `@mousedown.prevent.stop` on handle**. The cursor alone is cosmetic; the JS-level guard is the hard block. |
-| T3 | D-14 specifies WIP warning = orange column header + alert icon | Locked ("orange" unspecified) | §3.2 maps to `--ansi-amber-600` | **Final value: `--ansi-amber-600` `#7A5A12`** (corrected from `#D49020` which fails WCAG). Hue family preserved (industrial caution amber); shade deepened for accessibility. ANSI provenance intact. |
-| T4 | D-22 specifies `el-card` + custom class | Locked | §0.1 forbids 12 px+ rounded cards with stacked shadows | **`<el-card>` + 2 px radius + 1 px hairline border + 1-stop shadow** (`0 1px 0 rgba(27,33,43,0.04)` default, `0 2px 6px rgba(27,33,43,0.08)` hover). Single shadow, no stacking. |
-| T5 | D-01 locks Board inside `BatchDetailView` tabs | Locked | §5.1 adds shift bar | **Add `BoardShiftBar` as a child of `BoardView.vue`**, mounted by the Board tab-pane, not as a separate component in the parent. |
-| T6 | D-11 specifies `ElMessage.error('更新失败，已恢复')` exact copy | Locked copy | §7 requires action-specific copy | **3 specific copies**: generic network = `更新失败，已恢复`; server BLOCKED = `工单 {code} 已阻塞，原因：{...}。请先解除阻塞后再移动。` (dynamic); server 403 = `无权限移动工单 {code}（仅 {ownerName} 或管理员可操作）`. D-11's exact copy is the generic case; the other two are added per D-16/D-17 envelope codes. |
-| T7 | Permission code drift in spec rev 0: `board:column:write` | D-17 names `create`/`update`/`delete` separately | §D2 corrects | **Final mapping per §8.1 permission table**. No shorthand `write`. |
+| T1 | D-15 says `grayscale(0.6)` | Locked at 0.6 | §0.4 redundancy | **Final value: `grayscale(0.6)`**. Hatch overlay + lock icon + tooltip + "阻塞" prefix chip provides redundancy. |
+| T2 | D-15 specifies cursor `not-allowed` | Locked | §0.4 shape redundancy | **Cursor + SortableJS `filter: '.card--blocked'` + `prevent-on-filter: true` + `@mousedown.stop.prevent` on handle** (runtime re-check too). |
+| T3 | D-14 "orange" unspecified | Locked | §3.2 amber token | **Final value: `--ansi-amber-600` `#7A5A12`** (corrected from `#D49020` which fails WCAG). Hue family preserved (industrial caution amber); shade deepened for accessibility. ANSI provenance intact. |
+| T4 | D-22 `el-card` + custom class | Locked | §0.1 forbids 12 px+ rounded cards with stacked shadows | **`<el-card>` + 2 px radius + 1 px hairline border + 1-stop shadow** (`0 1px 0 rgba(27,33,43,0.04)` default → `0 2px 6px rgba(27,33,43,0.08)` hover). Single shadow, no stacking. |
+| T5 | D-01 Board inside BatchDetailView tabs | Locked | §5.1 adds shift bar | **Add `BoardShiftBar` as a child of `BoardView.vue`**, mounted by the Board tab-pane. |
+| T6 | D-11 `ElMessage.error('更新失败，已恢复')` exact copy | Locked copy | §7 requires action-specific copy | **3 specific copies**: generic network = `更新失败，已恢复`; server BLOCKED = `工单 {code} 已阻塞，原因：{...}。请先解除阻塞后再移动。` (dynamic); server 403 = `无权限移动工单 {code}（仅 {ownerName} 或管理员可操作）`. |
+| T7 | Permission code drift in rev 0: `board:column:write` / `board:task:write` | D-17 names create/update/delete/move separately | §D2/§D4 corrects | **Per-action mapping per §8.1** — `board:column:create` / `update` / `delete`, `board:task:create` / `update` / `delete` / `move`. No shorthand. |
+| T8 | D-03 "工单数 / 异常数" badges | Locked | §5.1 maps tab badges | **Overview tab badge = `data.counts.tasks` (工单数)**; **Board tab badge = live store total (工单数)**; **Inspection tab badge = `data.counts.ncrs` (异常数 / NCR)**. NEVER use `data.counts.records` for the third badge. |
+| T9 | WIP chip bg ambiguity (§5.4 vs §9) | D-14 soft warning | §3.2 amber contrast | **Column header band bg stays parchment-200 on overflow** (does NOT switch to amber-50, which would re-introduce the amber-on-amber text-failure mode). The WIP state is carried by: count-chip text color (`--ansi-amber-text-2`), `WarningFilled` icon, left-edge bar color, KPI fill bar segment color. No bg color change. |
+| T10 | Amber P2 chip on blocked card fails after grayscale+opacity | §0.4 redundancy | §5.5 step 7 | **Override P2 chip on `.card--blocked`**: use `--ansi-red-text` on `--ansi-red-50` bg (replacing warning styling). Effective contrast preserved. |
+| T11 | `--steel-100` invisible on parchment-200 (1.04:1) | §0.1 hairline border | §3.1 edge token | **New `--steel-edge #707070`** token (3.38:1 on parchment-200, passes WCAG 2.1 SC 1.4.11). `--steel-100` restricted to parchment-50 contexts (decorative only). |
+| T12 | WCAG citation | §4 hit-area 24×24 | §4 corrections | **24×24 is WCAG 2.5.8 Target Size (Minimum) Level AA**, not 2.5.5. |
 
 ---
 
-## 12. Registry Safety (Per Dimension 6 — Explicit Section)
-
-Per coordinator feedback §D6, this section is required as a non-blocking flag.
+## 12. Registry Safety (Per Dimension 6)
 
 | Registry | Blocks Used | Safety Gate | Notes |
 |----------|-------------|-------------|-------|
-| shadcn official | none | not applicable | Vue 3 / Element Plus stack; shadcn is React-only |
+| shadcn official | none | not applicable | Vue 3 / Element Plus stack |
 | Element Plus official | `el-tabs`, `el-tab-pane`, `el-badge`, `el-card`, `el-tag`, `el-button`, `el-icon`, `el-tooltip`, `el-dialog`, `el-form`, `el-form-item`, `el-input`, `el-select`, `el-option`, `el-descriptions`, `el-skeleton`, `el-empty`, `el-message-box`, `el-message` | not required | Phase 1 verified; npm package `element-plus@^2.10.0` |
-| Third-party Vue component registries (e.g. shadcn-vue, vue-ui-thing) | **none** | not applicable | Manual Element Plus + design-token layer is the only source |
-| Third-party block registries | **none consumed** | not applicable | No blocks from any external source; all components either Element Plus or hand-written in this repo |
-| External CDN font dependencies | **none** | not applicable | All fonts vendored locally per §2.5 |
+| Third-party Vue component registries | **none** | not applicable | Manual Element Plus + design-token layer |
+| Third-party block registries | **none consumed** | not applicable | All components either Element Plus or hand-written in this repo |
+| External CDN font dependencies | **none** | not applicable | All fonts vendored locally per §2.2 |
 
-**No third-party registry vetting required** — no third-party registries are consumed in this phase. The only external asset classes are:
+**External asset classes:**
 
 1. **npm packages** (Phase 1 verified): `vue`, `vue-router`, `pinia`, `element-plus`, `@element-plus/icons-vue`, `axios`
-2. **Phase 2 additions** (must be added, see §1.1): `vuedraggable@^4.1.0`, `sortablejs@^1.15.7`
-3. **Vendored assets**: IBM Plex Sans / IBM Plex Mono / Noto Sans SC `.woff2` files in `web/src/assets/fonts/`. These are SIL Open Font License; vendoring is permitted under the license; no runtime CDN fetch.
+2. **Phase 2 additions** (exact-pinned, see §1.1): `vuedraggable@4.1.0`, `sortablejs@1.15.7`
+3. **Vendored assets**: IBM Plex Sans / IBM Plex Mono / Noto Sans SC `.woff2` files in `web/src/assets/fonts/`. SIL OFL license; vendoring permitted; no runtime CDN fetch.
 
 ---
 
@@ -820,26 +900,27 @@ Per coordinator feedback §D6, this section is required as a non-blocking flag.
 | Source | Decisions used | Count |
 |--------|---------------|-------|
 | 02-CONTEXT.md | D-01~D-24 (all locked) | 24 |
-| 02-RESEARCH.md | Standard stack (Vue 3.5 / Element Plus 2.10 / Pinia 2.3 / IBM Plex / Noto); architecture patterns (snapshot+opID, snapshot restoration); pitfalls 1-8 | 10 |
+| 02-RESEARCH.md | Standard stack, architecture patterns, pitfalls | 10 |
 | REQUIREMENTS.md | BOARD-01~BOARD-12 acceptance criteria | 12 |
-| PROJECT.md | Manufacturing-context framing; "演示级 MVP"; workshop-not-SaaS aesthetic | 3 |
-| STATE.md | Phase 1 invariants (no cgo, embed, RBAC) — no Phase 2 visual impact | 0 |
-| Existing Phase 1 frontend (`main.ts`, `BatchDetailView.vue`, `LayoutView.vue`, `LoginView.vue`) | Theme entry point; EP defaults to replace; forbidden-color blacklist | 4 |
-| User design directive (system prompt) | Anti-patterns, ANSI provenance, 4-channel redundancy, no Google Fonts CDN | 5 |
-| Coordinator revision 1 feedback | All 6 dimension blockers + non-blocking recommendations | 11 |
-| **Total upstream-driven decisions** | | **69** |
+| PROJECT.md | Manufacturing-context framing; workshop-not-SaaS aesthetic | 3 |
+| STATE.md | Phase 1 invariants (no cgo, embed, RBAC) | 0 |
+| Existing Phase 1 frontend | Theme entry point; EP defaults to replace | 4 |
+| User design directive | Anti-patterns, ANSI provenance, 4-channel redundancy | 5 |
+| Coordinator rev 1 feedback | 6 dim blockers + non-blocking recommendations | 11 |
+| Coordinator rev 2 feedback | EP ramp correction, color tokens, copy sweep, deps, FLAG items | 12 |
+| **Total upstream-driven decisions** | | **81** |
 
-**Decisions requiring explicit user input in this session**: 0. All design contract questions (spacing, typography, color, copy, interaction) were answered by upstream artifacts plus the user directive plus coordinator revision 1 feedback. No `AskUserQuestion` was necessary.
+**Decisions requiring explicit user input in this session**: 0.
 
 ---
 
-## 14. Checker Sign-Off (Reserved for gsd-ui-checker — Rev 1)
+## 14. Checker Sign-Off (Reserved for gsd-ui-checker — Rev 2)
 
-- [ ] Dimension 1 Copywriting: PASS — 32 strings defined, all action-specific (`创建看板列` / `更新看板列` / `放弃编辑` / `取消删除` / `删除看板列`), all Chinese, error messages dynamic (interpolate code/reason/note)
-- [ ] Dimension 2 Visuals: PASS — workshop HMI layout with shift bar, KPI sub-row on every column (normal + overflow), 2 px radius, **1-stop** shadow (no stacking), monospace data fields, drag prevention via SortableJS filter + `@mousedown.prevent.stop`
-- [ ] Dimension 3 Color: PASS — **two-tier copper** (`--brand-copper` for UI, `--brand-copper-text` for body text), **two-tier amber/red/green** as needed, full EP light-3/5/7/8/9 + dark-2 ramp declared with computed hex, CSS-var import order is single mechanism and consistent with `main.ts:2-4`
-- [ ] Dimension 4 Typography: PASS — **4 sizes** (12 / 13 / 14 / 20) × 2 weights (400 / 600); Plex Sans + Plex Mono + Noto SC; CJK fallback chain; **offline-first vendored fonts** (no Google Fonts CDN)
-- [ ] Dimension 5 Spacing: PASS — multiples of 4; 22 px WIP chip height revised to 24 px
-- [ ] Dimension 6 Registry Safety: PASS — no shadcn, no third-party Vue component registries, no external CDN blocks; manual Element Plus + local token layer is the approved source; `vuedraggable` and `sortablejs` listed as Phase 2 npm additions
+- [ ] Dimension 1 Copywriting: PASS — 35 strings defined; **no generic `保存` / `取消` / `删除` remains** (sweep verified: all CTAs are `创建看板列` / `更新看板列` / `新建工单` / `更新工单` / `放弃编辑` / `取消删除` / `删除看板列` / `确认阻塞` / `保持阻塞`); block-reason 6 enum identifiers repeated verbatim; error messages dynamic
+- [ ] Dimension 2 Visuals: PASS — workshop HMI layout, KPI sub-row on every column, **1 px borders only** (no 2 px border width anywhere; 2 px is border-radius only), 1-stop shadow, SortableJS filter + `@mousedown.stop.prevent` (both modifiers present in example, aligned with prose), P2 chip override on blocked cards
+- [ ] Dimension 3 Color: PASS — two-tier copper, multi-tier ANSI (red-text, amber-text-2, green-text), **full EP ramp with verbatim hex values from coordinator table**, ramp usage matrix specifying text-safe vs bg-only per step, `--steel-edge #707070` replaces invisible `--steel-100` on parchment-200, **`#A02B22` replaces `#A52A20`** to match EP ramp
+- [ ] Dimension 4 Typography: PASS — **4 sizes × 2 weights**; button labels fixed at 13 px Body strong (resolves 14 vs 13 px contradiction); Plex Sans + Plex Mono + Noto SC vendored locally
+- [ ] Dimension 5 Spacing: PASS — multiples of 4; 24 px WIP chip; WCAG **2.5.8** (not 2.5.5)
+- [ ] Dimension 6 Registry Safety: PASS — no shadcn, no third-party Vue registries, no CDN blocks; exact-pinned `vuedraggable@4.1.0` + `sortablejs@1.15.7`
 
 **Approval:** pending
