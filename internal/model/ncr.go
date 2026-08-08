@@ -109,10 +109,16 @@ type Ncr struct {
 func (Ncr) TableName() string { return "ncrs" }
 
 // NcrStep 是 8D 各步骤的执行记录。
+//
+// Step 的 gorm 类型为 varchar(48)：除 D1..D8 之外，NcrStepKeyAudit 会写入形如
+// `AUDIT-corrective` / `AUDIT-RESET-pending_disposition` 的复合键用于状态流转/会签/重置
+// 的审计行（最长 31 字符）。SQLite 会静默忽略声明的 varchar 长度，但 MySQL 在 strict
+// 模式下会按声明长度截断/拒收——因此必须留足余量，否则切 MySQL 时这些审计行会被拒
+// （详见 Phase 5 code-review CR-01）。
 type NcrStep struct {
 	BaseModel
 	NcrID       uint       `gorm:"not null;uniqueIndex:idx_ncr_step,priority:1" json:"ncr_id"`
-	Step        DStep      `gorm:"type:varchar(4);not null;uniqueIndex:idx_ncr_step,priority:2" json:"step"`
+	Step        DStep      `gorm:"type:varchar(48);not null;uniqueIndex:idx_ncr_step,priority:2" json:"step"`
 	Content     string     `gorm:"type:text" json:"content"`
 	Conclusion  string     `gorm:"type:text" json:"conclusion"`
 	OwnerID     *uint      `gorm:"index:idx_ncr_step_owner" json:"owner_id"`
