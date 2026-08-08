@@ -1,11 +1,19 @@
 # 构建产物
+bin/
 /promgr
 /promgr.exe
 /dist/
-web/dist/
+
+# 前端（web/dist 仅保留占位与 .gitkeep；真实构建产物不进库）
+web/dist/*
+!web/dist/.gitkeep
+!web/dist/index.html
 web/node_modules/
 
 # 数据与上传
+data.db
+data.db-shm
+data.db-wal
 *.db
 *.db-shm
 *.db-wal
@@ -13,6 +21,14 @@ web/node_modules/
 
 # 依赖
 node_modules/
+
+# Go 缓存
+/vendor/
+
+# Swagger 生成的源（命令产物，不入库）
+/docs/swagger/docs.go
+/docs/swagger/swagger.json
+/docs/swagger/swagger.yaml
 
 # 环境与密钥
 .env
