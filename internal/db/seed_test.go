@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/CPIC/promgr/internal/model"
 )
@@ -14,18 +15,18 @@ func TestSeedIdempotent(t *testing.T) {
 	gdb := newTestDB(t)
 	require.NoError(t, Migrate(gdb))
 
-	// 第一次：4 账号 + 14 权限（Phase 1 8 个 + Phase 2 6 个看板）+
-	//         29 条 role-permission（admin 14 + tester 10 + viewer 5）= 47 行
+	// 第一次：4 账号 + 23 权限（Phase 1 8 + Phase 2 6 board + Phase 4 9 物料/附件/列方案）+
+	//         49 条 role-permission（admin 23 + tester 17 + viewer 9）= 76 行
 	stats1, err := SeedIfEmpty(gdb)
 	require.NoError(t, err)
-	assert.Equal(t, 47, stats1.Inserted, "首次应插入 47 行（4+14+29）")
+	assert.Equal(t, 76, stats1.Inserted, "首次应插入 76 行（4+23+49）")
 	assert.Equal(t, 0, stats1.Skipped)
 
 	// 第二次：什么都不应写入
 	stats2, err := SeedIfEmpty(gdb)
 	require.NoError(t, err)
 	assert.Equal(t, 0, stats2.Inserted, "二次种子不应再插入任何行")
-	assert.Equal(t, 47, stats2.Skipped, "二次种子应全部按 business key 跳过")
+	assert.Equal(t, 76, stats2.Skipped, "二次种子应全部按 business key 跳过")
 
 	// 行数稳定
 	var userCount, permCount, rpCount int64
@@ -33,8 +34,8 @@ func TestSeedIdempotent(t *testing.T) {
 	require.NoError(t, gdb.Model(&model.Permission{}).Count(&permCount).Error)
 	require.NoError(t, gdb.Model(&model.RolePermission{}).Count(&rpCount).Error)
 	assert.EqualValues(t, 4, userCount)
-	assert.EqualValues(t, 14, permCount, "Phase 2 后 14 条 perm（8 + 6 board）")
-	assert.EqualValues(t, 29, rpCount, "admin(14) + tester(10) + viewer(5) = 29")
+	assert.EqualValues(t, 23, permCount, "Phase 4 后 23 条 perm（8 + 6 board + 9 material/attachment/columnscheme）")
+	assert.EqualValues(t, 49, rpCount, "admin(23) + tester(17) + viewer(9) = 49")
 }
 
 // TestSeedDefaultPassword 验证 4 个种子账号的密码都是约定的 123456。
@@ -62,9 +63,9 @@ func TestSeedRolePermissionMatrix(t *testing.T) {
 	require.NoError(t, err)
 
 	want := map[model.Role]int{
-		model.RoleAdmin:  14, // Phase 1 8 + Phase 2 6 board
-		model.RoleTester: 10, // Phase 1 6 + Phase 2 4 board（不含 column CRUD）
-		model.RoleViewer: 5,  // Phase 1 4 + Phase 2 1 board:read
+		model.RoleAdmin:  23, // Phase 1 8 + Phase 2 6 board + Phase 4 9
+		model.RoleTester: 17, // Phase 1 6 + Phase 2 4 board + Phase 4 7（不含 material:delete/attachment:gc）
+		model.RoleViewer: 9,  // Phase 1 4 + Phase 2 1 board:read + Phase 4 4
 	}
 	for role, expected := range want {
 		var got int64
@@ -85,4 +86,67 @@ func TestIsSeeded(t *testing.T) {
 	_, err := SeedIfEmpty(gdb)
 	require.NoError(t, err)
 	assert.True(t, IsSeeded(gdb), "seed 完应判为已种")
+}
+
+// TestMaterialSeed_Idempotent 验证 Phase 4 物料种子：30 物料（10/8/6/6 分布）+
+// ≥30 material_suppliers（每物料 ≥1 主供）+ 5 material_alts（含 1 condition）；二次 seed 跳过。
+func TestMaterialSeed_Idempotent(t *testing.T) {
+	gdb := newTestDB(t)
+	require.NoError(t, Migrate(gdb))
+	_, err := SeedIfEmpty(gdb)
+	require.NoError(t, err)
+
+	stats1, err := SeedBusinessIfEmpty(gdb, SeedStats{})
+	require.NoError(t, err)
+	assert.Greater(t, stats1.Inserted, 0, "首次业务种子应插入行")
+
+	// 物料分布
+	var matCount int64
+	require.NoError(t, gdb.Model(&model.Material{}).Count(&matCount).Error)
+	assert.EqualValues(t, 30, matCount, "D-20: 30 物料")
+
+	lcDist := map[model.Lifecycle]int64{}
+	for _, lc := range model.AllLifecycles {
+		var c int64
+		require.NoError(t, gdb.Model(&model.Material{}).Where("lifecycle = ?", lc).Count(&c).Error)
+		lcDist[lc] = c
+	}
+	assert.EqualValues(t, 10, lcDist[model.LifecycleMassProduction], "mass_production 10")
+	assert.EqualValues(t, 8, lcDist[model.LifecycleNRND], "nrnd 8")
+	assert.EqualValues(t, 6, lcDist[model.LifecycleLTB], "ltb 6")
+	assert.EqualValues(t, 6, lcDist[model.LifecycleEOL], "eol 6")
+
+	// material_suppliers ≥ 30（每物料 ≥1 主供）
+	var msCount, primaryCount int64
+	require.NoError(t, gdb.Model(&model.MaterialSupplier{}).Count(&msCount).Error)
+	assert.GreaterOrEqual(t, msCount, int64(30), "每物料 ≥1 关联")
+	require.NoError(t, gdb.Model(&model.MaterialSupplier{}).Where("is_primary = ?", true).Count(&primaryCount).Error)
+	assert.GreaterOrEqual(t, primaryCount, int64(30), "每物料 ≥1 主供")
+
+	// material_alts == 5（含 1 condition 带 Condition）
+	var altCount int64
+	require.NoError(t, gdb.Model(&model.MaterialAlt{}).Count(&altCount).Error)
+	assert.EqualValues(t, 5, altCount, "5 对替代关系")
+	var condCount int64
+	require.NoError(t, gdb.Model(&model.MaterialAlt{}).
+		Where("alt_type = ?", model.AltTypeCondition).Count(&condCount).Error)
+	assert.EqualValues(t, 1, condCount, "1 对 condition 类型")
+	var condWithNote int64
+	require.NoError(t, gdb.Model(&model.MaterialAlt{}).
+		Where("alt_type = ? AND condition <> ''", model.AltTypeCondition).Count(&condWithNote).Error)
+	assert.EqualValues(t, 1, condWithNote, "condition 类型必须有非空备注")
+
+	// 二次 seed：物料相关行全部跳过（按 code / 业务键幂等）
+	stats2, err := SeedBusinessIfEmpty(gdb, SeedStats{})
+	require.NoError(t, err)
+	assert.EqualValues(t, 30, matCountAfter(t, gdb), "二次 seed 物料行数稳定")
+	assert.Equal(t, 0, stats2.Inserted,
+		"二次业务种子不应再插入（全部按业务键跳过），got inserted=%d", stats2.Inserted)
+}
+
+func matCountAfter(t *testing.T, gdb *gorm.DB) int64 {
+	t.Helper()
+	var c int64
+	require.NoError(t, gdb.Model(&model.Material{}).Count(&c).Error)
+	return c
 }

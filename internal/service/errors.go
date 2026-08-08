@@ -24,6 +24,7 @@ const (
 	CodeBlocked              = 10014 // D-16：阻塞工单不可移动（业务错误信封，HTTP 200 + code=10014）
 	CodeInvalidBlockReason   = 10015 // 阻塞原因不在白名单（含 reason=other 但 note 为空）
 	CodeReportTemplateOld    = 10020
+	CodeDSLInvalid           = 10030 // Phase 4：DSL 表达式语法错误（D-04，MAT-04）
 )
 
 // 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
@@ -40,6 +41,7 @@ var (
 	ErrBlocked             = BusinessError{Code: CodeBlocked, Msg: "阻塞工单不可移动"}
 	ErrInvalidBlockReason  = BusinessError{Code: CodeInvalidBlockReason, Msg: "阻塞原因无效"}
 	ErrReportTemplateOld   = BusinessError{Code: CodeReportTemplateOld, Msg: "模板版本已过期，请刷新后重试"}
+	ErrDSLInvalid          = BusinessError{Code: CodeDSLInvalid, Msg: "DSL 表达式语法错误"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。

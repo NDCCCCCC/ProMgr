@@ -21,6 +21,17 @@ const (
 	PermBoardTaskWrite    = "board:task:write"    // admin+tester：工单 CRUD（create+update 合并）
 	PermBoardTaskMove     = "board:task:move"     // admin+tester：拖拽（+ service ownership）
 	PermBoardTaskDelete   = "board:task:delete"   // admin+tester：删工单
+
+	// Phase 4 物料 / 附件 / 列方案（D-22）。顺序约定：追加在末尾，不插中间。
+	PermMaterialRead          = "material:read"           // 全员：物料读
+	PermMaterialWrite         = "material:write"          // admin+tester：维护物料
+	PermMaterialDelete        = "material:delete"         // admin：删物料
+	PermMaterialSupplierWrite = "material:supplier:write" // admin+tester：维护物料供应商
+	PermMaterialAltWrite      = "material:alt:write"      // admin+tester：维护替代料
+	PermAttachmentUpload      = "attachment:upload"       // 全员：上传附件
+	PermAttachmentDownload    = "attachment:download"     // 全员：下载附件
+	PermAttachmentGC          = "attachment:gc"           // admin：清理过期附件
+	PermColumnSchemeWrite     = "column_scheme:write"     // 本人：维护个人列方案（service 校 ownership）
 )
 
 // AllPermCodes 是全量权限码清单，seed 与测试共用同一份真相源。
@@ -43,6 +54,16 @@ var AllPermCodes = []string{
 	PermBoardTaskWrite,
 	PermBoardTaskMove,
 	PermBoardTaskDelete,
+	// Phase 4 追加（D-22）
+	PermMaterialRead,
+	PermMaterialWrite,
+	PermMaterialDelete,
+	PermMaterialSupplierWrite,
+	PermMaterialAltWrite,
+	PermAttachmentUpload,
+	PermAttachmentDownload,
+	PermAttachmentGC,
+	PermColumnSchemeWrite,
 }
 
 // Permission 是权限码字典表。
@@ -88,6 +109,14 @@ var RolePermissionMatrix = map[Role][]string{
 		PermBoardTaskWrite,
 		PermBoardTaskMove,
 		PermBoardTaskDelete,
+		// Phase 4 物料/附件/列方案（D-22）：不给 material:delete / attachment:gc
+		PermMaterialRead,
+		PermMaterialWrite,
+		PermMaterialSupplierWrite,
+		PermMaterialAltWrite,
+		PermAttachmentUpload,
+		PermAttachmentDownload,
+		PermColumnSchemeWrite,
 	},
 	RoleViewer: {
 		PermUserRead,
@@ -96,5 +125,10 @@ var RolePermissionMatrix = map[Role][]string{
 		PermBatchDetail,
 		// Phase 2 看板：仅读
 		PermBoardRead,
+		// Phase 4：物料读 + 附件上传/下载 + 列方案本人维护（D-22）
+		PermMaterialRead,
+		PermAttachmentUpload,
+		PermAttachmentDownload,
+		PermColumnSchemeWrite,
 	},
 }

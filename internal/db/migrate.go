@@ -64,6 +64,9 @@ func AllModels() []any {
 		// —— 字典 ——
 		&model.DictDefectCategory{},
 		&model.DictStageGate{},
+
+		// —— 列方案（Phase 4 D-09 NEW；独立表，无外键依赖）——
+		&model.ColumnScheme{},
 	}
 }
 

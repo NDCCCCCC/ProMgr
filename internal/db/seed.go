@@ -58,6 +58,16 @@ var permDescriptions = map[string]string{
 	model.PermBoardTaskWrite:    "维护工单",
 	model.PermBoardTaskMove:     "移动工单",
 	model.PermBoardTaskDelete:   "删除工单",
+	// Phase 4 物料 / 附件 / 列方案（D-22）
+	model.PermMaterialRead:          "查看物料",
+	model.PermMaterialWrite:         "维护物料",
+	model.PermMaterialDelete:        "删除物料",
+	model.PermMaterialSupplierWrite: "维护物料供应商",
+	model.PermMaterialAltWrite:      "维护替代料",
+	model.PermAttachmentUpload:      "上传附件",
+	model.PermAttachmentDownload:    "下载附件",
+	model.PermAttachmentGC:          "清理过期附件",
+	model.PermColumnSchemeWrite:     "维护个人列方案",
 }
 
 // seedProduct 描述一个演示产品型号。
@@ -170,6 +180,19 @@ func SeedBusinessIfEmpty(db *gorm.DB, base SeedStats) (SeedStats, error) {
 			return err
 		}
 		if err := seedTestTasksInto(tx, &stats); err != nil {
+			return err
+		}
+		// Phase 4 物料主线种子（D-20：30 物料 + 供应商 + 主供关系 + 5 替代）
+		if err := seedMaterialsInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedSuppliersInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedMaterialSuppliersInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedMaterialAltsInto(tx, &stats); err != nil {
 			return err
 		}
 		return nil
@@ -458,6 +481,315 @@ func seedTestTasksInto(tx *gorm.DB, stats *SeedStats) error {
 		}
 		if err := tx.Create(&t).Error; err != nil {
 			return fmt.Errorf("create test task %s: %w", ts.title, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}
+
+// —— Phase 4 物料主线种子（D-20）——
+
+// seedMaterialSpec 描述一个演示物料。
+type seedMaterialSpec struct {
+	Code         string
+	Name         string
+	Category     string
+	Manufacturer string
+	Lifecycle    model.Lifecycle
+	Package      string // 写入 Spec 字段（演示用，model.Material 无独立 package 列）
+	LtbDeadline  *time.Time
+}
+
+// seedMaterialSpecs 是 D-20 的 30 个演示物料：
+//
+//	10 mass_production（5 电阻 / 3 电容 / 2 IC）
+//	8  nrnd
+//	6  ltb（部分带 30 天内 ltb_deadline，演示「最后采购窗口」预警）
+//	6  eol
+//
+// 编码前缀 R/C/U 直观体现类别（R=电阻 C=电容 U=IC），便于演示现场演示 DSL 筛选。
+var seedMaterialSpecs = []seedMaterialSpec{
+	// —— 10 mass_production ——
+	{Code: "R-MP-100R-0603", Name: "贴片电阻 100Ω 1% 0603", Category: "电阻", Manufacturer: "YAGEO", Lifecycle: model.LifecycleMassProduction, Package: "0603"},
+	{Code: "R-MP-10K-0603", Name: "贴片电阻 10kΩ 1% 0603", Category: "电阻", Manufacturer: "YAGEO", Lifecycle: model.LifecycleMassProduction, Package: "0603"},
+	{Code: "R-MP-4K7-0402", Name: "贴片电阻 4.7kΩ 1% 0402", Category: "电阻", Manufacturer: "Panasonic", Lifecycle: model.LifecycleMassProduction, Package: "0402"},
+	{Code: "R-MP-220R-0805", Name: "贴片电阻 220Ω 5% 0805", Category: "电阻", Manufacturer: "Vishay", Lifecycle: model.LifecycleMassProduction, Package: "0805"},
+	{Code: "R-MP-1K-0603", Name: "贴片电阻 1kΩ 1% 0603", Category: "电阻", Manufacturer: "YAGEO", Lifecycle: model.LifecycleMassProduction, Package: "0603"},
+	{Code: "C-MP-100N-0603", Name: "贴片电容 100nF X7R 0603", Category: "电容", Manufacturer: "Murata", Lifecycle: model.LifecycleMassProduction, Package: "0603"},
+	{Code: "C-MP-10U-0805", Name: "贴片电容 10µF X5R 0805", Category: "电容", Manufacturer: "Murata", Lifecycle: model.LifecycleMassProduction, Package: "0805"},
+	{Code: "C-MP-22P-0402", Name: "贴片电容 22pF C0G 0402", Category: "电容", Manufacturer: "TDK", Lifecycle: model.LifecycleMassProduction, Package: "0402"},
+	{Code: "U-MP-STM32F4", Name: "MCU STM32F407", Category: "IC", Manufacturer: "STMicro", Lifecycle: model.LifecycleMassProduction, Package: "QFN-32"},
+	{Code: "U-MP-LM2596", Name: "DCDC 降压 LM2596", Category: "IC", Manufacturer: "TI", Lifecycle: model.LifecycleMassProduction, Package: "SOT-23"},
+	// —— 8 nrnd ——
+	{Code: "R-NR-330R-0603", Name: "贴片电阻 330Ω 1% 0603", Category: "电阻", Manufacturer: "Vishay", Lifecycle: model.LifecycleNRND, Package: "0603"},
+	{Code: "R-NR-22R-0805", Name: "贴片电阻 22Ω 5% 0805", Category: "电阻", Manufacturer: "Panasonic", Lifecycle: model.LifecycleNRND, Package: "0805"},
+	{Code: "C-NR-1U-0603", Name: "贴片电容 1µF X7R 0603", Category: "电容", Manufacturer: "Murata", Lifecycle: model.LifecycleNRND, Package: "0603"},
+	{Code: "C-NR-4U7-0805", Name: "贴片电容 4.7µF X5R 0805", Category: "电容", Manufacturer: "TDK", Lifecycle: model.LifecycleNRND, Package: "0805"},
+	{Code: "U-NR-TPS630", Name: "DCDC 升降压 TPS63020", Category: "IC", Manufacturer: "TI", Lifecycle: model.LifecycleNRND, Package: "QFN-32"},
+	{Code: "U-NR-ADM3485", Name: "RS485 收发器 ADM3485", Category: "IC", Manufacturer: "ADI", Lifecycle: model.LifecycleNRND, Package: "SOT-23"},
+	{Code: "R-NR-56K-0402", Name: "贴片电阻 56kΩ 1% 0402", Category: "电阻", Manufacturer: "YAGEO", Lifecycle: model.LifecycleNRND, Package: "0402"},
+	{Code: "C-NR-100P-0402", Name: "贴片电容 100pF C0G 0402", Category: "电容", Manufacturer: "Murata", Lifecycle: model.LifecycleNRND, Package: "0402"},
+	// —— 6 ltb（关键演示：筛选 lifecycle=ltb 出备料清单）——
+	// 其中 3 个 ltb_deadline 在 30 天内（紧迫），演示风险预警价值
+	{Code: "R-LT-2K2-0603", Name: "贴片电阻 2.2kΩ 1% 0603 [LTB]", Category: "电阻", Manufacturer: "Vishay", Lifecycle: model.LifecycleLTB, Package: "0603"},
+	{Code: "C-LT-2U2-0805", Name: "贴片电容 2.2µF X5R 0805 [LTB]", Category: "电容", Manufacturer: "TDK", Lifecycle: model.LifecycleLTB, Package: "0805"},
+	{Code: "U-LT-MCP3208", Name: "ADC MCP3208 [LTB]", Category: "IC", Manufacturer: "Microchip", Lifecycle: model.LifecycleLTB, Package: "SOT-23"},
+	{Code: "R-LT-47K-0402", Name: "贴片电阻 47kΩ 1% 0402 [LTB]", Category: "电阻", Manufacturer: "Panasonic", Lifecycle: model.LifecycleLTB, Package: "0402"},
+	{Code: "C-LT-10N-0603", Name: "贴片电容 10nF X7R 0603 [LTB]", Category: "电容", Manufacturer: "Murata", Lifecycle: model.LifecycleLTB, Package: "0603"},
+	{Code: "U-LT-FT232", Name: "USB 转串口 FT232RL [LTB]", Category: "IC", Manufacturer: "FTDI", Lifecycle: model.LifecycleLTB, Package: "SOT-23"},
+	// —— 6 eol ——
+	{Code: "R-EO-6K8-0603", Name: "贴片电阻 6.8kΩ 1% 0603 [EOL]", Category: "电阻", Manufacturer: "YAGEO", Lifecycle: model.LifecycleEOL, Package: "0603"},
+	{Code: "C-EO-1N-0402", Name: "贴片电容 1nF X7R 0402 [EOL]", Category: "电容", Manufacturer: "TDK", Lifecycle: model.LifecycleEOL, Package: "0402"},
+	{Code: "U-EO-ATmega8", Name: "MCU ATmega8A [EOL]", Category: "IC", Manufacturer: "Microchip", Lifecycle: model.LifecycleEOL, Package: "QFN-32"},
+	{Code: "R-EO-100K-0805", Name: "贴片电阻 100kΩ 1% 0805 [EOL]", Category: "电阻", Manufacturer: "Vishay", Lifecycle: model.LifecycleEOL, Package: "0805"},
+	{Code: "C-EO-47U-1206", Name: "贴片电容 47µF X5R 1206 [EOL]", Category: "电容", Manufacturer: "Murata", Lifecycle: model.LifecycleEOL, Package: "1206"},
+	{Code: "U-EO-MAX232", Name: "RS232 收发器 MAX232 [EOL]", Category: "IC", Manufacturer: "Maxim", Lifecycle: model.LifecycleEOL, Package: "SOT-23"},
+}
+
+// seedSupplierSpec 描述一个演示供应商。
+type seedSupplierSpec struct {
+	Code    string
+	Name    string
+	IsAVL   bool
+}
+
+// seedSupplierSpecs 是 10 个演示供应商（部分 is_avl=true，演示 AVL 筛选）。
+var seedSupplierSpecs = []seedSupplierSpec{
+	{Code: "SUP-YAGEO", Name: "YAGEO 国巨", IsAVL: true},
+	{Code: "SUP-PANASONIC", Name: "Panasonic 松下", IsAVL: true},
+	{Code: "SUP-VISHAY", Name: "Vishay 威世", IsAVL: true},
+	{Code: "SUP-MURATA", Name: "Murata 村田", IsAVL: true},
+	{Code: "SUP-TDK", Name: "TDK", IsAVL: true},
+	{Code: "SUP-TI", Name: "Texas Instruments", IsAVL: true},
+	{Code: "SUP-STMICRO", Name: "STMicroelectronics", IsAVL: false},
+	{Code: "SUP-MICROCHIP", Name: "Microchip", IsAVL: false},
+	{Code: "SUP-ADI", Name: "Analog Devices", IsAVL: true},
+	{Code: "SUP-LOCAL-A", Name: "本地代理 A", IsAVL: false},
+}
+
+// ltbDeadlineOffsets 给部分 LTB 物料配 30 天内截止日（D-20）。key = material code。
+// 负数表示已过期（演示「来不及」），正数表示剩余天数。
+var ltbDeadlineOffsets = map[string]int{
+	"R-LT-2K2-0603":  15, // 15 天内到期，紧迫
+	"C-LT-2U2-0805":  25, // 25 天内
+	"U-LT-MCP3208":  -5, // 已过期 5 天（演示风险已兑现）
+}
+
+// seedMaterialsInto 注入 30 物料（按 code 幂等，D-21）。
+func seedMaterialsInto(tx *gorm.DB, stats *SeedStats) error {
+	now := time.Now()
+	for _, s := range seedMaterialSpecs {
+		var existing model.Material
+		err := tx.Where("code = ?", s.Code).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup material %s: %w", s.Code, err)
+		}
+		spec := "封装：" + s.Package
+		m := model.Material{
+			Code:         s.Code,
+			Name:         s.Name,
+			Category:     s.Category,
+			Spec:         spec,
+			Manufacturer: s.Manufacturer,
+			Lifecycle:    s.Lifecycle,
+			RohsCompliant: true,
+		}
+		if s.Lifecycle == model.LifecycleLTB {
+			if days, ok := ltbDeadlineOffsets[s.Code]; ok {
+				dl := now.AddDate(0, 0, days)
+				m.LtbDeadline = &dl
+			} else {
+				// 其余 LTB 物料给 60 天窗口
+				dl := now.AddDate(0, 0, 60)
+				m.LtbDeadline = &dl
+			}
+		}
+		if s.Lifecycle == model.LifecycleEOL {
+			ed := now.AddDate(0, 0, -30)
+			m.EolDate = &ed
+		}
+		if err := tx.Create(&m).Error; err != nil {
+			return fmt.Errorf("create material %s: %w", s.Code, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}
+
+// seedSuppliersInto 注入 10 供应商（按 code 幂等）。
+func seedSuppliersInto(tx *gorm.DB, stats *SeedStats) error {
+	for _, s := range seedSupplierSpecs {
+		var existing model.Supplier
+		err := tx.Where("code = ?", s.Code).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup supplier %s: %w", s.Code, err)
+		}
+		sup := model.Supplier{
+			Code:    s.Code,
+			Name:    s.Name,
+			IsAVL:   s.IsAVL,
+			QualityRank: "A",
+		}
+		if err := tx.Create(&sup).Error; err != nil {
+			return fmt.Errorf("create supplier %s: %w", s.Code, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}
+
+// seedMaterialSuppliersInto 为每物料注入 ≥1 主供关系（按 material_id+supplier_id 幂等）。
+//
+// 策略：按物料类别（电阻→前两家电阻 AVL 供应商，电容→村田/TDK，IC→对应制造商供应商），
+// 每物料选 1 主供 + 部分物料加 1 备供。本地代理兜底。
+func seedMaterialSuppliersInto(tx *gorm.DB, stats *SeedStats) error {
+	// 已存在则整体跳过（幂等）
+	var existing int64
+	if err := tx.Model(&model.MaterialSupplier{}).Count(&existing).Error; err != nil {
+		return fmt.Errorf("count material_suppliers: %w", err)
+	}
+	if existing > 0 {
+		// 仍按业务键幂等补充缺失项
+	}
+
+	// 类别 → 候选供应商 code 列表（首个作主供）
+	categorySuppliers := map[string][]string{
+		"电阻": {"SUP-YAGEO", "SUP-PANASONIC", "SUP-VISHAY"},
+		"电容": {"SUP-MURATA", "SUP-TDK"},
+		"IC":  {"SUP-TI", "SUP-STMICRO", "SUP-MICROCHIP", "SUP-ADI"},
+	}
+	manufacturerSupplier := map[string]string{
+		"YAGEO":      "SUP-YAGEO",
+		"Panasonic":  "SUP-PANASONIC",
+		"Vishay":     "SUP-VISHAY",
+		"Murata":     "SUP-MURATA",
+		"TDK":        "SUP-TDK",
+		"TI":         "SUP-TI",
+		"STMicro":    "SUP-STMICRO",
+		"Microchip":  "SUP-MICROCHIP",
+		"ADI":        "SUP-ADI",
+		"FTDI":       "SUP-LOCAL-A",
+		"Maxim":      "SUP-ADI",
+	}
+
+	var materials []model.Material
+	if err := tx.Find(&materials).Error; err != nil {
+		return fmt.Errorf("list materials for supplier linking: %w", err)
+	}
+
+	supID := func(code string) uint {
+		var s model.Supplier
+		if err := tx.Where("code = ?", code).First(&s).Error; err != nil {
+			return 0
+		}
+		return s.ID
+	}
+
+	for _, m := range materials {
+		// 优先按制造商匹配供应商，否则按类别
+		primaryCode := manufacturerSupplier[m.Manufacturer]
+		if primaryCode == "" {
+			cands := categorySuppliers[m.Category]
+			if len(cands) > 0 {
+				primaryCode = cands[0]
+			} else {
+				primaryCode = "SUP-LOCAL-A"
+			}
+		}
+		pid := supID(primaryCode)
+		if pid == 0 {
+			continue
+		}
+		if err := linkMaterialSupplier(tx, stats, m.ID, pid, true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// linkMaterialSupplier 插入一条 material_supplier 关系（幂等）。
+func linkMaterialSupplier(tx *gorm.DB, stats *SeedStats, materialID, supplierID uint, isPrimary bool) error {
+	var existing model.MaterialSupplier
+	err := tx.Where("material_id = ? AND supplier_id = ?", materialID, supplierID).First(&existing).Error
+	switch {
+	case err == nil:
+		stats.Skipped++
+		return nil
+	case err != gorm.ErrRecordNotFound:
+		return fmt.Errorf("lookup material_supplier %d/%d: %w", materialID, supplierID, err)
+	}
+	ms := model.MaterialSupplier{
+		MaterialID: materialID,
+		SupplierID: supplierID,
+		IsPrimary:  isPrimary,
+		LeadTime:   14,
+		MOQ:        1000,
+	}
+	if err := tx.Create(&ms).Error; err != nil {
+		return fmt.Errorf("create material_supplier %d/%d: %w", materialID, supplierID, err)
+	}
+	stats.Inserted++
+	return nil
+}
+
+// seedMaterialAltSpec 描述一对替代关系。
+type seedMaterialAltSpec struct {
+	FromCode string
+	ToCode   string
+	AltType  model.AltType
+	Cond     string
+}
+
+// seedMaterialAltSpecs 是 5 对替代关系（含 1 对 condition 带备注，D-20）。
+var seedMaterialAltSpecs = []seedMaterialAltSpec{
+	{"R-MP-100R-0603", "R-MP-10K-0603", model.AltTypeFull, ""},
+	{"R-MP-1K-0603", "R-NR-330R-0603", model.AltTypeFull, ""},
+	{"C-MP-100N-0603", "C-NR-1U-0603", model.AltTypeFull, ""},
+	{"U-MP-LM2596", "U-NR-TPS630", model.AltTypeCondition, "输入电压 >12V 时可替换，需重测纹波"},
+	{"R-MP-220R-0805", "R-EO-6K8-0603", model.AltTypeOneWay, ""},
+}
+
+// seedMaterialAltsInto 注入 5 对替代关系（按 material_id+alt_material_id 幂等）。
+func seedMaterialAltsInto(tx *gorm.DB, stats *SeedStats) error {
+	matID := func(code string) uint {
+		var m model.Material
+		if err := tx.Where("code = ?", code).First(&m).Error; err != nil {
+			return 0
+		}
+		return m.ID
+	}
+	for _, s := range seedMaterialAltSpecs {
+		fromID := matID(s.FromCode)
+		toID := matID(s.ToCode)
+		if fromID == 0 || toID == 0 {
+			continue // 种子不完整时静默跳过，幂等补种
+		}
+		var existing model.MaterialAlt
+		err := tx.Where("material_id = ? AND alt_material_id = ?", fromID, toID).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup material_alt %s/%s: %w", s.FromCode, s.ToCode, err)
+		}
+		alt := model.MaterialAlt{
+			MaterialID:    fromID,
+			AltMaterialID: toID,
+			AltType:       s.AltType,
+			Condition:     s.Cond,
+			Verified:      true,
+		}
+		if err := tx.Create(&alt).Error; err != nil {
+			return fmt.Errorf("create material_alt %s/%s: %w", s.FromCode, s.ToCode, err)
 		}
 		stats.Inserted++
 	}
