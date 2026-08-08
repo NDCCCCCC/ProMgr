@@ -42,17 +42,12 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API) *gin.Engine {
 			middleware.RequirePerm(model.PermUserRead),
 			api.HandleMe,
 		)
-		// 01-03 起：products / batches 等
-		v1.GET("/products",
-			middleware.JWT(authSvc),
-			middleware.RequirePerm(model.PermProductRead),
-			api.HandleMe, // 临时复用：返回 products 占位由 01-03 替换
-		)
-		v1.POST("/products",
-			middleware.JWT(authSvc),
-			middleware.RequirePerm(model.PermProductWrite),
-			api.HandleLogin, // 临时复用：01-03 替换为 CreateProduct
-		)
+		// 01-03 起补 products / batches：
+		//   v1.GET("/products", middleware.JWT(authSvc), middleware.RequirePerm(model.PermProductRead), api.HandleListProducts)
+		//   v1.POST("/products", middleware.JWT(authSvc), middleware.RequirePerm(model.PermProductWrite), api.HandleCreateProduct)
+		//
+		// 01-02 不注册这些端点 —— 让 /api/v1/products 走 NoRoute 守卫返 404 JSON，
+		// 验证「viewer 越权 → 403」要等 01-03 真实端点上线。
 	}
 
 	// —— 2. /swagger —— OpenAPI UI ——

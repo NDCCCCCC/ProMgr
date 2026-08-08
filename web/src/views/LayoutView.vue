@@ -1,0 +1,91 @@
+<script setup lang="ts">
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { ElMessage } from 'element-plus'
+
+const router = useRouter()
+const auth = useAuthStore()
+
+const menus = [
+  { path: '/dashboard', title: '总览', icon: 'House', perm: '' },
+  { path: '/products', title: '产品型号', icon: 'Goods', perm: 'product:read' },
+  { path: '/batches', title: '试制批次', icon: 'Box', perm: 'batch:read' }
+]
+
+function onLogout() {
+  auth.logout()
+  ElMessage.success('已退出登录')
+  router.push('/login')
+}
+</script>
+
+<template>
+  <el-container class="layout">
+    <el-aside width="200px" class="aside">
+      <div class="logo">ProMgr</div>
+      <el-menu :default-active="$route.path" router>
+        <template v-for="m in menus" :key="m.path">
+          <el-menu-item v-if="!m.perm || auth.hasPerm(m.perm)" :index="m.path">
+            {{ m.title }}
+          </el-menu-item>
+        </template>
+      </el-menu>
+    </el-aside>
+    <el-container>
+      <el-header class="header">
+        <span class="title">{{ $route.meta?.title || 'ProMgr' }}</span>
+        <div class="user">
+          <span>{{ auth.me?.display_name }}（{{ auth.role }}）</span>
+          <el-button text @click="onLogout">退出</el-button>
+        </div>
+      </el-header>
+      <el-main>
+        <router-view />
+      </el-main>
+    </el-container>
+  </el-container>
+</template>
+
+<style scoped>
+.layout {
+  height: 100vh;
+}
+.aside {
+  background: #001529;
+  color: #fff;
+}
+.logo {
+  height: 60px;
+  line-height: 60px;
+  text-align: center;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 2px;
+}
+:deep(.el-menu) {
+  background: transparent;
+  border: none;
+}
+:deep(.el-menu-item) {
+  color: #c0c4cc;
+}
+:deep(.el-menu-item.is-active) {
+  color: #fff;
+  background: #1890ff;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #eee;
+  background: #fff;
+}
+.title {
+  font-weight: 600;
+}
+.user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+</style>
