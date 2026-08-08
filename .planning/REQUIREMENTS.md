@@ -56,12 +56,12 @@
 ### 检验数据 (INSP)
 
 - [x] **INSP-01**: admin 可维护检验项字典（名称/单位/规格下限 LSL/规格上限 USL/类别）
-- [ ] **INSP-02**: 用户可为工单新建检验记录，动态增删检验项行
-- [ ] **INSP-03**: 选择检验项后自动带出单位，并在输入框下提示规格范围
-- [ ] **INSP-04**: 输入实测值后实时按 LSL/USL 自动判定 OK/NG 并染色，无需手动选择
-- [ ] **INSP-05**: 提交时整表统一校验，任一行不合法则定位到该行并阻止提交
-- [ ] **INSP-06**: 主表、子表、附件关联在单个事务内写入，任一失败整体回滚
-- [ ] **INSP-07**: 判定为 NG 的行显示「生成异常单」入口，点击后携带来源上下文跳转
+- [x] **INSP-02**: 用户可为工单新建检验记录，动态增删检验项行
+- [x] **INSP-03**: 选择检验项后自动带出单位，并在输入框下提示规格范围
+- [x] **INSP-04**: 输入实测值后实时按 LSL/USL 自动判定 OK/NG 并染色，无需手动选择
+- [x] **INSP-05**: 提交时整表统一校验，任一行不合法则定位到该行并阻止提交
+- [x] **INSP-06**: 主表、子表、附件关联在单个事务内写入，任一失败整体回滚
+- [x] **INSP-07**: 判定为 NG 的行显示「生成异常单」入口，点击后携带来源上下文跳转
 
 ### 附件 (ATT)
 
@@ -223,12 +223,12 @@
 | BOARD-11 | Phase 2 | Complete |
 | BOARD-12 | Phase 2 | Complete |
 | INSP-01 | Phase 3 | Complete |
-| INSP-02 | Phase 3 | Pending |
-| INSP-03 | Phase 3 | Pending |
-| INSP-04 | Phase 3 | Pending |
-| INSP-05 | Phase 3 | Pending |
-| INSP-06 | Phase 3 | Pending |
-| INSP-07 | Phase 3 | Pending |
+| INSP-02 | Phase 3 | Complete |
+| INSP-03 | Phase 3 | Complete |
+| INSP-04 | Phase 3 | Complete |
+| INSP-05 | Phase 3 | Complete |
+| INSP-06 | Phase 3 | Complete |
+| INSP-07 | Phase 3 | Complete |
 | ATT-01 | Phase 4 | Complete |
 | ATT-02 | Phase 4 | Complete |
 | ATT-03 | Phase 4 | Complete |

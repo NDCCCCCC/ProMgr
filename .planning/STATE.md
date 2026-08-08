@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-last_updated: "2026-08-08T23:13:04.318Z"
+last_updated: "2026-08-08T23:13:14.444Z"
 progress:
   total_phases: 8
   completed_phases: 4
@@ -238,3 +238,4 @@ None.
 - [Phase ?]: Fix 3.4 users API abolished: D1/D5 hardcode 4 seed users (Phase 1 has no users list endpoint); Phase 6 will expand
 - [Phase 03]: Client-side echo judgement for UX (number closed-interval + manual radio); backend JudgeItem is authoritative — T-03-09 mitigation: client judgement is for UX only; backend rejudges every item in SubmitRecordTx and ignores client result
 - [Phase 03]: vite.config build.target=es2022 (was default chrome87/es2020) — pdfjs-dist 4.0.x top-level await in pdf.worker.min.mjs rejected by chrome87 target; bumped to es2022 to match tsconfig target. Pre-existing infra fix blocking npm run build verify gate.
+- [Phase 03]: NgNcrHandoffButton 1× GET + 1× router.push({ name: 'ncr-new', query }) — no POST to NCR — D-13/D-14/D-16 NCR handoff contract: popover lists 12 snake_case fields; click triggers exactly one GET /test-record-items/:id/handoff + one Vue Router navigation. No NCR row created at this stage; Phase 5 NCR creation page consumes the query.
