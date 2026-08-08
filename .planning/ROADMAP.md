@@ -10,7 +10,7 @@
 ## Phases
 
 - [x] **Phase 1: Foundation** — 地基与权限 (D1–D2)：schema + embed + GORM/SQLite + JWT/RBAC 双端 + Product/Batch CRUD + Swagger (completed 2026-08-08)
-- [ ] **Phase 2: Board** — 试制看板 (D3–D4)：列 CRUD + 双层拖拽 + 乐观更新 + `is_blocked` + WIP 告警 + 删列迁移
+- [ ] **Phase 2: Board** — 试制看板 (D3–D4)：列 CRUD + 双层拖拽 + 乐观更新 + `is_blocked` + WIP 告警 + 删列迁移 (planned 2026-08-08; 3 plans, plan-checker PASS)
 - [ ] **Phase 3: Test** — 检验数据 (D5)：TestParam 字典 + 动态表单 + 自动 OK/NG + 主+子+附件单事务
 - [ ] **Phase 4: Materials** — 物料优选库 (D6–D9)：附件生命周期 + Material CRUD (含 LTB 种子) + ElTableV2 虚拟滚动 + DSL 筛选 + ECharts 关系图谱
 - [ ] **Phase 5: NCR/8D** — 异常单与 8D (D10–D11)：NCR 状态机 (含 Pending Disposition) + 鱼骨图 SVG + 5M1E 三级下钻 + 5Why
@@ -50,7 +50,14 @@
   3. 用户可将工单标记为阻塞（选原因：设备借出/校准/等待样品/物料/供应商/客户），阻塞卡片禁止拖动且后端拒绝任何移动请求；解除后卡片可正常操作（BOARD-06, BOARD-07, BOARD-08）
   4. 某列卡片数超过 WIP 上限时列头显示告警样式；删除非空列时用户选择迁移目标列，迁移与删除同事务（BOARD-09, BOARD-10）
   5. viewer 不能拖拽；tester 仅能拖拽自己名下的卡片（BOARD-11）
-**Plans**: TBD
+**Plans**: 3 plans (planned 2026-08-08, plan-checker PASS after revision iter 1)
+**Plan list**:
+- [ ] 02-01-PLAN.md — 后端切片：service 层 GetBoard/CreateColumn/UpdateColumn/DeleteWithMigrate/ReorderColumns/CreateTask/UpdateTask/MoveTask/BlockTask/UnblockTask + handler 11 endpoint + RBAC 矩阵 + ErrBlocked 信封 + service 单测（Wave 1，autonomous）
+- [ ] 02-02-PLAN.md — 前端核心：Pinia store snapshot/opID + vuedraggable@4.1.0 + sortablejs@1.15.7 双层拖拽 + 4 dialog（创建/编辑/阻塞/删列迁移）+ BatchDetailView 3 tabs（Wave 2，autonomous）
+- [ ] 02-03-PLAN.md — UI-SPEC 视觉收敛：HMI dashboard 美学 + copper/parchment/ANSI Z535 调色板 + IBM Plex Sans/Mono + Noto Sans SC 字体 vendoring + 阻塞卡 hatched + KPI 5 段（Wave 3，autonomous）
+**Cross-cutting constraints**:
+- 02-02 + 02-03 共享 5 个 .vue 文件（BoardView.vue + 4 dialog）的 `<style scoped>`，必须 02-01 → 02-02 → 02-03 顺序执行，不可并行
+- 删空列或 `migrate_to_column_id=0` 走 service 快速路径（不查 dst，直接 DELETE），前后端契约锁定于 02-01 Task 1 + 02-02 Task 2
 **UI hint**: yes
 
 ### Phase 3: Test
