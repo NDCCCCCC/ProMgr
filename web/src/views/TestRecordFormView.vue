@@ -224,9 +224,10 @@ async function onSubmit() {
     // 跳详情（详情路由由 03-03 Task 3 挂上）
     router.push(`/test-records/${result.record_id}`)
   } catch (e) {
-    // 失败保留 rows + 异常信息（http interceptor 已弹 ElMessage）
+    // 失败保留 rows（用户可调整后重提）；事务已整体回滚，附件物理文件不删（D-10）
+    // 留 temp 态等 24h cron 清。toast 走 UI-SPEC §7.1 精确文案。
     const msg = e instanceof Error ? e.message : '提交失败'
-    ElMessage.error(msg)
+    ElMessage.error(`保存失败：${msg}；附件已保留为临时态，请重试或联系管理员`)
   } finally {
     submitting.value = false
   }

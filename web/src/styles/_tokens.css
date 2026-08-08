@@ -108,6 +108,31 @@
   --el-upload__tip-color: var(--ansi-grey-700); /* el-upload 提示文字 */
   --el-table-v2-fixed-left-shadow: 0 2px 6px rgba(27, 33, 43, 0.08);
   --el-table-v2-fixed-right-shadow: 0 2px 6px rgba(27, 33, 43, 0.08);
+
+  /* ============================================================
+   * Phase 3 03-04 append —— 检验域 Element Plus token 覆盖
+   * (UI-SPEC 03 §3.3 + §10.1；不引新色族，全部复用 ANSI/copper/hairline)
+   * ============================================================ */
+
+  /* el-form-item 错误信息色：避免 EP 默认 #F56C6C（§0.2 黑名单），用 ANSI red-700 */
+  --el-form-item-error-message-color: var(--ansi-red-700);
+  --el-form-item-error-message-font-size: 12px;
+
+  /* el-popover 边框/圆角：避免 EP 默认蓝边 + 4px 圆角 SaaS 感，走 workshop HMI chrome */
+  --el-popover-border-radius: var(--border-radius);
+  --el-popover-border-color: var(--hairline);
+  --el-popover-title-padding: 8px 12px;
+  --el-popover-padding: 8px 12px;
+
+  /* el-tag：检验域用 ANSI 语义色（OK/NG/TBD/NA + 启用/禁用），不走 EP type ramps */
+  --el-tag-bg-color: var(--ansi-grey-100);
+  --el-tag-border-color: var(--hairline);
+  --el-tag-text-color: var(--ansi-grey-700);
+
+  /* el-radio：text/enum/bool 人工判定 + 全局/产品级 scope radio；copper hover/fill */
+  --el-radio-input-border-color-hover: var(--copper-700);
+  --el-radio-checked-bg-color: var(--copper-500);
+  --el-radio-checked-input-border-color: var(--copper-500);
 }
 
 /* ============================================================
