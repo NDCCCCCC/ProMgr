@@ -603,43 +603,15 @@ func (h *API) HandleUpdateStep(c *gin.Context) {
 		return
 	}
 	a, _ := middleware.FromGin(c)
-
-	// Lookup NCR for required-field validation context.
-	d, err := h.Ncr.GetDetail(c.Request.Context(), a, id)
+	// Delegated to Service.SaveStep: whitelist {D1..D8}, D-26 ownership, tx with
+	// validate-before-complete so a failing RequiredFields check rolls the write
+	// back instead of persisting a half-finished step as complete (CR-02).
+	step, err := h.Ncr.SaveStep(c.Request.Context(), a, id, stepKey, req.Content, req.Conclusion)
 	if err != nil {
 		writeNcrError(c, err)
 		return
 	}
-
-	step := model.NcrStep{
-		NcrID: id, Step: model.DStep(stepKey), Content: req.Content, Conclusion: req.Conclusion,
-	}
-	if a.UserID != 0 {
-		step.OwnerID = &a.UserID
-	}
-	now := time.Now()
-	if req.Content != "" {
-		step.CompletedAt = &now
-	}
-	if err := h.Ncr.DB.WithContext(c.Request.Context()).Where("ncr_id = ? AND step = ?", id, stepKey).
-		Assign(step).FirstOrCreate(&step).Error; err != nil {
-		writeNcrError(c, err)
-		return
-	}
-
-	// Apply RequiredFields validation when the user is finishing a D-step.
-	if req.Content != "" {
-		// Re-fetch to apply latest values.
-		required, ok := ncr.RequiredFields[model.DStep(stepKey)]
-		if ok {
-			if vErr := required.Validate(c.Request.Context(), h.Ncr.DB, d.Ncr); vErr != nil {
-				writeNcrError(c, vErr)
-				return
-			}
-		}
-	}
-
-	c.JSON(http.StatusOK, Envelope{Code: 0, Message: "ok", Data: toStepDTO(&step)})
+	c.JSON(http.StatusOK, Envelope{Code: 0, Message: "ok", Data: toStepDTO(step)})
 }
 
 // HandleListCauses GET /api/v1/ncrs/:id/causes

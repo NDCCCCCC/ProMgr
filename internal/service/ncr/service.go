@@ -427,14 +427,17 @@ func (s *Service) Close(ctx context.Context, a actor.Actor, ncrID uint, conclusi
 		}
 	}
 
-	if err := tx.Commit().Error; err != nil {
-		return nil, fmt.Errorf("commit close: %w", err)
+	// Sink to library INSIDE the close tx (Phase 5 code-review WR-03): if the
+	// sink fails (e.g. missing root cause / ICA scope) the whole close rolls
+	// back, so the system can never end up "closed but unsunk". sinkToLibraryInTx
+	// is idempotent (re-close re-returns the existing row).
+	if _, err := s.sinkToLibraryInTx(ctx, tx, ncrID); err != nil {
+		tx.Rollback()
+		return nil, err
 	}
 
-	// Sink to library after the close tx commits. SinkToLibrary is idempotent
-	// (Fix 1.4) so re-runs are safe.
-	if _, err := s.SinkToLibrary(ctx, a, ncrID); err != nil {
-		return nil, err
+	if err := tx.Commit().Error; err != nil {
+		return nil, fmt.Errorf("commit close: %w", err)
 	}
 
 	return &ncr, nil
@@ -446,6 +449,9 @@ func (s *Service) Close(ctx context.Context, a actor.Actor, ncrID uint, conclusi
 func (s *Service) UpdateVerificationRecord(ctx context.Context, a actor.Actor, ncrID, recordID uint) (*model.Ncr, error) {
 	if !a.HasPerm(model.PermNcrWrite) {
 		return nil, service.ErrForbidden
+	}
+	if err := s.assertCanMutate(ctx, a, ncrID); err != nil {
+		return nil, err
 	}
 	var ncr model.Ncr
 	if err := s.DB.WithContext(ctx).First(&ncr, ncrID).Error; err != nil {
@@ -482,6 +488,139 @@ func IsTeamMember(ctx context.Context, db *gorm.DB, a actor.Actor, ncrID uint) (
 		return false, fmt.Errorf("lookup team membership: %w", err)
 	}
 	return c > 0, nil
+}
+
+// assertCanMutate enforces D-26 ownership for NCR sub-resource writes. Admin
+// bypasses; otherwise the actor must be a D1 team member OR the reporter/owner
+// of the NCR (ReportedByID | OwnerID == actor.UserID).
+//
+// Phase 5 code-review WR-01: AddCause / DeleteCause / UpdateCause / ToggleRoot /
+// AddScope / DeleteScope / AddTeamMember / DeleteTeamMember /
+// UpdateVerificationRecord previously checked only the route perm, so any tester
+// could mutate any NCR (cross-NCR write hole). Update already had this guard
+// inline; it is centralized here.
+func (s *Service) assertCanMutate(ctx context.Context, a actor.Actor, ncrID uint) error {
+	if a.IsAdmin() {
+		return nil
+	}
+	var ncr model.Ncr
+	if err := s.DB.WithContext(ctx).Select("id", "owner_id", "reported_by_id").First(&ncr, ncrID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return service.ErrNcrNotFound
+		}
+		return fmt.Errorf("lookup ncr ownership: %w", err)
+	}
+	isTeam, err := IsTeamMember(ctx, s.DB, a, ncrID)
+	if err != nil {
+		return err
+	}
+	if isTeam {
+		return nil
+	}
+	if (ncr.ReportedByID != nil && *ncr.ReportedByID == a.UserID) ||
+		(ncr.OwnerID != nil && *ncr.OwnerID == a.UserID) {
+		return nil
+	}
+	return service.ErrForbidden
+}
+
+// allowedDSteps is the whitelist of real 8D step keys. Audit keys produced by
+// NcrStepKeyAudit are written only by transition/approve/reset-sign and must
+// never be accepted from PUT /ncrs/:id/steps/:step (CR-02: arbitrary step key).
+var allowedDSteps = map[model.DStep]bool{
+	model.DStepD1: true, model.DStepD2: true, model.DStepD3: true, model.DStepD4: true,
+	model.DStepD5: true, model.DStepD6: true, model.DStepD7: true, model.DStepD8: true,
+}
+
+// SaveStep upserts a D-step's content/conclusion inside a single tx and sets
+// CompletedAt ONLY after the step's RequiredFields validation passes; a
+// validation failure rolls the whole tx back so a half-finished step is never
+// persisted as "complete" (Phase 5 code-review CR-02 lockstep guard).
+//
+// Replaces the old handler-side FirstOrCreate-then-validate path which persisted
+// CompletedAt before validation and accepted arbitrary step keys (e.g. "D9").
+// step MUST be in {D1..D8}; D-26 ownership enforced via assertCanMutate (WR-01).
+func (s *Service) SaveStep(ctx context.Context, a actor.Actor, ncrID uint, step, content, conclusion string) (*model.NcrStep, error) {
+	if !a.HasPerm(model.PermNcrWrite) {
+		return nil, service.ErrForbidden
+	}
+	stepKey := model.DStep(step)
+	if !allowedDSteps[stepKey] {
+		return nil, service.Validation(map[string]string{"step": "必须为 D1..D8 之一"})
+	}
+	if err := s.assertCanMutate(ctx, a, ncrID); err != nil {
+		return nil, err
+	}
+
+	tx := s.DB.WithContext(ctx).Begin()
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+			panic(r)
+		}
+	}()
+
+	var existing model.NcrStep
+	err := tx.Where("ncr_id = ? AND step = ?", ncrID, stepKey).First(&existing).Error
+	var ownerID *uint
+	if a.UserID != 0 {
+		oid := a.UserID
+		ownerID = &oid
+	}
+
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		existing = model.NcrStep{
+			NcrID: ncrID, Step: stepKey, Content: content, Conclusion: conclusion, OwnerID: ownerID,
+		}
+		if err := tx.Create(&existing).Error; err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("create step: %w", err)
+		}
+	case err != nil:
+		tx.Rollback()
+		return nil, fmt.Errorf("lookup step: %w", err)
+	default:
+		existing.Content = content
+		existing.Conclusion = conclusion
+		if ownerID != nil {
+			existing.OwnerID = ownerID
+		}
+		if err := tx.Save(&existing).Error; err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("save step: %w", err)
+		}
+	}
+
+	// Mark complete only when content is non-empty AND required-field validation
+	// passes. Validators read within the same tx so they see the latest state.
+	if content != "" {
+		var ncr model.Ncr
+		if err := tx.First(&ncr, ncrID).Error; err != nil {
+			tx.Rollback()
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, service.ErrNcrNotFound
+			}
+			return nil, fmt.Errorf("lookup ncr: %w", err)
+		}
+		if req, ok := RequiredFields[stepKey]; ok {
+			if vErr := req.Validate(ctx, tx, &ncr); vErr != nil {
+				tx.Rollback()
+				return nil, vErr
+			}
+		}
+		now := time.Now()
+		existing.CompletedAt = &now
+		if err := tx.Save(&existing).Error; err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("save step completed_at: %w", err)
+		}
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		return nil, fmt.Errorf("commit step: %w", err)
+	}
+	return &existing, nil
 }
 
 func normalizeNcrPaging(page, pageSize int) (int, int) {

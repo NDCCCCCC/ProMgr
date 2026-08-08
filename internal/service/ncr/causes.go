@@ -29,6 +29,9 @@ func (s *Service) AddCause(ctx context.Context, a actor.Actor, ncrID uint, categ
 	default:
 		return nil, service.Validation(map[string]string{"category": "必须为 5M1E 之一"})
 	}
+	if err := s.assertCanMutate(ctx, a, ncrID); err != nil {
+		return nil, err
+	}
 
 	tx := s.DB.WithContext(ctx).Begin()
 	defer func() {
@@ -97,6 +100,9 @@ func (s *Service) ToggleRoot(ctx context.Context, a actor.Actor, ncrID, causeID 
 	if !a.HasPerm(model.PermNcrCauseWrite) {
 		return nil, service.ErrForbidden
 	}
+	if err := s.assertCanMutate(ctx, a, ncrID); err != nil {
+		return nil, err
+	}
 	var cause model.NcrCause
 	if err := s.DB.WithContext(ctx).First(&cause, causeID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -118,6 +124,9 @@ func (s *Service) ToggleRoot(ctx context.Context, a actor.Actor, ncrID, causeID 
 func (s *Service) DeleteCause(ctx context.Context, a actor.Actor, ncrID, causeID uint) error {
 	if !a.HasPerm(model.PermNcrCauseWrite) {
 		return service.ErrForbidden
+	}
+	if err := s.assertCanMutate(ctx, a, ncrID); err != nil {
+		return err
 	}
 	tx := s.DB.WithContext(ctx).Begin()
 	defer func() {
@@ -162,6 +171,9 @@ func (s *Service) DeleteCause(ctx context.Context, a actor.Actor, ncrID, causeID
 func (s *Service) UpdateCause(ctx context.Context, a actor.Actor, ncrID, causeID uint, content *string, isRoot *bool, sortOrder *int) (*model.NcrCause, error) {
 	if !a.HasPerm(model.PermNcrCauseWrite) {
 		return nil, service.ErrForbidden
+	}
+	if err := s.assertCanMutate(ctx, a, ncrID); err != nil {
+		return nil, err
 	}
 	var cause model.NcrCause
 	if err := s.DB.WithContext(ctx).First(&cause, causeID).Error; err != nil {

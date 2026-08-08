@@ -35,6 +35,9 @@ func (s *Service) AddTeamMember(ctx context.Context, a actor.Actor, ncrID uint, 
 	if role == "" {
 		return nil, service.Validation(map[string]string{"role": "required"})
 	}
+	if err := s.assertCanMutate(ctx, a, ncrID); err != nil {
+		return nil, err
+	}
 
 	var existing model.NcrTeamMember
 	err := s.DB.WithContext(ctx).
@@ -75,6 +78,9 @@ func (s *Service) DeleteTeamMember(ctx context.Context, a actor.Actor, ncrID, mi
 	if !a.HasPerm(model.PermNcrTeamWrite) {
 		return service.ErrForbidden
 	}
+	if err := s.assertCanMutate(ctx, a, ncrID); err != nil {
+		return err
+	}
 	var tm model.NcrTeamMember
 	if err := s.DB.WithContext(ctx).First(&tm, mid).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -109,6 +115,9 @@ func (s *Service) AddScope(ctx context.Context, a actor.Actor, ncrID uint, segme
 	if action == "" {
 		return nil, service.Validation(map[string]string{"action": "required"})
 	}
+	if err := s.assertCanMutate(ctx, a, ncrID); err != nil {
+		return nil, err
+	}
 
 	scope := model.NcrIcaScope{
 		NcrID:       ncrID,
@@ -140,6 +149,9 @@ func (s *Service) ListScopes(ctx context.Context, a actor.Actor, ncrID uint) ([]
 func (s *Service) DeleteScope(ctx context.Context, a actor.Actor, ncrID, scopeID uint) error {
 	if !a.HasPerm(model.PermNcrCauseWrite) {
 		return service.ErrForbidden
+	}
+	if err := s.assertCanMutate(ctx, a, ncrID); err != nil {
+		return err
 	}
 	var scope model.NcrIcaScope
 	if err := s.DB.WithContext(ctx).First(&scope, scopeID).Error; err != nil {
