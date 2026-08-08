@@ -52,7 +52,7 @@
   5. viewer 不能拖拽；tester 仅能拖拽自己名下的卡片（BOARD-11）
 **Plans**: 3 plans (planned 2026-08-08, plan-checker PASS after revision iter 1)
 **Plan list**:
-- [ ] 02-01-PLAN.md — 后端切片：service 层 GetBoard/CreateColumn/UpdateColumn/DeleteWithMigrate/ReorderColumns/CreateTask/UpdateTask/MoveTask/BlockTask/UnblockTask + handler 11 endpoint + RBAC 矩阵 + ErrBlocked 信封 + service 单测（Wave 1，autonomous）
+- [x] 02-01-PLAN.md — 后端切片：service 层 GetBoard/CreateColumn/UpdateColumn/DeleteWithMigrate/ReorderColumns/CreateTask/UpdateTask/MoveTask/BlockTask/UnblockTask + handler 11 endpoint + RBAC 矩阵 + ErrBlocked 信封 + service 单测（Wave 1，autonomous）
 - [ ] 02-02-PLAN.md — 前端核心：Pinia store snapshot/opID + vuedraggable@4.1.0 + sortablejs@1.15.7 双层拖拽 + 4 dialog（创建/编辑/阻塞/删列迁移）+ BatchDetailView 3 tabs（Wave 2，autonomous）
 - [ ] 02-03-PLAN.md — UI-SPEC 视觉收敛：HMI dashboard 美学 + copper/parchment/ANSI Z535 调色板 + IBM Plex Sans/Mono + Noto Sans SC 字体 vendoring + 阻塞卡 hatched + KPI 5 段（Wave 3，autonomous）
 **Cross-cutting constraints**:
@@ -159,7 +159,7 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 3/3 | Complete    | 2026-08-08 |
-| 2. Board | 0/0 | Not started | - |
+| 2. Board | 1/3 | In Progress|  |
 | 3. Test | 0/0 | Not started | - |
 | 4. Materials | 0/0 | Not started | - |
 | 5. NCR/8D | 0/0 | Not started | - |
