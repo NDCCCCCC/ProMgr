@@ -4,8 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ProMgr — 试制测试管理平台</title>
-    <script type="module" crossorigin src="/assets/index-BPXWYP6C.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BNGG5Plh.css">
+    <!-- Font vendoring (02-03): preload the @font-face CSS files (small) which
+         in turn reference the woff2 binaries via same-directory relative URLs.
+         preload+stylesheet pattern avoids FOIT; font-display:swap in the
+         @font-face blocks lets Chinese text paint with system fallback while
+         Noto SC streams in. -->
+    <link rel="preload" href="/fonts/ibm-plex-sans.css" as="style" />
+    <link rel="preload" href="/fonts/noto-sans-sc.css" as="style" />
+    <link rel="stylesheet" href="/fonts/ibm-plex-sans.css" />
+    <link rel="stylesheet" href="/fonts/noto-sans-sc.css" />
+    <script type="module" crossorigin src="/assets/index-COhTldA2.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DEolWKmB.css">
   </head>
   <body>
     <div id="app"></div>

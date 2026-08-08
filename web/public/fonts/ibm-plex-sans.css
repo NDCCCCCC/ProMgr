@@ -1,0 +1,57 @@
+/*
+ * ibm-plex-sans.css — @font-face declarations for IBM Plex Sans + IBM Plex Mono.
+ *
+ * Path resolution note (02-03 plan defect fix): woff2 binaries are co-located
+ * WITH this CSS under /fonts/. The same-directory relative URLs (./IBM*.woff2)
+ * resolve to /fonts/IBM*.woff2 in the served tree. index.html links
+ * /fonts/ibm-plex-sans.css which references ./IBMPlexSans-Regular.woff2 etc.
+ *
+ * This avoids the plan's original `url('../assets/fonts/...')` which would
+ * resolve to /assets/fonts/ — a path that does NOT exist in web/public/, so
+ * fonts would silently fail to load. Co-locating CSS + woff2 under /fonts/
+ * also bypasses the Vite asset pipeline (no hashed filenames, no import
+ * gymnastics) and embeds cleanly under //go:embed all:web/dist.
+ *
+ * Sources (vendored 2026-08-08):
+ *   - IBMPlexSans-Regular.woff2  61 KB  IBM/plex@v6.4.2 Sans complete woff2
+ *   - IBMPlexSans-Bold.woff2     61 KB  IBM/plex@v6.4.2 Sans complete woff2
+ *   - IBMPlexMono-Regular.woff2  44 KB  IBM/plex@v6.4.2 Mono complete woff2
+ *
+ * License: SIL Open Font License 1.1 — vendoring permitted.
+ */
+
+/* ============================================================
+ * IBM Plex Sans — proportional Latin body / heading / button text
+ * ============================================================ */
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('./IBMPlexSans-Regular.woff2') format('woff2');
+  /* Latin + Latin-Extended + Greek + Cyrillic + Vietnamese coverage from
+   * IBM-Plex-Sans/fonts/complete/woff2 — sufficient for manufacturing UI
+   * labels in EN/ZH (Chinese handled by Noto Sans SC fallback stack). */
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('./IBMPlexSans-Bold.woff2') format('woff2');
+}
+
+/* ============================================================
+ * IBM Plex Mono — monospace numerics, work-order codes, batch codes,
+ * column names. Tabular numerals via font-variant-numeric in base.css.
+ * ============================================================ */
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('./IBMPlexMono-Regular.woff2') format('woff2');
+}

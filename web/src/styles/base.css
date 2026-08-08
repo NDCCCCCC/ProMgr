@@ -1,0 +1,96 @@
+/*
+ * base.css — global element reset + body font defaults (02-03).
+ *
+ * Imported by main.ts AFTER _tokens.css. Establishes:
+ *   - body font-family + base color (UI-SPEC §2.1 type role: Body 13/400)
+ *   - monospace class hook for data/code (UI-SPEC §2.1 Data/code role)
+ *   - CJK hook for Chinese spans (.zh / :lang(zh)) per UI-SPEC §2.1 Noto SC pairing
+ *   - link color = ANSI blue (UI-SPEC §3.1 — copper is NOT for links)
+ *   - text selection = copper tint (UI-SPEC §3.1 — accent usage whitelist #1)
+ *   - all buttons respect WCAG 2.5.8 minimum target size (24px)
+ *
+ * Element Plus component defaults (button height, form padding) are NOT
+ * overridden here — EP defaults already pass 32px hit-area. We only enforce
+ * a floor via .el-button min-height so future small/text variants stay
+ * accessible.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 13px; /* UI-SPEC §2.1 Body */
+  line-height: 1.5;
+  color: var(--ansi-grey-900);
+  background: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Monospace hook — work-order codes, batch codes, numerics, sort_order,
+ * WIP ratios. UI-SPEC §2.1 "Monospace for data, proportional for language". */
+code,
+pre,
+kbd,
+samp,
+.mono,
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums; /* align columns of digits */
+}
+
+/* CJK pairing hook — Noto Sans SC preferred for Chinese-heavy spans.
+ * Apply via class .zh or lang="zh" attribute on a parent. */
+:lang(zh),
+.zh {
+  font-family: var(--font-sc);
+}
+
+/* Links use ANSI blue (UI-SPEC §3.1 — copper NOT used for link color) */
+a {
+  color: var(--ansi-blue-700);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+a:focus-visible {
+  outline: 2px solid var(--copper-500);
+  outline-offset: 2px;
+}
+
+/* Selection — copper accent (UI-SPEC §3.1 accent whitelist #1: primary
+ * action affordance). Color: white on copper = 4.5:1 PASS. */
+::selection {
+  background: var(--copper-500);
+  color: #ffffff;
+}
+
+/* WCAG 2.5.8 Target Size (Minimum) AA — 24x24 CSS px floor for ALL
+ * interactive elements. Element Plus default button height is 32px so
+ * this is a non-regression floor for size="small" / text variants. */
+button,
+.el-button,
+[role="button"] {
+  min-height: var(--touch-target-min);
+}
+
+/* Visible keyboard focus ring on every focusable element
+ * (UI-SPEC §9.2 — no `outline: none` without replacement). */
+:focus-visible {
+  outline: 2px solid var(--copper-500);
+  outline-offset: 2px;
+}

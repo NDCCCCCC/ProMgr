@@ -1,0 +1,114 @@
+/*
+ * _tokens.css — single source of truth for the Board visual language (02-03).
+ *
+ * Design provenance — UI-SPEC §3.2 (ANSI Z535.1 safety color code):
+ *   - Red    = Danger / Prohibition  (blocked cards, destructive CTAs)
+ *   - Amber  = Caution / Warning     (WIP overflow, near-limit)
+ *   - Yellow = High-visibility caution fill (safety stripes, hatch overlays)
+ *   - Green  = Normal / Safe         (terminal columns, OK results)
+ *   - Blue   = Mandatory Action Info (info chips, info dialogs)
+ *
+ * 300 / 500 / 700 stepping:
+ *   - 300 = light tint (borders, fills, backgrounds — UI-SPEC light-7 ramp)
+ *   - 500 = base ANSI safety color (icons, fills with white text)
+ *   - 700 = dark variant for body text on parchment-50 (UI-SPEC dark-2 ramp;
+ *           passes WCAG AA against parchment surfaces)
+ *
+ * Copper accent — industrial hardware palette (brass valve handles, copper
+ * busbars). Reserved for primary action buttons + focused tab indicator +
+ * drag handle hover (UI-SPEC §3.1 "Accent reserved for"). NOT used for body
+ * text on parchment, secondary chrome, or semantic state.
+ *
+ * This file is imported by main.ts AFTER element-plus/dist/index.css so the
+ * CSS cascade resolves EP defaults → our token values. Other stylesheets
+ * (base.css, BoardView scoped styles, dialog scoped styles) consume these
+ * tokens via var(--ansi-*) / var(--copper-*) / var(--kpi-seg-*) etc.
+ */
+
+:root {
+  /* ============================================================
+   * ANSI Z535 safety palette (15 tokens — UI-SPEC §3.2 verified ramp)
+   * ============================================================ */
+
+  /* Red — danger / blocked / destructive */
+  --ansi-red-300: #EEC3BF; /* UI-SPEC danger-light-7 — blocked card border, hatched overlay */
+  --ansi-red-500: #C8362A; /* ANSI Z535 safety red, UI-SPEC danger base — icons, fills w/ white text */
+  --ansi-red-700: #A02B22; /* UI-SPEC danger dark-2 — body text on parchment-50 (6.55:1 PASS) */
+
+  /* Amber — caution / WIP overflow */
+  --ansi-amber-300: #D7CEB8; /* UI-SPEC warning-light-7 — overflow column tint */
+  --ansi-amber-600: #7A5A12; /* UI-SPEC warning base — body-safe on parchment-50 (5.69:1 PASS) */
+
+  /* Yellow — high-visibility safety fill (hatch / KPI segment) */
+  --ansi-yellow-300: #F5C518; /* ANSI Z535.1 caution yellow — distinct from amber, used in KPI gradient */
+
+  /* Green — safe / terminal / OK */
+  --ansi-green-300: #C5D8C6; /* UI-SPEC success-light-7 — terminal column tint */
+  --ansi-green-700: #316335; /* UI-SPEC success dark-2 — body text on parchment-50 (7.42:1 PASS) */
+
+  /* Blue — mandatory action / info */
+  --ansi-blue-300: #C4D4E2; /* UI-SPEC info-light-7 — info chip tint */
+  --ansi-blue-700: #2E5980; /* UI-SPEC info dark-2 — body text on parchment-50 (6.93:1 PASS) */
+
+  /* Grey — neutral chrome (Tailwind-derived ANSI-neutral scale) */
+  --ansi-grey-100: #F3F4F6; /* board-row backdrop, column inner panels */
+  --ansi-grey-300: #D1D5DB; /* KPI track, dividers, disabled affordances */
+  --ansi-grey-500: #6B7280; /* secondary text, drag handle idle */
+  --ansi-grey-700: #374151; /* column header text, body text on light surfaces */
+  --ansi-grey-900: #111827; /* display headings, shift bar bg */
+
+  /* ============================================================
+   * Copper accent (2 tokens — UI-SPEC §3.1 two-tier copper)
+   * ============================================================ */
+  --copper-500: #b87333; /* ANSI copper, brass valve handles — icons ≥18px, drag handle hover, edge bars */
+  --copper-700: #8b5a2b; /* deep copper — hover/active state */
+
+  /* ============================================================
+   * Hairline + edge color (1 color token — UI-SPEC §0.1, §4)
+   * ============================================================ */
+  --hairline: #e5e7eb; /* 1px solid var(--hairline) — single chrome weight everywhere */
+
+  /* ============================================================
+   * Shape variables (4 tokens)
+   * ============================================================ */
+  --border-radius: 2px; /* sheet-metal panel radius — UI-SPEC §0.1 forbids 12px+ SaaS cards */
+  --touch-target-min: 24px; /* WCAG 2.5.8 Target Size (Minimum) AA — UI-SPEC §4 */
+  --card-shadow-default: 0 1px 0 rgba(27, 33, 43, 0.04); /* UI-SPEC §5.3 single 1-stop shadow */
+  --card-shadow-hover: 0 2px 6px rgba(27, 33, 43, 0.08); /* lifted only on hover; not stacked */
+
+  /* ============================================================
+   * Font stacks (3 stacks — UI-SPEC §2.1)
+   * ============================================================ */
+  --font-sans: 'IBM Plex Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'JetBrains Mono', 'Menlo', 'Consolas', monospace;
+  --font-sc: 'Noto Sans SC', 'IBM Plex Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+
+  /* ============================================================
+   * KPI sub-row 5-segment gradient (UI-SPEC §0.1 + plan §6 KPI sub-row)
+   * data-ratio="0..4" switches between 1..5 color stops:
+   *   0 → solid green (safe)
+   *   1 → green→yellow
+   *   2 → green→yellow→amber
+   *   3 → green→yellow→amber→red
+   *   4 → green→yellow→amber→red→deep-red (severe overflow)
+   * ============================================================ */
+  --kpi-seg-0: #3D7C42; /* green — safe (UI-SPEC ansi-green-600) */
+  --kpi-seg-1: #F5C518; /* yellow — approaching limit */
+  --kpi-seg-2: #E69D00; /* amber-orange — at limit */
+  --kpi-seg-3: #C8362A; /* red — over limit (UI-SPEC ansi-red-500) */
+  --kpi-seg-4: #A02B22; /* deep red — severe overflow (UI-SPEC ansi-red-700) */
+}
+
+/* ============================================================
+ * Reduced motion — zero transition/animation durations
+ * (UI-SPEC §9.2 last bullet; respects prefers-reduced-motion)
+ * ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
