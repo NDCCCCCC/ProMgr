@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready_to_plan
-last_updated: "2026-08-08T23:13:14.444Z"
+status: phase_complete
+last_updated: "2026-08-09T07:30:00.000Z"
 progress:
   total_phases: 8
-  completed_phases: 4
-  total_plans: 16
-  completed_plans: 15
-  percent: 50
+  completed_phases: 5
+  total_plans: 19
+  completed_plans: 18
+  percent: 63
 ---
 
 # Project State — ProMgr
@@ -26,8 +26,12 @@ progress:
 
 ## Current Position
 
-Phase: 05 (NCR/8D) — EXECUTING
-Plan: 3 of 3 (05-01 ✓ DONE — backend NCR service + 25 endpoints + RBAC + state machine; 05-02 ✓ DONE — frontend shell + Fishbone SVG + Pinia ncrStore; 05-03 ⏳ next — DStepForm*D1..D8 child components + ApproveDialog + NCR attachments)
+Phase: 05 (NCR/8D) — **COMPLETE** ✅ (verified 2026-08-09)
+Plan: 3 of 3 done (05-01 ✓ backend NCR service + 25 endpoints + RBAC + state machine; 05-02 ✓ frontend shell + Fishbone SVG + Pinia ncrStore; 05-03 ✓ DStepForm D1-D8 + ApproveDialog + NCR attachments integration)
+
+**Phase 5 verdict**: PASS — 4/4 Success Criteria verified; 14/14 NCR REQ covered. 质量闭环脊柱端到端可演示：admin 登录 → NG 检验项 → 一键创建 NCR → D1-D8 逐步推进 → 处置会签 → D8 沉淀问题库。Next: Phase 6 (Report/Sched) 或 Phase 7 (Dashboard)，或 `/gsd:code-review 5` 做 code review。
+
+**Phase 5 05-03 status**: D1-D8 表单集 + 集成（Wave 3 已交付 49f4d46 D1-D5 + NcrStepper + NcrCauseDialog / b0368c5 D6-D8 + ApproveDialog + NcrStatusMachine + _dstep-helpers node --test 15 cases / bbbd156 NcrDetailView 动态加载 + NCR 附件复用 Phase 4）。8 DStepForm 子组件 + NcrStepper 垂直 stepper + NcrCauseDialog 三级下钻 + ApproveDialog 6 disposition 选 1 + NcrStatusMachine 6 态条 + audit log；NcrDetailView `<component :is="formMap[currentDStep]">` 动态加载 + 附件 Tab（AttachmentUploader biz_type=ncr + ncrApi.listAttachments Fix 3.1 + AttachmentPreviewer 4 路预览复用 Phase 4）；_dstep-helpers.ts 纯函数（serializePrevent/parsePrevent/validatePreventRow/filterTestRecords/validateIcaScope/checkD3ThreeSegments）+ node --test 15 cases PASS；vue-tsc 0 err；npm run build PASS；0 新依赖；3 偏差（D7 JSON markers 在 helpers 非 form / AttachmentPreviewer :visible 非 v-model / watch 显式 getter）。
 
 **Phase 5 05-01 status**: NCR service layer（11 sentinels 10054..10064, 6 RBAC perms admin 35 / tester 26 / viewer 12 = 73 role-perm rows）+ 6-status state machine + 8 D-step required-field guards + 50-node fishbone cap + 5Why tree levels + delete-with-children refusal + single-sign pending-disposition + ICA three-segment + idempotent problem library sink + 25 HTTP endpoints；30+ 测试 PASS；CGO_ENABLED=0 cross-compile 41 MB binary；3 处 schema 增量（ncr_ica_scopes 新表 + verification_record_id/signed_by_id/signed_at ALTER）；6 偏差（sentinel 起始码 10054、audit 唯一索引、NCR seed 批次 PRJ001-INSP-01、close+sink 双事务、cascade delete NCR 子树）
 

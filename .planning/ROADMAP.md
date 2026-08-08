@@ -13,7 +13,7 @@
 - [x] **Phase 2: Board** — 试制看板 (D3–D4)：列 CRUD + 双层拖拽 + 乐观更新 + `is_blocked` + WIP 告警 + 删列迁移 (planned 2026-08-08; 3 plans, plan-checker PASS) (completed 2026-08-08)
 - [ ] **Phase 3: Test** — 检验数据 (D5)：TestParam 字典 + 动态表单 + 自动 OK/NG + 主+子+附件单事务
 - [x] **Phase 4: Materials** — 物料优选库 (D6–D9)：附件生命周期 + Material CRUD (含 LTB 种子) + ElTableV2 虚拟滚动 + DSL 筛选 + ECharts 关系图谱 (completed 2026-08-08)
-- [ ] **Phase 5: NCR/8D** — 异常单与 8D (D10–D11)：NCR 状态机 (含 Pending Disposition) + 鱼骨图 SVG + 5M1E 三级下钻 + 5Why
+- [x] **Phase 5: NCR/8D** — 异常单与 8D (D10–D11)：NCR 状态机 (含 Pending Disposition) + 鱼骨图 SVG + 5M1E 三级下钻 + 5Why (planned 2026-08-08; 3 plans, plan-checker PASS after iter 2; verified 2026-08-09)
 - [ ] **Phase 6: Report/Sched** — 报告与调度 (D12–D14)：html/template + PDF/Excel + cron DB-scan 调度 + SSE 批量导入 + Mock ERP/MES
 - [ ] **Phase 7: Dashboard** — 报表与工程化 (D15–D16)：帕累托双轴 + NG 趋势 + 5M1E 分布 + 问题库 + service 单测 + 交叉编译 + README
 
@@ -97,7 +97,11 @@
   2. NCR 按状态机流转，含**处置会签 Pending Disposition** 卡点（返工/挑选/让步接收/报废需签核）（NCR-03）
   3. 用户按 D1–D8 步骤条逐步推进，未完成前序步骤不能跳步：组建跨部门小组、5W2H 描述问题、ICA 临时围堵、5M1E 鱼骨图根因 + 5Why 追问、PCA 永久对策、效果验证、SOP/FMEA/控制计划预防再发、D8 结案沉淀至问题库（NCR-04, NCR-05, NCR-06, NCR-07, NCR-09, NCR-10, NCR-11, NCR-12, NCR-13, NCR-14）
   4. D4 鱼骨图（手写 SVG）支持人机料法环测六骨 + 大骨/中骨/小骨三级下钻 + 根因勾选高亮（NCR-08, NCR-09）
-**Plans**: TBD
+**Plans**: 3 plans (planned 2026-08-08, plan-checker PASS after iter 2; verified 2026-08-09)
+**Plan list**:
+- [x] 05-01-PLAN.md — 后端垂直切片：NcrIcaScope 新表 + Ncr 3 字段增量 + 6 perm + 11 sentinel + service（状态机/必填/ICA/Sign/Sink）+ 25 endpoint + RBAC 矩阵 + 2 demo NCR（Wave 1）
+- [x] 05-02-PLAN.md — 前端壳：24 endpoint api wrappers + parseHandoffFromQuery 纯函数 + dict api + ncrStore（snapshot begin/commit/rollback）+ FishboneDiagram 手写 SVG + fishbone-layout node --test + 3 路由 + 3 view（Wave 2）
+- [x] 05-03-PLAN.md — 集成：8 DStepForm 子组件 + NcrStepper + NcrCauseDialog 三级下钻 + ApproveDialog + NcrStatusMachine + _dstep-helpers node --test + NcrDetailView 动态加载 + NCR 附件复用 Phase 4（Wave 3）
 **UI hint**: yes
 
 ### Phase 6: Report/Sched
@@ -162,7 +166,7 @@
 | 2. Board | 3/3 | Complete   | 2026-08-08 |
 | 3. Test | 3/4 | In Progress|  |
 | 4. Materials | 3/3 | Complete   | 2026-08-08 |
-| 5. NCR/8D | 0/0 | Not started | - |
+| 5. NCR/8D | 3/3 | Complete | 2026-08-09 |
 | 6. Report/Sched | 0/0 | Not started | - |
 | 7. Dashboard | 0/0 | Not started | - |
 

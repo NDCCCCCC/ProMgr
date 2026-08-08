@@ -26,6 +26,16 @@
 
 <!-- Shipped and confirmed valuable. -->
 
+**Phase 5 — NCR/8D (2026-08-09)**
+- NG 检验项一键创建 NCR（URL query 纯函数预填 11 字段 + 后端 handoff 端点）— NCR-01
+- 唯一编号 NCR-YYYYMMDD-NNN + 不良分类 + 严重度 — NCR-02
+- 6 态状态机字典序流转 + PendingDisposition 单人签核卡点（返工/挑选/让步/报废）— NCR-03
+- 8D 向导 D1–D8 逐步解锁（`RequiredFields[DStep]` map 硬编码必填 + 锁步 UX）— NCR-04~07, 09~14
+- 鱼骨图手写 SVG（60° 解析几何 + 24px hit-area + 根因高亮 + 折叠 + PNG 导出）— NCR-08, 09
+- 5M1E 三级下钻 + 5Why 追问（level≥4 警告 + 50 节点硬上限 + 孤儿防护）— NCR-10
+- D6 效果验证 FK 强校验（同 batch）+ D7 JSON 序列化 try-catch + D8 结案幂等沉淀问题库 — NCR-12, 13, 14
+- 测试：后端 30+ service/handler 单测 + 前端 fishbone-layout 10 cases + _dstep-helpers 15 cases（node --test，0 新依赖）
+
 **Phase 4 — Materials (2026-08-08)**
 - 多附件上传（多态关联 `biz_type + biz_id`）— ATT-01
 - 孤儿治理：temp → confirmed 状态机 + 定时清理超期临时文件 — ATT-02, ATT-03
@@ -71,10 +81,7 @@
 - （已验证 — Phase 4）
 
 **异常单 NCR / 8D**
-- [ ] NCR 主体 + 编号生成 + 状态机
-- [ ] 8D 向导 D1–D8 逐步解锁
-- [ ] **鱼骨图手写 SVG 组件**：5M1E 六骨 + 三级下钻 + 可交互录入 + 根本原因标记
-- [ ] 5Why 追问
+- （已验证 — Phase 5）
 
 **报告与自动化**
 - [ ] 报告模板管理（HTML + `{{占位符}}` + 循环段）
@@ -145,10 +152,15 @@
 | 看板排序用「整列重排」而非中值法/链表 | 单列基数极少超 50，O(n) 的常数远小于维护 rebalance 逻辑的复杂度成本。权衡表述比实现本身值钱 | — Pending |
 | 乐观更新 + 失败回滚 | 松手即更新本地 store（零延迟），失败回滚快照。多数人只做到"发请求→等响应→刷列表" | — Pending |
 | 动态表单用 `prop` 模板字符串下标路径 | 保住整表 `validate()` 能力；多数人在此翻车改用手动 if 判断 | — Pending |
-| 业务规则前后端**双端**校验 | 前端禁用仅为 UX，绕过前端直调 API 必须被 service 层拒绝 —— 安全意识 | — Pending |
+| 业务规则前后端**双端**校验 | 前端禁用仅为 UX，绕过前端直调 API 必须被 service 层拒绝 —— 安全意识 | ✓ Phase 4 + Phase 5（NCR 状态机 + D-step 必填双端校验）|
 | 附件孤儿生命周期治理（temp→confirmed + 定时清理） | 体现"做过产品"而非"做过功能" | — Pending |
-| 鱼骨图**手写 SVG** 而非套 ECharts | ECharts 无鱼骨图，硬用 graph/tree 拟合不伦不类。鱼骨图拓扑固定（一主脊 + 六 60° 斜刺），坐标可解析计算，手写更可控且包体积更小 —— 有判断力地**不用**库 | — Pending |
+| 鱼骨图**手写 SVG** 而非套 ECharts | ECharts 无鱼骨图，硬用 graph/tree 拟合不伦不类。鱼骨图拓扑固定（一主脊 + 六 60° 斜刺），坐标可解析计算，手写更可控且包体积更小 —— 有判断力地**不用**库 | ✓ Phase 5（`web/src/components/ncr/FishboneDiagram.vue` + `fishbone-layout.ts` computeLayout 60° 解析 + node --test 10 cases）|
 | 行业语言贯穿（WIP/帕累托/5M1E/8D/AVL/EOL） | 制造业评审者秒懂，建立专业信任 | — Pending |
+| NCR 状态机字典序流转校验（6 态 + PendingDisposition 会签卡点） | service 层 `TransitionStatus` 维护 `allowed[from]=[]to`，非法跳转返 `ErrNcrInvalidStatus`；UI 不硬编码流转，读服务端 `availableTransitions` | ✓ Phase 5（`internal/service/ncr/transition.go`）|
+| 8D D-step 必填字段集硬编码（`RequiredFields[DStep]` map） | D1 小组 leader / D3 ICA 三段 / D4 根因 + 5Why / D6 FK 校验 / D7 JSON —— 业务规则落在代码而非规约 | ✓ Phase 5（`internal/service/ncr/required.go`）|
+| 处置会签单事务 + 签核不可撤销（D-22/24） | signed_by_id/signed_at 写入后不可改；重签需 admin 强制重置 + audit | ✓ Phase 5（`internal/service/ncr/approve.go`）|
+| 问题库沉淀幂等（SinkToLibrary 先 SELECT 后 INSERT） | 重复结案/手动重沉淀不产生重复行；唯一索引兜底 | ✓ Phase 5（`internal/service/ncr/problem_sink.go`）|
+| 鱼骨图根因树孤儿防护（DeleteCause 拒删带子 cause） | 删 level-1 会留 dangling parent_id 破坏三级下钻；选项 A 拒绝比级联删更安全 | ✓ Phase 5（`internal/service/ncr/causes.go`，Code 10060）|
 | 自研 ~700 行 AST DSL 引擎（lexer/parser/compile-to-GORM，含布尔树 + 行号错误 + top-3 字段提示） | 控制力 + 安全面 + 演示纵深；列名白名单 + 全参数化阻止注入；OR/AND 布尔树避免 plan 的扁平 Clauses 把 `or` 静默 AND 化 | ✓ Phase 4（`internal/service/material/dsl/`）|
 | Attachment `gc.go` WHERE **硬编码** `state = "temp"` 永不删 confirmed | 不变量写在代码里而非规约；附 24h TTL cron | ✓ Phase 4（`internal/service/attachment/gc.go`）|
 | `/uploads` JWT 守卫（T-INFODISC）嵌入路由链 | 制造业内网下载文件也是受控操作；下载不绕过登录 | ✓ Phase 4（`internal/handler/router.go`）|
@@ -174,4 +186,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-08-08 after Phase 4 completion (Materials — ATT-01..07 + MAT-01..08 all validated, 15/15 verifier PASSED)*
+*Last updated: 2026-08-09 after Phase 5 completion (NCR/8D — NCR-01..14 all validated, 4/4 SC verified PASS; quality loop spine closed)*
