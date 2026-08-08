@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: phase_complete
-last_updated: "2026-08-09T07:30:00.000Z"
+last_updated: "2026-08-08T23:44:09.110Z"
 progress:
   total_phases: 8
   completed_phases: 5
-  total_plans: 19
-  completed_plans: 18
+  total_plans: 16
+  completed_plans: 16
   percent: 63
 ---
 
@@ -85,6 +85,7 @@ Plan: 3 of 3 done (05-01 ✓ backend NCR service + 25 endpoints + RBAC + state m
 | 04-03 | ~31 min | 4 | 51 | Attachment + frontend全集 + 集成: 附件后端（Upload UUID+20MiB/MIME / ConfirmBatchTx ownership / RunGC WHERE state=temp 硬编码 / 6 端点 + /uploads JWT T-INFODISC）+ schema delta D-12（state+temp_until）+ Material 前端（ElTableV2 width:number D-19 + DslInput + vuedraggable 列拖拽 MAT-02 + 4 Tab 含 ECharts 50 节点兜底 + 表单 confirm 失败回滚）+ Attachment 4 路预览 + 串行队列; 13 新测试全 PASS; vue-tsc 0 err; layering+cross-build 41MB; 4 偏差（ConfirmBatch WHERE biz_type 修正 / 具体路由 /materials/:id/attachments / NewAPI 6→7+NewRouter 3→4 / token 变量名对齐）; ATT-01..07+MAT-06/07/08 全闭环|
 | 05-01 | ~80 min | 3 | 35 | NCR backend vertical slice: 3 schema 增量（ncr_ica_scopes 新表 + verification_record_id/signed_by_id/signed_at ALTER）+ 11 sentinels 10054..10064 + 6 RBAC perms admin 35/tester 26/viewer 12 + 6-status state machine 字典序流转 + 8 D-step required-field guards + 50-node fishbone cap + 5Why 三级 + delete-with-children refusal + 单签 pending-disposition + ICA 三段 + idempotent problem library sink + 25 HTTP endpoints; 30+ 新测试 PASS; vue-tsc 0 err; layering+cross-compile 41 MB; 6 偏差（sentinel 起始码 10054 / audit 唯一索引 / NCR seed 批次 PRJ001-INSP-01 / close+sink 双事务 / cascade delete NCR 子树 / D1 leader 角色名）|
 | 05-02 | ~28 min | 2 | 12 | NCR frontend shell + Fishbone SVG: 24 endpoint typed wrappers（含 Fix 3.1 listAttachments）+ parseHandoffFromQuery 纯函数（Fix 2.2 0 Phase-3 依赖）+ listDefectCategories（Fix 3.3）+ Pinia useNcrStore（snapshot begin/commit/rollback + lockstep helper）+ FishboneDiagram.vue 手写 SVG（60° 几何 + 24px hit-area + 根因高亮 + 折叠 + PNG 导出）+ 3 路由 + NcrListView/NcrNewView/NcrDetailView + LayoutView nav; 10 Node --test cases（6 layout + 4 handoff）全 PASS; vue-tsc 0 err; 0 新增依赖; 5 偏差（TS2322/2339 修复 / URL key 别名 / test 断言修正 / numAliases 重构 / deepEqual 空对象语义）|
+| 03-04 | ~12 min | 3 | 13 | Phase 3 inspection IA closure: ProductDetailView 4-tab dossier（基本信息/检验项/供应商/替代料 锁定顺序）+ TestRecordListView（批次检验记录 newest-first + task-picker 新建流程复用 getBoard）+ BatchDetailView 检验 tab 实装 + DictTestCategoryView（树形 parent-first 16px 缩进 + 启用/禁用 ANSI badge + admin CRUD）+ TestParamEditorDialog + DictTestCategoryEditDialog + useTestParamStore（D-19 独立）+ testparam/dict API 全 CRUD + 3 append 路由 + LayoutView nav + _tokens.css Phase 3 EP overrides; vue-tsc 0 err; build PASS; 0 新依赖; 3 偏差（Rule-3 dict DTO 增 id+parent_code / Globe→Connection icon / el-table row any cast）+ 1 scope-omission（TestParam category 列缺失，dialog 暂不渲染）|
 
 ## Accumulated Context
 
@@ -243,3 +244,6 @@ None.
 - [Phase 03]: Client-side echo judgement for UX (number closed-interval + manual radio); backend JudgeItem is authoritative — T-03-09 mitigation: client judgement is for UX only; backend rejudges every item in SubmitRecordTx and ignores client result
 - [Phase 03]: vite.config build.target=es2022 (was default chrome87/es2020) — pdfjs-dist 4.0.x top-level await in pdf.worker.min.mjs rejected by chrome87 target; bumped to es2022 to match tsconfig target. Pre-existing infra fix blocking npm run build verify gate.
 - [Phase 03]: NgNcrHandoffButton 1× GET + 1× router.push({ name: 'ncr-new', query }) — no POST to NCR — D-13/D-14/D-16 NCR handoff contract: popover lists 12 snake_case fields; click triggers exactly one GET /test-record-items/:id/handoff + one Vue Router navigation. No NCR row created at this stage; Phase 5 NCR creation page consumes the query.
+- [Phase 03 03-04]: Independent useTestParamStore (D-19) for ProductDetail 检验项 tab — decoupled from testRecord/board/material stores; CRUD after write auto loadMerged() refresh. Phase 3 (Test) now fully closed: 4/4 plans (03-01 dict+RBAC / 03-02 record service / 03-03 form+detail+handoff / 03-04 IA+admin).
+- [Phase 03 03-04]: dictTestCategoryNodeDTO augmented with id + parent_code (Rule-3 backend fix in internal/handler/dict.go) — admin PUT/DELETE /dict/test-categories/:id require a row id the 03-01 DTO omitted; append-only struct change, no migration. GET /dict/test-categories returns a direct tree array (not {items,total}).
+- [Phase 03 03-04]: TestParamEditorDialog omits UI-SPEC §5.6 category dropdown — TestParam model has NO category column (03-01 schema), so linkage is non-persistable; deferred to a future backend plan (scope-respecting omission, not a deviation). Standalone DictTestCategoryView (category tree admin) IS fully implemented.
