@@ -26,10 +26,34 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '产品型号', perm: 'product:read' }
       },
       {
+        path: 'products/new',
+        name: 'product-new',
+        component: () => import('@/views/ProductFormView.vue'),
+        meta: { title: '新增产品', perm: 'product:write' }
+      },
+      {
+        path: 'products/:id/edit',
+        name: 'product-edit',
+        component: () => import('@/views/ProductFormView.vue'),
+        meta: { title: '编辑产品', perm: 'product:write' }
+      },
+      {
         path: 'batches',
         name: 'batches',
         component: () => import('@/views/BatchListView.vue'),
         meta: { title: '试制批次', perm: 'batch:read' }
+      },
+      {
+        path: 'batches/new',
+        name: 'batch-new',
+        component: () => import('@/views/BatchFormView.vue'),
+        meta: { title: '新增批次', perm: 'batch:write' }
+      },
+      {
+        path: 'batches/:id/detail',
+        name: 'batch-detail',
+        component: () => import('@/views/BatchDetailView.vue'),
+        meta: { title: '批次详情', perm: 'batch:detail' }
       }
     ]
   },

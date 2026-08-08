@@ -1,16 +1,134 @@
 <script setup lang="ts">
-// 01-02 占位。01-03 起实现列表 + 新增 / 编辑 / 停用。
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { listProducts, deactivateProduct, type Product } from '@/api/product'
+import { useAuthStore } from '@/stores/auth'
+
+const router = useRouter()
+const auth = useAuthStore()
+
+const items = ref<Product[]>([])
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
+const loading = ref(false)
+const filterStatus = ref('')
+const filterCategory = ref('')
+
+async function fetchData() {
+  loading.value = true
+  try {
+    const env = await listProducts({
+      status: filterStatus.value || undefined,
+      category: filterCategory.value || undefined,
+      page: page.value,
+      page_size: pageSize.value
+    })
+    items.value = env.data?.items || []
+    total.value = env.data?.total || 0
+  } catch (e) {
+    // 拦截器已弹错
+  } finally {
+    loading.value = false
+  }
+}
+
+function onSearch() {
+  page.value = 1
+  fetchData()
+}
+
+function onCreate() {
+  router.push('/products/new')
+}
+
+function onEdit(row: Product) {
+  router.push(`/products/${row.id}/edit`)
+}
+
+async function onDeactivate(row: Product) {
+  try {
+    await ElMessageBox.confirm(`确定停用产品 ${row.code}?停用后不可在该产品下创建新批次。`, '停用确认', {
+      confirmButtonText: '停用',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  await deactivateProduct(row.id)
+  ElMessage.success('已停用')
+  fetchData()
+}
+
+function statusTagType(s: string) {
+  return s === 'active' ? 'success' : 'info'
+}
+
+onMounted(fetchData)
 </script>
 
 <template>
   <div>
     <div class="header-row">
       <h2>产品型号</h2>
-      <el-button v-perm="'product:write'" type="primary">新增产品</el-button>
+      <el-button v-perm="'product:write'" type="primary" @click="onCreate">新增产品</el-button>
     </div>
-    <el-alert type="info" :closable="false">
-      01-03 起实现：列表（按 code / 名称筛选） + 新增 / 编辑表单 + 停用按钮（仅 admin）。
-    </el-alert>
+
+    <el-form inline class="filter-row" @submit.prevent="onSearch">
+      <el-form-item label="状态">
+        <el-select v-model="filterStatus" placeholder="全部" clearable style="width: 140px">
+          <el-option label="active" value="active" />
+          <el-option label="inactive" value="inactive" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="类别">
+        <el-input v-model="filterCategory" placeholder="类别筛选" clearable style="width: 160px" />
+      </el-form-item>
+      <el-form-item>
+        <el-button type="primary" @click="onSearch">查询</el-button>
+      </el-form-item>
+    </el-form>
+
+    <el-table v-loading="loading" :data="items" stripe>
+      <el-table-column prop="code" label="编码" width="160" />
+      <el-table-column prop="name" label="名称" />
+      <el-table-column prop="category" label="类别" width="100" />
+      <el-table-column label="状态" width="100">
+        <template #default="{ row }">
+          <el-tag :type="statusTagType(row.status)">{{ row.status }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="created_at" label="创建时间" width="200">
+        <template #default="{ row }">{{ new Date(row.created_at).toLocaleString() }}</template>
+      </el-table-column>
+      <el-table-column label="操作" width="200">
+        <template #default="{ row }">
+          <el-button v-perm="'product:write'" size="small" @click="onEdit(row)">编辑</el-button>
+          <el-button
+            v-perm="'product:deactivate'"
+            size="small"
+            type="danger"
+            :disabled="row.status === 'inactive'"
+            @click="onDeactivate(row)"
+          >
+            停用
+          </el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <el-pagination
+      v-model:current-page="page"
+      v-model:page-size="pageSize"
+      :total="total"
+      :page-sizes="[10, 20, 50, 100]"
+      layout="total, sizes, prev, pager, next"
+      style="margin-top: 16px"
+      @current-change="fetchData"
+      @size-change="fetchData"
+    />
   </div>
 </template>
 
@@ -19,6 +137,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  margin-bottom: 12px;
+}
+.filter-row {
   margin-bottom: 12px;
 }
 </style>
