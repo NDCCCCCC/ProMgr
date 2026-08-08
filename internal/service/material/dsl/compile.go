@@ -1,6 +1,9 @@
 package dsl
 
-import "errors"
+import (
+	"fmt"
+	"strings"
+)
 
 // WhereClause 是一条类型化的比较条件（D-03）。
 //
@@ -59,13 +62,29 @@ func (e *CompileError) Error() string {
 	return formatCompileError(e)
 }
 
-// formatCompileError 在单独函数以便 RED 阶段复用（GREEN 阶段实现细节）。
+// formatCompileError 输出人话错误：行/列号 + 出错片段 + top-3 建议（D-02）。
+//
+// 前端可直接展示，例如：
+//
+//	DSL 语法错误（第 1 行第 1 列）：未知字段「阻」。最近合法字段：阻值 / 容值 / 电压
+//	DSL 语法错误（第 1 行第 11 列）：未知生命周期：abc；可用：量产 / NRND / LTB / EOL
 func formatCompileError(e *CompileError) string {
 	if e == nil {
 		return "DSL 语法错误"
 	}
-	// 占位实现：GREEN 阶段替换为完整格式（行号 + 片段 + 建议）
-	return e.Message
+	prefix := "DSL 语法错误"
+	if e.Line > 0 || e.Column > 0 {
+		prefix = fmt.Sprintf("DSL 语法错误（第 %d 行第 %d 列）", e.Line, e.Column)
+	}
+	msg := e.Message
+	// 若消息未含出错片段，则前置片段便于用户定位
+	if e.Snippet != "" && !strings.Contains(msg, e.Snippet) {
+		msg = "「" + e.Snippet + "」" + msg
+	}
+	if len(e.Suggestion) > 0 {
+		return prefix + "：" + msg + "。最近合法字段：" + strings.Join(e.Suggestion, " / ")
+	}
+	return prefix + "：" + msg
 }
 
 // Compile 把表达式字符串编译为 AST（D-04 入口）。
@@ -76,6 +95,5 @@ func Compile(expr string) (*AST, error) {
 	if expr == "" {
 		return &AST{}, nil
 	}
-	// RED 阶段占位：返回未实现错误，迫使 parse 测试失败。
-	return nil, errors.New("dsl: Compile not yet implemented")
+	return NewParser(expr).Parse()
 }
