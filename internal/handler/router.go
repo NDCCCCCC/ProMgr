@@ -236,6 +236,102 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 				middleware.RequirePerm(model.PermTestRecordUpdate),
 				api.HandleUpdateTestRecord)
 		}
+
+		// —— NCR / 8D（Phase 5 NCR-01..14；23 endpoints；静态段优先注册避免与动态 :id 冲突）——
+		// Pitfall #7：Gin radix tree 在同前缀下静态段优先解析。把 transition/approve/close/sink-to-library/team/ica-scopes/verification-record/attachments
+		// 这些字面段放在 steps/:step 与 causes/:cid 之前，避免 /ncrs/:id/team 被错误解析成 steps/:step 路径。
+		ncrs := v1.Group("/ncrs", middleware.JWT(authSvc))
+		{
+			// 字面量 POST 段
+			ncrs.POST("/:id/transition",
+				middleware.RequirePerm(model.PermNcrApprove),
+				api.HandleTransitionNcr)
+			ncrs.POST("/:id/approve",
+				middleware.RequirePerm(model.PermNcrApprove),
+				api.HandleApproveNcr)
+			ncrs.POST("/:id/close",
+				middleware.RequirePerm(model.PermNcrClose),
+				api.HandleCloseNcr)
+			ncrs.POST("/:id/sink-to-library",
+				middleware.RequirePerm(model.PermNcrClose),
+				api.HandleSinkToLibrary)
+			ncrs.POST("/:id/verification-record",
+				middleware.RequirePerm(model.PermNcrWrite),
+				api.HandleUpdateVerificationRecord)
+			// 字面量 team / ica-scopes / attachments
+			ncrs.GET("/:id/team",
+				middleware.RequirePerm(model.PermNcrTeamWrite),
+				api.HandleListTeam)
+			ncrs.POST("/:id/team",
+				middleware.RequirePerm(model.PermNcrTeamWrite),
+				api.HandleAddTeamMember)
+			ncrs.DELETE("/:id/team/:mid",
+				middleware.RequirePerm(model.PermNcrTeamWrite),
+				api.HandleDeleteTeamMember)
+			ncrs.GET("/:id/attachments",
+				middleware.RequirePerm(model.PermNcrRead),
+				api.HandleListNcrAttachments)
+			ncrs.GET("/:id/ica-scopes",
+				middleware.RequirePerm(model.PermNcrRead),
+				api.HandleListIcaScopes)
+			ncrs.POST("/:id/ica-scopes",
+				middleware.RequirePerm(model.PermNcrCauseWrite),
+				api.HandleAddIcaScope)
+			ncrs.DELETE("/:id/ica-scopes/:sid",
+				middleware.RequirePerm(model.PermNcrCauseWrite),
+				api.HandleDeleteIcaScope)
+			// 动态段 (steps/:step, causes/:cid)
+			ncrs.POST("/:id/causes/:cid/toggle-root",
+				middleware.RequirePerm(model.PermNcrCauseWrite),
+				api.HandleToggleCauseRoot)
+			ncrs.PATCH("/:id/causes/:cid",
+				middleware.RequirePerm(model.PermNcrCauseWrite),
+				api.HandleUpdateCause)
+			ncrs.DELETE("/:id/causes/:cid",
+				middleware.RequirePerm(model.PermNcrCauseWrite),
+				api.HandleDeleteCause)
+			ncrs.PUT("/:id/steps/:step",
+				middleware.RequirePerm(model.PermNcrWrite),
+				api.HandleUpdateStep)
+			ncrs.GET("/:id/steps",
+				middleware.RequirePerm(model.PermNcrRead),
+				api.HandleListSteps)
+			ncrs.GET("/:id/causes",
+				middleware.RequirePerm(model.PermNcrRead),
+				api.HandleListCauses)
+			ncrs.POST("/:id/causes",
+				middleware.RequirePerm(model.PermNcrCauseWrite),
+				api.HandleAddCause)
+			// 根级 CRUD
+			ncrs.GET("",
+				middleware.RequirePerm(model.PermNcrRead),
+				api.HandleListNcrs)
+			ncrs.POST("",
+				middleware.RequirePerm(model.PermNcrWrite),
+				api.HandleCreateNcr)
+			ncrs.GET("/:id",
+				middleware.RequirePerm(model.PermNcrRead),
+				api.HandleGetNcr)
+			ncrs.PATCH("/:id",
+				middleware.RequirePerm(model.PermNcrWrite),
+				api.HandleUpdateNcr)
+			// admin-only 重置会签（不在 plan D-27 主清单上，但服务提供）
+			ncrs.POST("/:id/reset-sign",
+				middleware.RequirePerm(model.PermNcrClose),
+				api.HandleResetSign)
+		}
+
+		// NCR 顶层 2 路由：Fix 2.2 创建预填 + Fix 3.3 不良字典
+		v1.GET("/test-record-items/:id",
+			middleware.JWT(authSvc),
+			middleware.RequirePerm(model.PermNcrWrite),
+			api.HandleGetTestRecordItemHandoff,
+		)
+		v1.GET("/dict/defect-categories",
+			middleware.JWT(authSvc),
+			middleware.RequirePerm(model.PermNcrRead),
+			api.HandleListDefectCategories,
+		)
 	}
 
 	// —— 2. /swagger —— OpenAPI UI ——

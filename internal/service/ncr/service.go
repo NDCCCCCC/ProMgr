@@ -427,14 +427,16 @@ func (s *Service) Close(ctx context.Context, a actor.Actor, ncrID uint, conclusi
 		}
 	}
 
-	if _, err := s.SinkToLibrary(ctx, a, ncrID); err != nil {
-		tx.Rollback()
-		return nil, err
-	}
-
 	if err := tx.Commit().Error; err != nil {
 		return nil, fmt.Errorf("commit close: %w", err)
 	}
+
+	// Sink to library after the close tx commits. SinkToLibrary is idempotent
+	// (Fix 1.4) so re-runs are safe.
+	if _, err := s.SinkToLibrary(ctx, a, ncrID); err != nil {
+		return nil, err
+	}
+
 	return &ncr, nil
 }
 

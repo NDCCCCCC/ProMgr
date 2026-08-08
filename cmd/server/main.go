@@ -34,6 +34,7 @@ import (
 	"github.com/CPIC/promgr/internal/service/columnscheme"
 	"github.com/CPIC/promgr/internal/service/dict"
 	"github.com/CPIC/promgr/internal/service/material"
+	"github.com/CPIC/promgr/internal/service/ncr"
 	"github.com/CPIC/promgr/internal/service/product"
 	"github.com/CPIC/promgr/internal/service/testparam"
 	"github.com/CPIC/promgr/internal/service/testrecord"
@@ -100,10 +101,12 @@ func run(cfg config.Config) error {
 	dictSvc := dict.NewService(gdb)
 	// Phase 3 03-02 append（D-27：仅 append，不改 Phase 1/2/3 装配顺序）
 	testRecordSvc := testrecord.NewService(gdb, attachmentSvc)
+	// Phase 5 append: NCR/8D service (D-27 不动既有装配顺序)
+	ncrSvc := ncr.NewService(gdb)
 	if err := middleware.LoadActorCache(gdb); err != nil {
 		return fmt.Errorf("load actor cache: %w", err)
 	}
-	api := handler.NewAPI(authSvc, productSvc, batchSvc, boardAgg, materialSvc, columnSchemeSvc, attachmentSvc, testParamSvc, dictSvc, testRecordSvc)
+	api := handler.NewAPI(authSvc, productSvc, batchSvc, boardAgg, materialSvc, columnSchemeSvc, attachmentSvc, testParamSvc, dictSvc, testRecordSvc, ncrSvc)
 
 	// —— 4. 前端 dist ——
 	dist, err := promgr.Dist()

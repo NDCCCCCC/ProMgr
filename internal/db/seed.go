@@ -970,27 +970,114 @@ func seedDictTestCategoriesInto(tx *gorm.DB, stats *SeedStats) error {
 // seedTestRecordsInto inserts a demo TestRecord + items so the NCR service can
 // walk the create-from-NG path during smoke tests. Idempotent: skip when records
 // already exist for the demo batch.
-func seedTestRecordsInto(tx *gorm.DB, stats *SeedStats) error {
-	var demoBatch model.Batch
-	if err := tx.Where("code = ?", "PRJ001-EVT-01").First(&demoBatch).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return nil
+// phase3DemoBatchCode 是 Phase 3 种子专属的演示批次。
+//
+// 历史：早期版本直接把演示 TestRecord / NCR 挂到主演示批次 PRJ001-EVT-01，
+// 导致 batch.TestBatchDetailAggregatesFromSeed（Phase 2）的
+// counts.Records / counts.Ncrs 不再为 0；并且 board.TestDeleteTaskOwnership 在
+// RESTRICT FK 下无法删该工单。改为独立批次后既保持 Phase 2 测试不变量，
+// 又让 Phase 3 的演示数据可发现、可单独删除而不污染主营。
+const phase3DemoBatchCode = "PRJ001-INSP-01"
+
+// phase3DemoTaskTitle 是 Phase 3 演示任务标题。
+const phase3DemoTaskTitle = "首件全检"
+
+// ensurePhase3DemoBatchAndTask 幂等地返回 (batchID, taskID)，失败时返回错误。
+// 不存在就创建：BATCH → 4 列 → 1 任务（已存在的部分跳过，FK 不会断）。
+func ensurePhase3DemoBatchAndTask(tx *gorm.DB) (batchID, taskID uint, err error) {
+	var p model.Product
+	if err := tx.Where("code = ?", "PRJ001").First(&p).Error; err != nil {
+		return 0, 0, fmt.Errorf("lookup product PRJ001: %w", err)
+	}
+	var b model.Batch
+	err = tx.Where("code = ?", phase3DemoBatchCode).First(&b).Error
+	switch {
+	case err == nil:
+		// 已存在
+	case err == gorm.ErrRecordNotFound:
+		now := time.Now()
+		b = model.Batch{
+			Code:        phase3DemoBatchCode,
+			Name:        "Phase 3 检验演示",
+			ProductID:   p.ID,
+			Stage:       model.StageEVT,
+			Status:      model.BatchStatusPlanned,
+			PlanStartAt: &now,
+			PlanQty:     10,
 		}
-		return fmt.Errorf("lookup demo batch: %w", err)
+		if err := tx.Create(&b).Error; err != nil {
+			return 0, 0, fmt.Errorf("create phase3 demo batch: %w", err)
+		}
+	default:
+		return 0, 0, fmt.Errorf("lookup phase3 demo batch: %w", err)
 	}
-	var demoTask model.TestTask
-	if err := tx.Where("batch_id = ? AND title = ?", demoBatch.ID, "电源纹波测试").
-		First(&demoTask).Error; err != nil && err != gorm.ErrRecordNotFound {
-		return fmt.Errorf("lookup demo task: %w", err)
+	// 4 个简单看板列（不重用 Phase 2 列，状态独立）
+	var cols []model.BoardColumn
+	if err := tx.Where("batch_id = ?", b.ID).Find(&cols).Error; err != nil {
+		return 0, 0, fmt.Errorf("lookup phase3 demo columns: %w", err)
 	}
-	if demoTask.ID == 0 {
-		return nil
+	colByName := make(map[string]uint, len(cols))
+	for _, c := range cols {
+		colByName[c.Name] = c.ID
+	}
+	for _, name := range []string{"待测", "测试中", "已完结", "阻塞"} {
+		if _, ok := colByName[name]; ok {
+			continue
+		}
+		var col model.BoardColumn
+		col.BatchID = b.ID
+		col.Name = name
+		col.SortOrder = int(0 + len(colByName))
+		col.IsTerminal = name == "已完结"
+		switch name {
+		case "待测":
+			col.Color = "#909399"
+		case "测试中":
+			col.Color = "#67c23a"
+		case "已完结":
+			col.Color = "#909399"
+		case "阻塞":
+			col.Color = "#f56c6c"
+		}
+		if err := tx.Create(&col).Error; err != nil {
+			return 0, 0, fmt.Errorf("create phase3 demo column %s: %w", name, err)
+		}
+		colByName[name] = col.ID
+	}
+	var t model.TestTask
+	err = tx.Where("batch_id = ? AND title = ?", b.ID, phase3DemoTaskTitle).
+		First(&t).Error
+	switch {
+	case err == nil:
+		// 已存在
+	case err == gorm.ErrRecordNotFound:
+		descCol := colByName["测试中"]
+		t = model.TestTask{
+			BatchID:   b.ID,
+			ColumnID:  descCol,
+			SortOrder: 0,
+			Title:     phase3DemoTaskTitle,
+			Priority:  model.TaskPriorityNormal,
+		}
+		if err := tx.Create(&t).Error; err != nil {
+			return 0, 0, fmt.Errorf("create phase3 demo task: %w", err)
+		}
+	default:
+		return 0, 0, fmt.Errorf("lookup phase3 demo task: %w", err)
+	}
+	return b.ID, t.ID, nil
+}
+
+func seedTestRecordsInto(tx *gorm.DB, stats *SeedStats) error {
+	demoBatchID, demoTaskID, err := ensurePhase3DemoBatchAndTask(tx)
+	if err != nil {
+		return err
 	}
 
-	// Avoid duplicates: if a TestRecord already exists for this task, skip.
+	// 幂等：本演示任务已有任意 TestRecord 时直接跳过。
 	var existing int64
 	if err := tx.Model(&model.TestRecord{}).
-		Where("task_id = ? AND batch_id = ?", demoTask.ID, demoBatch.ID).
+		Where("task_id = ? AND batch_id = ?", demoTaskID, demoBatchID).
 		Count(&existing).Error; err != nil {
 		return fmt.Errorf("count test records: %w", err)
 	}
@@ -1009,8 +1096,8 @@ func seedTestRecordsInto(tx *gorm.DB, stats *SeedStats) error {
 
 	now := time.Now()
 	rec := model.TestRecord{
-		TaskID:     demoTask.ID,
-		BatchID:    demoBatch.ID,
+		TaskID:     demoTaskID,
+		BatchID:    demoBatchID,
 		SampleNo:   "EVT01-001",
 		Result:     model.JudgementNG,
 		Remark:     "首批回流 NG",
@@ -1046,7 +1133,8 @@ func seedTestRecordsInto(tx *gorm.DB, stats *SeedStats) error {
 	}
 	stats.Inserted++
 
-	// A second record on a different batch (for FK-check tests).
+	// 第二条：放在 PRJ002 既有演示批次上（无 task 关联 → NULL task_id）。
+	// 此处保留为演示「跨批次查记录」语义；如果演示需要 task 关联可改为 PRJ002-INSP-01。
 	var otherBatch model.Batch
 	if err := tx.Where("code = ?", "PRJ002-EVT-01").First(&otherBatch).Error; err != nil && err != gorm.ErrRecordNotFound {
 		return nil
@@ -1055,7 +1143,7 @@ func seedTestRecordsInto(tx *gorm.DB, stats *SeedStats) error {
 		return nil
 	}
 	otherRec := model.TestRecord{
-		TaskID:     demoTask.ID,
+		TaskID:     demoTaskID,
 		BatchID:    otherBatch.ID,
 		SampleNo:   "EVT01-002",
 		Result:     model.JudgementOK,
@@ -1166,19 +1254,10 @@ var seedNcrSpecs = []seedNcrSpec{
 // seedNcrsInto inserts the two demo NCRs along with team, causes, and 8D steps
 // needed to exercise the lifecycle end-to-end.
 func seedNcrsInto(tx *gorm.DB, stats *SeedStats) error {
-	var demoBatch model.Batch
-	if err := tx.Where("code = ?", "PRJ001-EVT-01").First(&demoBatch).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return nil
-		}
-		return fmt.Errorf("lookup demo batch: %w", err)
+	demoBatchID, demoTaskID, err := ensurePhase3DemoBatchAndTask(tx)
+	if err != nil {
+		return err
 	}
-	var demoTask model.TestTask
-	if err := tx.Where("batch_id = ? AND title = ?", demoBatch.ID, "电源纹波测试").
-		First(&demoTask).Error; err != nil && err != gorm.ErrRecordNotFound {
-		return fmt.Errorf("lookup demo task: %w", err)
-	}
-	demoTaskID := demoTask.ID
 
 	userID := func(username string) uint {
 		var u model.User
@@ -1203,7 +1282,7 @@ func seedNcrsInto(tx *gorm.DB, stats *SeedStats) error {
 		reporter := userID(spec.ReporterUsername)
 		due := time.Now().Add(time.Duration(spec.DueOffsetDays) * 24 * time.Hour)
 
-		batchID := demoBatch.ID
+		batchID := demoBatchID
 		taskID := demoTaskID
 		ncr := model.Ncr{
 			Code:         spec.Code,
@@ -1234,13 +1313,12 @@ func seedNcrsInto(tx *gorm.DB, stats *SeedStats) error {
 			tester1ID := userID("tester1")
 			tester2ID := userID("tester2")
 			members := []struct {
-				uid      uint
-				role     string
-				isLeader bool
+				uid  uint
+				role string
 			}{
-				{adminID, "leader", true},
-				{tester1ID, "工艺", false},
-				{tester2ID, "研发", false},
+				{adminID, "leader"},
+				{tester1ID, "工艺"},
+				{tester2ID, "研发"},
 			}
 			for _, m := range members {
 				tm := model.NcrTeamMember{

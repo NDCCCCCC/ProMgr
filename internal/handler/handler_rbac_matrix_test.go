@@ -29,6 +29,7 @@ import (
 	"github.com/CPIC/promgr/internal/service/columnscheme"
 	"github.com/CPIC/promgr/internal/service/dict"
 	"github.com/CPIC/promgr/internal/service/material"
+	"github.com/CPIC/promgr/internal/service/ncr"
 	"github.com/CPIC/promgr/internal/service/product"
 	"github.com/CPIC/promgr/internal/service/testparam"
 	"github.com/CPIC/promgr/internal/service/testrecord"
@@ -64,6 +65,7 @@ func newMatrixRouter(t *testing.T, gdb *gorm.DB) (*gin.Engine, *auth.Service, st
 		material.NewService(gdb), columnscheme.NewService(gdb), attachment.NewService(gdb, t.TempDir(), time.Hour),
 		testparam.NewService(gdb), dict.NewService(gdb),
 		testrecord.NewService(gdb, attachment.NewService(gdb, t.TempDir(), time.Hour)),
+		ncr.NewService(gdb),
 	)
 	// uploadDir 用临时目录（部分 04-03 测试上传/读取物理文件）；nil dist = SPA fallback 503（不会测这条）
 	r := NewRouter(nil, authSvc, api, t.TempDir())
@@ -170,8 +172,8 @@ func TestBatchDetailRealAggregationFromSeed(t *testing.T) {
 	counts, ok := env.Data["counts"].(map[string]interface{})
 	require.True(t, ok, "data.counts 必须是对象: %v", env.Data["counts"])
 	assert.EqualValuesf(t, 8, counts["tasks"], "D-20 seed 后演示批次 tasks 应为 8（**非** 0）。实际: %v", counts)
-	assert.EqualValues(t, 0, counts["records"])
-	assert.EqualValues(t, 0, counts["ncrs"])
+	assert.EqualValues(t, 0, counts["records"], "Phase 3 NCR seed 拆到了 PRJ001-INSP-01，主演示批次不沾边")
+	assert.EqualValues(t, 0, counts["ncrs"], "Phase 3 NCR seed 拆到了 PRJ001-INSP-01，主演示批次不沾边")
 
 	// 空批次断言
 	var emptyBatch model.Batch

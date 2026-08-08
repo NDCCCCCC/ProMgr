@@ -9,6 +9,7 @@ import (
 	"github.com/CPIC/promgr/internal/service/columnscheme"
 	"github.com/CPIC/promgr/internal/service/dict"
 	"github.com/CPIC/promgr/internal/service/material"
+	"github.com/CPIC/promgr/internal/service/ncr"
 	"github.com/CPIC/promgr/internal/service/product"
 	"github.com/CPIC/promgr/internal/service/testparam"
 	"github.com/CPIC/promgr/internal/service/testrecord"
@@ -37,6 +38,7 @@ type API struct {
 	TestParam    *testparam.Service      // Phase 3 append（仅 append）
 	Dict         *dict.Service           // Phase 3 append（仅 append）
 	TestRecord   *testrecord.Service     // Phase 3 03-02 append（仅 append）
+	Ncr          *ncr.Service            // Phase 5 NCR append（仅 append）
 }
 
 // NewAPI 构造 API 聚合根。
@@ -56,6 +58,7 @@ func NewAPI(
 	testParamSvc *testparam.Service,
 	dictSvc *dict.Service,
 	testRecordSvc *testrecord.Service,
+	ncrSvc *ncr.Service,
 ) *API {
 	return &API{
 		Auth:         authSvc,
@@ -68,5 +71,6 @@ func NewAPI(
 		TestParam:    testParamSvc,
 		Dict:         dictSvc,
 		TestRecord:   testRecordSvc,
+		Ncr:          ncrSvc,
 	}
 }

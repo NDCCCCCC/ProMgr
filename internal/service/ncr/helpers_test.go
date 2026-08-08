@@ -83,12 +83,16 @@ func ncr2ID(t *testing.T, gdb *gorm.DB) uint {
 	return n.ID
 }
 
-// ncrBatch returns the demo batch id.
+// ncrBatch returns the Phase 3 检验演示 batch id.
+//
+// 历史：03-02 把演示 NCR / TestRecord 挂到 PRJ001-INSP-01 这个独立批次上，
+// 而不再用主营示批次 PRJ001-EVT-01（保持 Phase 2 batch 测试不变量，
+// 以及 board.Delete 不被 FK 卡住）。
 func ncrBatch(t *testing.T, gdb *gorm.DB) uint {
 	t.Helper()
 	var b model.Batch
-	if err := gdb.Where("code = ?", "PRJ001-EVT-01").First(&b).Error; err != nil {
-		t.Fatalf("lookup demo batch: %v", err)
+	if err := gdb.Where("code = ?", "PRJ001-INSP-01").First(&b).Error; err != nil {
+		t.Fatalf("lookup phase3 demo batch: %v", err)
 	}
 	return b.ID
 }

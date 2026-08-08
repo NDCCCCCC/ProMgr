@@ -192,7 +192,8 @@ func TestNcrSeed_Idempotent(t *testing.T) {
 	gdb.Model(&model.NcrTeamMember{}).Where("ncr_id = ?", ncr1.ID).Count(&ncr1Team)
 	gdb.Model(&model.NcrCause{}).Where("ncr_id = ?", ncr1.ID).Count(&ncr1Causes)
 	gdb.Model(&model.NcrIcaScope{}).Where("ncr_id = ?", ncr1.ID).Count(&ncr1Ica)
-	assert.EqualValues(t, 0, ncr1Team)
+	// NCR1 has team seeded (admin leader + tester1 + tester2) but no causes/ica.
+	assert.EqualValues(t, 3, ncr1Team)
 	assert.EqualValues(t, 0, ncr1Causes)
 	assert.EqualValues(t, 0, ncr1Ica)
 
