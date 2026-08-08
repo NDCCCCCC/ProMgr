@@ -2,6 +2,7 @@
 package handler
 
 import (
+	"github.com/CPIC/promgr/internal/service/attachment"
 	"github.com/CPIC/promgr/internal/service/auth"
 	"github.com/CPIC/promgr/internal/service/batch"
 	"github.com/CPIC/promgr/internal/service/board"
@@ -29,11 +30,12 @@ type API struct {
 	Board        *BoardAggregate
 	Material     *material.Service      // Phase 4 append（D-27：仅 append）
 	ColumnScheme *columnscheme.Service  // Phase 4 append（D-27：仅 append）
+	Attachment   *attachment.Service    // Phase 4 04-03 append（D-27：仅 append）
 }
 
 // NewAPI 构造 API 聚合根。
 //
-// Phase 4 append：materialSvc / columnSchemeSvc 追加在末尾（D-27：不改 Phase 1/2 参数顺序）。
+// Phase 4 append：materialSvc / columnSchemeSvc / attachmentSvc 追加在末尾（D-27：不改 Phase 1/2 参数顺序）。
 // router_test.go 用 nil 兼容路径仍保留（构造时 nil-safe，handler 不被路由挂载即可）。
 func NewAPI(
 	authSvc *auth.Service,
@@ -42,6 +44,7 @@ func NewAPI(
 	boardAgg *BoardAggregate,
 	materialSvc *material.Service,
 	columnSchemeSvc *columnscheme.Service,
+	attachmentSvc *attachment.Service,
 ) *API {
 	return &API{
 		Auth:         authSvc,
@@ -50,5 +53,6 @@ func NewAPI(
 		Board:        boardAgg,
 		Material:     materialSvc,
 		ColumnScheme: columnSchemeSvc,
+		Attachment:   attachmentSvc,
 	}
 }

@@ -27,6 +27,7 @@ import (
 	"github.com/CPIC/promgr/internal/db"
 	"github.com/CPIC/promgr/internal/handler"
 	"github.com/CPIC/promgr/internal/middleware"
+	"github.com/CPIC/promgr/internal/service/attachment"
 	"github.com/CPIC/promgr/internal/service/auth"
 	"github.com/CPIC/promgr/internal/service/batch"
 	"github.com/CPIC/promgr/internal/service/board"
@@ -90,10 +91,11 @@ func run(cfg config.Config) error {
 	// Phase 4 append（D-27：仅 append，不改 Phase 1/2 装配顺序）
 	materialSvc := material.NewService(gdb)
 	columnSchemeSvc := columnscheme.NewService(gdb)
+	attachmentSvc := attachment.NewService(gdb, cfg.UploadDir, time.Duration(cfg.AttachmentTempTTLHours)*time.Hour)
 	if err := middleware.LoadActorCache(gdb); err != nil {
 		return fmt.Errorf("load actor cache: %w", err)
 	}
-	api := handler.NewAPI(authSvc, productSvc, batchSvc, boardAgg, materialSvc, columnSchemeSvc)
+	api := handler.NewAPI(authSvc, productSvc, batchSvc, boardAgg, materialSvc, columnSchemeSvc, attachmentSvc)
 
 	// —— 4. 前端 dist ——
 	dist, err := promgr.Dist()
@@ -102,7 +104,7 @@ func run(cfg config.Config) error {
 	}
 
 	// —— 5. 路由 ——
-	r := handler.NewRouter(dist, authSvc, api)
+	r := handler.NewRouter(dist, authSvc, api, cfg.UploadDir)
 
 	// —— 6. HTTP 服务 + 优雅停机 ——
 	srv := &http.Server{

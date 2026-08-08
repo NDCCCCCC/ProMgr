@@ -17,12 +17,14 @@ import (
 //
 //  1. /api/v1/* —— 业务 API（命中后不再被 SPA fallback 接管）
 //  2. /swagger/* —— OpenAPI UI（开发期可见；生产可由 build tag 裁剪）
-//  3. /uploads/* —— 本地磁盘存放的用户上传文件（06 阶段产物）
+//  3. /uploads/* —— 本地磁盘存放的用户上传文件（**挂 JWT 守卫**，T-INFODISC 缓解，04-03）
 //  4. /assets/* —— 嵌入的前端 hash 化静态资源
 //  5. NoRoute —— SPA fallback（仅在 API 域返回 JSON 404，其它路径退回 index.html）
 //
 // 顺序错了会让 SPA 拿到 API 404 的 HTML，或让 API 域被 SPA 路由吞掉。
-func NewRouter(dist fs.FS, authSvc *auth.Service, api *API) *gin.Engine {
+//
+// 04-03 append：uploadDir 参数（D-27：仅末尾追加，不改既有 dist/authSvc/api 顺序）。
+func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *gin.Engine {
 	r := gin.New()
 	r.Use(middleware.Recovery(), middleware.RequestID())
 
@@ -149,6 +151,11 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API) *gin.Engine {
 			materials.GET("/:id/graph",
 				middleware.RequirePerm(model.PermMaterialRead),
 				api.HandleMaterialGraph)
+			// 04-03：物料附件列表（biz_type 硬编码 material；用具体路由避免 :biz_type 与 /materials 静态段冲突 +
+			//   plural/singular 不一致。Rule-1 修正 plan 的 generic /:biz_type/:biz_id/attachments 草图）
+			materials.GET("/:id/attachments",
+				middleware.RequirePerm(model.PermMaterialRead),
+				api.HandleListMaterialAttachments)
 		}
 
 		// 04-02 独立路由：DELETE /alts/:id（无物料上下文；admin only，PermMaterialDelete）
@@ -165,13 +172,30 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API) *gin.Engine {
 			colSchemes.POST("", api.HandleSaveColumnScheme)
 			colSchemes.DELETE("/:id", api.HandleDeleteColumnScheme)
 		}
+
+		// —— Attachments（Phase 4 04-03；6 endpoints + 1 biz list；T-INFODISC /uploads 守卫在下方第 3 段）——
+		// 注意注册顺序：静态段 /confirm /gc 必须在 /:id 之前注册，gin 树静态优先于动态 :id。
+		attachments := v1.Group("/attachments", middleware.JWT(authSvc))
+		{
+			attachments.POST("/confirm", middleware.RequirePerm(model.PermAttachmentUpload), api.HandleConfirmAttachments)
+			attachments.POST("/gc", middleware.RequirePerm(model.PermAttachmentGC), api.HandleRunGC)
+			attachments.POST("", middleware.RequirePerm(model.PermAttachmentUpload), api.HandleUploadAttachment)
+			attachments.GET("/:id", middleware.RequirePerm(model.PermAttachmentDownload), api.HandleGetAttachment)
+			attachments.DELETE("/:id", middleware.RequirePerm(model.PermAttachmentUpload), api.HandleDeleteAttachment)
+		}
+		// biz 附件列表见 /materials/:id/attachments（materials 组内，biz_type 硬编码 material）。
 	}
 
 	// —— 2. /swagger —— OpenAPI UI ——
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
-	// —— 3. /uploads —— 本地上传目录（Phase 6）——
-	_ = r.Group("/uploads")
+	// —— 3. /uploads —— 本地上传目录（挂 JWT 守卫，T-INFODISC 缓解；04-03 改造）。
+	// 无 Authorization 头请求 /uploads/* → 401（不返文件）。stored_path 是 UUID 不可猜（深度防御）。
+	// 仍在第 3 段，不破坏 5 步注册顺序；uploadDir 为空时不挂 StaticFS（测试 nil-safe 兼容）。
+	uploads := r.Group("/uploads", middleware.JWT(authSvc))
+	if uploadDir != "" {
+		uploads.StaticFS("/", http.Dir(uploadDir))
+	}
 
 	// —— 4. /assets —— 嵌入的前端构建产物（hash 化静态资源）——
 	if dist != nil {

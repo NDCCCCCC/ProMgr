@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -21,6 +22,7 @@ import (
 	"github.com/CPIC/promgr/internal/db"
 	"github.com/CPIC/promgr/internal/middleware"
 	"github.com/CPIC/promgr/internal/model"
+	"github.com/CPIC/promgr/internal/service/attachment"
 	"github.com/CPIC/promgr/internal/service/auth"
 	"github.com/CPIC/promgr/internal/service/batch"
 	boardsvc "github.com/CPIC/promgr/internal/service/board"
@@ -56,9 +58,10 @@ func newMatrixRouter(t *testing.T, gdb *gorm.DB) (*gin.Engine, *auth.Service, st
 	}
 	api := NewAPI(
 		authSvc, product.NewService(gdb), batch.NewService(gdb), boardAgg,
-		material.NewService(gdb), columnscheme.NewService(gdb),
+		material.NewService(gdb), columnscheme.NewService(gdb), attachment.NewService(gdb, t.TempDir(), time.Hour),
 	)
-	r := NewRouter(nil, authSvc, api) // nil dist = SPA fallback 503（不会测这条）
+	// uploadDir 用临时目录（部分 04-03 测试上传/读取物理文件）；nil dist = SPA fallback 503（不会测这条）
+	r := NewRouter(nil, authSvc, api, t.TempDir())
 
 	adminTok, _ := authSvc.IssueToken(userIDByName(t, gdb, "admin"), model.RoleAdmin)
 	testerTok, _ := authSvc.IssueToken(userIDByName(t, gdb, "tester1"), model.RoleTester)
