@@ -161,19 +161,19 @@ var RolePermissionMatrix = map[Role][]string{
 			PermNcrCauseWrite,
 		},
 		RoleViewer: {
-		PermUserRead,
-		PermProductRead,
-		PermBatchRead,
-		PermBatchDetail,
-		// Phase 2 看板：仅读
-		PermBoardRead,
-		// Phase 4：物料读 + 附件上传/下载 + 列方案本人维护（D-22）
-		PermMaterialRead,
-		PermAttachmentUpload,
-		PermAttachmentDownload,
-		PermColumnSchemeWrite,
-		// Phase 3：viewer 只读字典与记录
-		PermTestParamRead,
+			PermUserRead,
+			PermProductRead,
+			PermBatchRead,
+			PermBatchDetail,
+			// Phase 2 看板：仅读
+			PermBoardRead,
+			// Phase 4：物料读 + 附件上传/下载 + 列方案本人维护（D-22）
+			PermMaterialRead,
+			PermAttachmentUpload,
+			PermAttachmentDownload,
+			PermColumnSchemeWrite,
+			// Phase 3：viewer 只读字典与记录
+			PermTestParamRead,
 			PermTestRecordRead,
 			// Phase 5 NCR read-only access.
 			PermNcrRead,

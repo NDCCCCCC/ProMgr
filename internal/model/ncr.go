@@ -124,6 +124,14 @@ type NcrStep struct {
 
 func (NcrStep) TableName() string { return "ncr_steps" }
 
+// NcrStepKeyAudit returns a unique step key for an audit row tied to a target
+// status (or arbitrary suffix). This avoids the (ncr_id, step) unique-index
+// collision when multiple status transitions / sign / reset events target the
+// same end state.
+func NcrStepKeyAudit(target string) DStep {
+	return DStep("AUDIT-" + target)
+}
+
 // CauseCategory 是 5M1E 鱼骨图的主骨分类。
 type CauseCategory string
 

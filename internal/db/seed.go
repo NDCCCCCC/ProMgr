@@ -219,6 +219,9 @@ func SeedBusinessIfEmpty(db *gorm.DB, base SeedStats) (SeedStats, error) {
 		if err := seedDictDefectCategoriesInto(tx, &stats); err != nil {
 			return err
 		}
+		if err := seedTestRecordsInto(tx, &stats); err != nil {
+			return err
+		}
 		if err := seedNcrsInto(tx, &stats); err != nil {
 			return err
 		}
@@ -964,6 +967,108 @@ func seedDictTestCategoriesInto(tx *gorm.DB, stats *SeedStats) error {
 	return nil
 }
 
+// seedTestRecordsInto inserts a demo TestRecord + items so the NCR service can
+// walk the create-from-NG path during smoke tests. Idempotent: skip when records
+// already exist for the demo batch.
+func seedTestRecordsInto(tx *gorm.DB, stats *SeedStats) error {
+	var demoBatch model.Batch
+	if err := tx.Where("code = ?", "PRJ001-EVT-01").First(&demoBatch).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil
+		}
+		return fmt.Errorf("lookup demo batch: %w", err)
+	}
+	var demoTask model.TestTask
+	if err := tx.Where("batch_id = ? AND title = ?", demoBatch.ID, "电源纹波测试").
+		First(&demoTask).Error; err != nil && err != gorm.ErrRecordNotFound {
+		return fmt.Errorf("lookup demo task: %w", err)
+	}
+	if demoTask.ID == 0 {
+		return nil
+	}
+
+	// Avoid duplicates: if a TestRecord already exists for this task, skip.
+	var existing int64
+	if err := tx.Model(&model.TestRecord{}).
+		Where("task_id = ? AND batch_id = ?", demoTask.ID, demoBatch.ID).
+		Count(&existing).Error; err != nil {
+		return fmt.Errorf("count test records: %w", err)
+	}
+	if existing > 0 {
+		stats.Skipped += 2
+		return nil
+	}
+
+	tester1ID := func() uint {
+		var u model.User
+		if err := tx.Where("username = ?", "tester1").First(&u).Error; err != nil {
+			return 0
+		}
+		return u.ID
+	}()
+
+	now := time.Now()
+	rec := model.TestRecord{
+		TaskID:     demoTask.ID,
+		BatchID:    demoBatch.ID,
+		SampleNo:   "EVT01-001",
+		Result:     model.JudgementNG,
+		Remark:     "首批回流 NG",
+		TestedByID: &tester1ID,
+		TestedAt:   now,
+	}
+	if err := tx.Create(&rec).Error; err != nil {
+		return fmt.Errorf("create test record: %w", err)
+	}
+	stats.Inserted++
+
+	var voltParam model.TestParam
+	if err := tx.Where("code = ?", "VOLT-001").First(&voltParam).Error; err != nil && err != gorm.ErrRecordNotFound {
+		return fmt.Errorf("lookup voltage param: %w", err)
+	}
+	if voltParam.ID == 0 {
+		return nil
+	}
+
+	measured := 2.8
+	item := model.TestRecordItem{
+		RecordID:    rec.ID,
+		ParamID:     voltParam.ID,
+		ValueNum:    &measured,
+		Judgement:   model.JudgementNG,
+		DefectCode:  "ELECTRICAL-VOLT",
+		DefectNote:  "实测 2.8V < LSL 3.0V",
+		SnapshotLSL: voltParam.LSL,
+		SnapshotUSL: voltParam.USL,
+	}
+	if err := tx.Create(&item).Error; err != nil {
+		return fmt.Errorf("create test record item: %w", err)
+	}
+	stats.Inserted++
+
+	// A second record on a different batch (for FK-check tests).
+	var otherBatch model.Batch
+	if err := tx.Where("code = ?", "PRJ002-EVT-01").First(&otherBatch).Error; err != nil && err != gorm.ErrRecordNotFound {
+		return nil
+	}
+	if otherBatch.ID == 0 {
+		return nil
+	}
+	otherRec := model.TestRecord{
+		TaskID:     demoTask.ID,
+		BatchID:    otherBatch.ID,
+		SampleNo:   "EVT01-002",
+		Result:     model.JudgementOK,
+		TestedByID: &tester1ID,
+		TestedAt:   now,
+	}
+	if err := tx.Create(&otherRec).Error; err != nil {
+		return fmt.Errorf("create other test record: %w", err)
+	}
+	stats.Inserted++
+	return nil
+}
+
 func fptr(v float64) *float64 { return &v }
 
 // —— Phase 5 NCR / 8D 字典与种子（D-40 / Fix 3.3）——
@@ -1037,8 +1142,9 @@ var seedNcrSpecs = []seedNcrSpec{
 		DefectCode:     "ELECTRICAL-VOLT",
 		Severity:       "major",
 		Status:         model.NcrStatusOpen,
-		OwnerUsername:  "tester1",
-		ReporterUsername: "tester1",
+		OwnerUsername:  "tester2",
+		ReporterUsername: "tester2",
+		HasTeam:        true,
 		DueOffsetDays:  -7,
 	},
 	{
@@ -1132,7 +1238,7 @@ func seedNcrsInto(tx *gorm.DB, stats *SeedStats) error {
 				role     string
 				isLeader bool
 			}{
-				{adminID, "品质", true},
+				{adminID, "leader", true},
 				{tester1ID, "工艺", false},
 				{tester2ID, "研发", false},
 			}
