@@ -30,6 +30,9 @@ import (
 
 // ListAlts 返该物料的下游替代（正向 MaterialAlt.material_id=materialID）+ 上游替代
 // （谁替代了该物料，D-08 反向查询 alt_material_id=materialID）。
+//
+// 零行时 downstream / upstream 均为空切片（`[]`）而非 nil —— JSON 编码必须为
+// `[]` 而非 `null`，与 listUpstreamAltsUnchecked 5 行下的归一化保持一致。
 func (s *Service) ListAlts(ctx context.Context, a actor.Actor, materialID uint) (downstream []model.MaterialAlt, upstream []model.Material, err error) {
 	if !a.HasPerm(model.PermMaterialRead) {
 		return nil, nil, service.ErrForbidden
@@ -41,9 +44,15 @@ func (s *Service) ListAlts(ctx context.Context, a actor.Actor, materialID uint) 
 		Find(&downstream).Error; err != nil {
 		return nil, nil, fmt.Errorf("list downstream alts: %w", err)
 	}
+	if downstream == nil {
+		downstream = []model.MaterialAlt{}
+	}
 	upstream, err = s.listUpstreamAltsUnchecked(ctx, materialID)
 	if err != nil {
 		return nil, nil, err
+	}
+	if upstream == nil {
+		upstream = []model.Material{}
 	}
 	return downstream, upstream, nil
 }
