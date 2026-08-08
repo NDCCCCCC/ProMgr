@@ -75,11 +75,11 @@
 
 ### 物料优选库 (MAT)
 
-- [ ] **MAT-01**: 用户可浏览含 20+ 参数列的物料表，万级数据量下滚动不卡顿
-- [ ] **MAT-02**: 用户可自由勾选显示/隐藏列，并拖拽调整列顺序
-- [ ] **MAT-03**: 用户可保存列方案并命名复用，下次进入自动应用
-- [ ] **MAT-04**: 用户可用表达式搜索（如 `阻值<10 and 封装=0603 and 生命周期!=EOL`），语法错误时给出可读提示
-- [ ] **MAT-05**: 物料含 AVL 状态（AVL内/待认证/不合格）与生命周期状态（量产/NRND/**LTB**/EOL），均可参与筛选
+- [x] **MAT-01**: 用户可浏览含 20+ 参数列的物料表，万级数据量下滚动不卡顿
+- [x] **MAT-02**: 用户可自由勾选显示/隐藏列，并拖拽调整列顺序
+- [x] **MAT-03**: 用户可保存列方案并命名复用，下次进入自动应用
+- [x] **MAT-04**: 用户可用表达式搜索（如 `阻值<10 and 封装=0603 and 生命周期!=EOL`），语法错误时给出可读提示
+- [x] **MAT-05**: 物料含 AVL 状态（AVL内/待认证/不合格）与生命周期状态（量产/NRND/**LTB**/EOL），均可参与筛选
 - [ ] **MAT-06**: 用户可查看物料的供应商列表（含价格/货期/是否主供）
 - [ ] **MAT-07**: 用户可查看并维护物料的替代料关系（完全替代/条件替代）
 - [ ] **MAT-08**: 用户可查看以物料为中心的关系图谱，节点按 AVL/生命周期着色，可点击下钻
@@ -236,11 +236,11 @@
 | ATT-05 | Phase 4 | Pending |
 | ATT-06 | Phase 4 | Pending |
 | ATT-07 | Phase 4 | Pending |
-| MAT-01 | Phase 4 | Pending |
-| MAT-02 | Phase 4 | Pending |
-| MAT-03 | Phase 4 | Pending |
-| MAT-04 | Phase 4 | Pending |
-| MAT-05 | Phase 4 | Pending |
+| MAT-01 | Phase 4 | Complete |
+| MAT-02 | Phase 4 | Complete |
+| MAT-03 | Phase 4 | Complete |
+| MAT-04 | Phase 4 | Complete |
+| MAT-05 | Phase 4 | Complete |
 | MAT-06 | Phase 4 | Pending |
 | MAT-07 | Phase 4 | Pending |
 | MAT-08 | Phase 4 | Pending |

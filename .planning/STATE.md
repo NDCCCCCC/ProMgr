@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-last_updated: "2026-08-08T07:47:00.000Z"
+last_updated: "2026-08-08T08:17:49Z"
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 9
-  completed_plans: 5
-  percent: 16
+  completed_plans: 6
+  percent: 19
 ---
 
 # Project State — ProMgr
@@ -26,13 +26,13 @@ progress:
 
 ## Current Position
 
-Phase: 04 (materials) — EXECUTING
-Plan: 1 of 3
+Phase: 04 (materials) — EXECUTING (parallel with Phase 2)
+Plan: 1 of 3 (04-01 ✓ DONE — Wave 1 backend baseline + DSL engine + 5 npm deps)
 
-- **Phase**: 2 (Board) — Wave 1 backend slice **DONE** (02-01)
-- **Plan**: 02-01 ✓ → 02-02 (Wave 2, frontend core) → 02-03 (Wave 3, UI-SPEC visual) — **MUST run sequentially**, 02-03 replaces scoped CSS that 02-02 establishes
-- **Status**: 02-01 backend ready; 11 board endpoint + RBAC 双端 + D-16 业务错误信封 + 删列事务 + 空列快速路径全 PASS
-- **Progress bar**: [█░░░░░░░░░] 10% (Phase 2 Wave 1 of 3 done; 1/7 phases + 4/8 plans complete)
+- **Phase 4**: 04-01 ✓ DONE → 04-02 (Wave 2: supplier/alt/graph + detail endpoints) → 04-03 (Wave 3: attachments + frontend UI). **MUST run sequentially** (04-02 聚合根宿主依赖 04-01 Material service；04-03 复用 04-01 列方案 + 5 npm 依赖)
+- **Phase 4 04-01 status**: DSL 引擎（~700 行 lexer/parser/compile）+ Material service ListWithDSL + ColumnScheme user-scoped + 9 RBAC perm + 30 物料 LTB 种子 + 8 handler 端点 + 5 npm 依赖（echarts/vue-pdf-embed/pdfjs-dist/xlsx/vuedraggable）+ vendored pdf worker；后端垂直切片全 PASS（25 新测试 + 活 curl 烟测）；T-04-SC 包合法性 checkpoint 经用户 approved
+- **Phase**: 2 (Board) — 02-01 backend ✓ + 02-02 frontend core ✓ → 02-03 (UI-SPEC visual)
+- **Progress bar**: [██░░░░░░░░] 19% (Phase 4 Wave 1 of 3 done; 1/7 phases + 6/9 plans complete)
 
 ---
 
@@ -42,9 +42,9 @@ Plan: 1 of 3
 |--------|--------|---------|
 | Phases complete | 7 | 1 (Phase 1) |
 | Requirements covered | 86/86 | 86 (in roadmap) |
-| Core loop demoable | end-to-end | backend slice ready (Phase 2 board API) |
-| Cross-compile | CGO_ENABLED=0 linux/amd64 OK | OK (Phase 1 + Phase 2 02-01 verified) |
-| Service-layer unit tests | OK/NG, blocked, reorder, RBAC | OK (31 board service tests PASS) |
+| Core loop demoable | end-to-end | backend slice ready (Phase 2 board API + Phase 4 material DSL/CRUD) |
+| Cross-compile | CGO_ENABLED=0 linux/amd64 OK | OK (Phase 1 + Phase 2 + Phase 4 04-01 verified, 40.9 MB) |
+| Service-layer unit tests | OK/NG, blocked, reorder, RBAC, DSL | OK (board 31 + material 17 + columnscheme 4 + dsl 6 tests PASS) |
 
 ### Plan execution log
 
@@ -52,6 +52,7 @@ Plan: 1 of 3
 |------------|----------|-------|-------|-------|
 | 02-01 | 18 min | 3 | 20 | Board backend slice: 11 endpoint + 6 perm + D-13/16/18 + 删列事务 + 空列快速路径 |
 | 02-02 | 12 min | 3 | 9 | Board frontend core: Pinia store (snapshot/opCounter) + 双层 vuedraggable + 4 dialog + BatchDetailView 3 tabs; vue-tsc 0 err + build PASS; 4 Rule-1 auto-fix (reorder {items} wrap, Task wire-format types, begin/commit move pattern, onTaskDrop DOM targetCol) |
+| 04-01 | ~45 min | 3 | 28 | Material baseline: 自研 DSL 引擎（lexer/parser/compile 布尔树）+ Material service ListWithDSL + ColumnScheme user-scoped + 9 RBAC perm + 30 物料 LTB 种子 + 8 handler 端点 + 5 npm 依赖 + vendored pdf worker; 25 新测试 + 活 curl 烟测全 PASS; T-04-SC checkpoint approved; 4 偏差（AST Root 布尔树 / seed 计数 / DSL 测试用真实列 / NewAPI 4→6 参）|
 
 ## Accumulated Context
 
@@ -89,6 +90,15 @@ Plan: 1 of 3
 - 阻塞卡双重防御：SortableJS `:filter="'.card--blocked'"` + `:prevent-on-filter="true"` + 模板 `@mousedown/@touchstart` stop+prevent（PITFALLS #5）
 - 业务错误信封由 axios 拦截器统一弹 toast（store catch 不重复弹 ElMessage）
 - 02-02 视觉用最小 scoped CSS（grayscale(0.6) opacity(0.85)）；02-03 用 _tokens.css ANSI 颜色 + IBM Plex 替换
+
+**Phase 4 04-01 新增（物料主线基座）：**
+
+- DSL AST 用布尔树（CondAnd/CondOr/CondLeaf）保 OR 语义，非 plan 最小的扁平 Clauses + 全 AND（Rule-1 修正：扁平化会让 `or` 静默变 `and`）；Clauses 字段保留作测试自省
+- T-DSL 不变量：WhereClause.Column 仅来自 FieldMeta 白名单（非用户原文），Value 全 `?` 参数化；dsl 子包不引 gorm/sql/http，不产 SQL 字符串；`grep 'fmt.Sprintf.*WHERE'` 无命中
+- 列方案 user-scoped ownership：`scheme.UserID != actor.UserID` → ErrForbidden，**admin 不豁免**（D-22 + T-ELEV 缓解）；is_default 切换在 tx 内先清后写（Pitfall #12）
+- D-01 锁 Material schema 不加列 → package/resistance 等 FieldMeta 字段无 DB 实列，活查询只能用真实列（lifecycle/category/manufacturer）；headline 演示 `lifecycle=ltb → 6 条` 可跑通
+- NewAPI 4→6 参（append materialSvc+columnSchemeSvc 在 boardAgg 之后，D-27 append-only）
+- D-27 并行安全：共享文件 router/api/main/migrate/rbac/seed 全 append-only；promgr_phase4.db 隔离；web/dist 不 rebuild（留 milestone）；5 npm 依赖 exact-pin + vendored pdf worker，T-04-SC checkpoint approved
 
 ### Domain terms (must remain correct)
 
@@ -133,6 +143,9 @@ Docker/K8s · 真实 ERP/MES · MySQL 生产部署 · 移动端 · 多租户 · 
 - [x] Phase 2 02-01: Board backend slice (11 endpoint + 6 perm + 31 service test + 5 handler test)
 - [x] Phase 2 02-02: Frontend Board core (Pinia store + vuedraggable + 4 modal) — vue-tsc 0 err + npm run build PASS; 4 Rule-1 auto-fix
 - [ ] Phase 2 02-03: UI-SPEC visual polish (block visual + WIP soft warning)
+- [x] Phase 4 04-01: Material baseline (DSL engine + service + columnScheme + RBAC + 30 seed + 8 endpoint + 5 npm deps) — T-04-SC checkpoint approved; 25 new tests PASS
+- [ ] Phase 4 04-02: supplier/alt/graph (聚合根宿主 = 04-01 Material service)
+- [ ] Phase 4 04-03: attachments + frontend UI（复用 04-01 列方案 + 5 npm 依赖）
 
 ### Blockers
 
@@ -142,9 +155,12 @@ None.
 
 ## Session Continuity
 
-- **Last action**: 02-02 committed (3 task commits ecf1411 / dfcc301 / 37f868d) — board frontend core live; Pinia store + 双层 vuedraggable + 4 dialog + BatchDetailView 3 tabs; vue-tsc 0 errors + npm run build PASS
-- **Next action**: `/gsd:execute-phase 2 --plan 03` (Wave 3: UI-SPEC visual polish — replaces 02-02 scoped CSS with ANSI tokens + IBM Plex)
-- **Resume point**: Read `D:\code\ClaudeCode\ProMgr\.planning\phases\02-board\02-03-PLAN.md` to start Wave 3; 02-02 establishes the scoped CSS baseline 02-03 swaps out
+- **Last action (Phase 4)**: 04-01 committed (5 task commits fdbef71 / 1547fd8 / 234104c / a7da388 / 6b6f668 + SUMMARY 03bbdec) — material baseline live; 自研 DSL 引擎 + Material/ColumnScheme service + 9 RBAC perm + 30 物料 LTB 种子 + 8 handler 端点 + 5 npm 依赖; 25 新测试 + 活 curl 烟测全 PASS; T-04-SC checkpoint user-approved
+- **Next action (Phase 4)**: `/gsd:execute-phase 4 --plan 02` (Wave 2: supplier/alt/graph + detail 聚合端点；聚合根宿主 = 04-01 Material service)
+- **Resume point**: Read `D:\code\ClaudeCode\ProMgr\.planning\phases\04-materials\04-02-PLAN.md` to start Wave 2
+- **Last action (Phase 2, parallel)**: 02-02 committed — board frontend core live
+- **Next action (Phase 2)**: `/gsd:execute-phase 2 --plan 03` (Wave 3: UI-SPEC visual polish)
+- **Phase 4 status**: 04-01 done (Wave 1 backend baseline); 04-02/04-03 remaining (MUST run sequentially)
 - **Phase 1 status**: 3 plans executed; Phase 1 closed; foundation ready
-- **Phase 2 status**: 02-01 done (backend) + 02-02 done (frontend core); 02-03 remaining (UI-SPEC visual, MUST run after 02-02 — replaces scoped CSS)
-- **Concurrent note**: Phase 04 (materials) 04-01 is executing in parallel; STATE.md `Current Position` reflects 04 — do not clobber
+- **Phase 2 status**: 02-01 done (backend) + 02-02 done (frontend core); 02-03 remaining (UI-SPEC visual)
+- **Parallel note**: Phase 2 与 Phase 4 并行执行；STATE.md 同时反映两者进度，互不 clobber

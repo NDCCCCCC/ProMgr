@@ -161,7 +161,7 @@
 | 1. Foundation | 3/3 | Complete    | 2026-08-08 |
 | 2. Board | 2/3 | In Progress|  |
 | 3. Test | 0/0 | Not started | - |
-| 4. Materials | 0/0 | Not started | - |
+| 4. Materials | 1/3 | In Progress|  |
 | 5. NCR/8D | 0/0 | Not started | - |
 | 6. Report/Sched | 0/0 | Not started | - |
 | 7. Dashboard | 0/0 | Not started | - |
