@@ -15,18 +15,18 @@ func TestSeedIdempotent(t *testing.T) {
 	gdb := newTestDB(t)
 	require.NoError(t, Migrate(gdb))
 
-	// 第一次：4 账号 + 23 权限（Phase 1 8 + Phase 2 6 board + Phase 4 9 物料/附件/列方案）+
-	//         49 条 role-permission（admin 23 + tester 17 + viewer 9）= 76 行
+	// 第一次：4 账号 + 29 权限（Phase 1 8 + Phase 2 6 board + Phase 4 9 + Phase 3 6 testparam/testrecord）+
+	//         62 条 role-permission（admin 29 + tester 22 + viewer 11）= 95 行
 	stats1, err := SeedIfEmpty(gdb)
 	require.NoError(t, err)
-	assert.Equal(t, 76, stats1.Inserted, "首次应插入 76 行（4+23+49）")
+	assert.Equal(t, 95, stats1.Inserted, "首次应插入 95 行（4+29+62）")
 	assert.Equal(t, 0, stats1.Skipped)
 
 	// 第二次：什么都不应写入
 	stats2, err := SeedIfEmpty(gdb)
 	require.NoError(t, err)
 	assert.Equal(t, 0, stats2.Inserted, "二次种子不应再插入任何行")
-	assert.Equal(t, 76, stats2.Skipped, "二次种子应全部按 business key 跳过")
+	assert.Equal(t, 95, stats2.Skipped, "二次种子应全部按 business key 跳过")
 
 	// 行数稳定
 	var userCount, permCount, rpCount int64
@@ -34,8 +34,8 @@ func TestSeedIdempotent(t *testing.T) {
 	require.NoError(t, gdb.Model(&model.Permission{}).Count(&permCount).Error)
 	require.NoError(t, gdb.Model(&model.RolePermission{}).Count(&rpCount).Error)
 	assert.EqualValues(t, 4, userCount)
-	assert.EqualValues(t, 23, permCount, "Phase 4 后 23 条 perm（8 + 6 board + 9 material/attachment/columnscheme）")
-	assert.EqualValues(t, 49, rpCount, "admin(23) + tester(17) + viewer(9) = 49")
+	assert.EqualValues(t, 29, permCount, "Phase 3 后 29 条 perm（8+6 board+9 material/attachment/columnscheme+6 testparam/testrecord）")
+	assert.EqualValues(t, 62, rpCount, "admin(29) + tester(22) + viewer(11) = 62")
 }
 
 // TestSeedDefaultPassword 验证 4 个种子账号的密码都是约定的 123456。
@@ -63,9 +63,9 @@ func TestSeedRolePermissionMatrix(t *testing.T) {
 	require.NoError(t, err)
 
 	want := map[model.Role]int{
-		model.RoleAdmin:  23, // Phase 1 8 + Phase 2 6 board + Phase 4 9
-		model.RoleTester: 17, // Phase 1 6 + Phase 2 4 board + Phase 4 7（不含 material:delete/attachment:gc）
-		model.RoleViewer: 9,  // Phase 1 4 + Phase 2 1 board:read + Phase 4 4
+		model.RoleAdmin:  29, // Phase 1 8 + Phase 2 6 board + Phase 4 9 + Phase 3 6 testparam/testrecord
+		model.RoleTester: 22, // Phase 1 6 + Phase 2 4 board + Phase 4 7 + Phase 3 5 testparam:read + testrecord:{read,create,update,submit}
+		model.RoleViewer: 11, // Phase 1 4 + Phase 2 1 board:read + Phase 4 4 + Phase 3 2 testparam:read/testrecord:read
 	}
 	for role, expected := range want {
 		var got int64

@@ -25,18 +25,22 @@ func newDictTestDB(t *testing.T) *gorm.DB {
 	gdb, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	require.NoError(t, err)
 	require.NoError(t, db.Migrate(gdb))
-	stats, err := db.SeedIfEmpty(gdb)
-	require.NoError(t, err)
-	_, err = db.SeedBusinessIfEmpty(gdb, stats)
-	require.NoError(t, err)
 	return gdb
 }
 
-func dictActor(t *testing.T, gdb *gorm.DB, username string) actor.Actor {
+func dictActor(t *testing.T, gdb *gorm.DB, username string, role model.Role) actor.Actor {
 	t.Helper()
 	var u model.User
-	require.NoError(t, gdb.Where("username = ?", username).First(&u).Error)
-	return actor.FromPerms(u.ID, u.Username, u.Role, model.RolePermissionMatrix[u.Role])
+	if err := gdb.Where("username = ?", username).First(&u).Error; err != nil {
+		u = model.User{Username: username, PasswordHash: "x", DisplayName: username, Role: role, Status: model.UserStatusActive}
+		require.NoError(t, gdb.Create(&u).Error)
+	}
+	return actor.FromPerms(u.ID, u.Username, u.Role, model.RolePermissionMatrix[role])
+}
+
+func dictAdmin(t *testing.T, gdb *gorm.DB) actor.Actor { return dictActor(t, gdb, "admin", model.RoleAdmin) }
+func dictViewer(t *testing.T, gdb *gorm.DB) actor.Actor {
+	return dictActor(t, gdb, "viewer", model.RoleViewer)
 }
 
 func TestDictTestCategoryIndependentTableAndTree(t *testing.T) {
@@ -44,29 +48,31 @@ func TestDictTestCategoryIndependentTableAndTree(t *testing.T) {
 
 	gdb := newDictTestDB(t)
 	svc := dictsvc.NewService(gdb)
-	admin := dictActor(t, gdb, "admin")
+	admin := dictAdmin(t, gdb)
 	ctx := context.Background()
 
 	parent, err := svc.Create(ctx, admin, dictsvc.CreateInput{Code: "SIZE", Name: "尺寸", SortOrder: 10, Enabled: true})
 	require.NoError(t, err)
 	_, err = svc.Create(ctx, admin, dictsvc.CreateInput{Code: "SIZE-LEN", Name: "长度", ParentCode: parent.Code, SortOrder: 11, Enabled: true})
 	require.NoError(t, err)
+	_, err = svc.Create(ctx, admin, dictsvc.CreateInput{Code: "OTHER", Name: "其他", SortOrder: 99, Enabled: true})
+	require.NoError(t, err)
 
-	tree, err := svc.ListTree(ctx, dictActor(t, gdb, "viewer"))
+	tree, err := svc.ListTree(ctx, dictViewer(t, gdb))
 	require.NoError(t, err, "categories are readable by viewer")
-	require.Len(t, tree, 1)
-	assert.Equal(t, "SIZE", tree[0].Category.Code)
+	require.Len(t, tree, 2)
+	assert.Equal(t, "SIZE", tree[0].Category.Code, "tree sorts by sort_order then id")
 	require.Len(t, tree[0].Children, 1)
-	assert.Equal(t, "SIZE-LEN", tree[0].Children[0].Code)
+	assert.Equal(t, "SIZE-LEN", tree[0].Children[0].Category.Code)
 
-	_, err = svc.Create(ctx, dictActor(t, gdb, "viewer"), dictsvc.CreateInput{Code: "VIEWER-CAT", Name: "越权"})
+	_, err = svc.Create(ctx, dictViewer(t, gdb), dictsvc.CreateInput{Code: "VIEWER-CAT", Name: "越权"})
 	assert.True(t, errors.Is(err, service.ErrForbidden))
 }
 
 func TestDictTestCategoryCRUD(t *testing.T) {
 	gdb := newDictTestDB(t)
 	svc := dictsvc.NewService(gdb)
-	admin := dictActor(t, gdb, "admin")
+	admin := dictAdmin(t, gdb)
 	ctx := context.Background()
 
 	created, err := svc.Create(ctx, admin, dictsvc.CreateInput{Code: "PERF", Name: "性能", SortOrder: 20, Enabled: true})

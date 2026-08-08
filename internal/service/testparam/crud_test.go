@@ -25,24 +25,28 @@ func newTestParamDB(t *testing.T) *gorm.DB {
 	gdb, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	require.NoError(t, err)
 	require.NoError(t, db.Migrate(gdb))
-	stats, err := db.SeedIfEmpty(gdb)
-	require.NoError(t, err)
-	_, err = db.SeedBusinessIfEmpty(gdb, stats)
-	require.NoError(t, err)
 	return gdb
 }
 
 func testParamAdmin(t *testing.T, gdb *gorm.DB) actor.Actor {
 	t.Helper()
 	var u model.User
-	require.NoError(t, gdb.Where("username = ?", "admin").First(&u).Error)
+	if err := gdb.Where("username = ?", "admin").First(&u).Error; err != nil {
+		hash := "x"
+		u = model.User{Username: "admin", PasswordHash: hash, DisplayName: "admin", Role: model.RoleAdmin, Status: model.UserStatusActive}
+		require.NoError(t, gdb.Create(&u).Error)
+	}
 	return actor.FromPerms(u.ID, u.Username, u.Role, model.RolePermissionMatrix[model.RoleAdmin])
 }
 
 func testParamViewer(t *testing.T, gdb *gorm.DB) actor.Actor {
 	t.Helper()
 	var u model.User
-	require.NoError(t, gdb.Where("username = ?", "viewer").First(&u).Error)
+	if err := gdb.Where("username = ?", "viewer").First(&u).Error; err != nil {
+		hash := "x"
+		u = model.User{Username: "viewer", PasswordHash: hash, DisplayName: "viewer", Role: model.RoleViewer, Status: model.UserStatusActive}
+		require.NoError(t, gdb.Create(&u).Error)
+	}
 	return actor.FromPerms(u.ID, u.Username, u.Role, model.RolePermissionMatrix[model.RoleViewer])
 }
 

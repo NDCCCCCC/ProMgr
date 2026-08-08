@@ -16,6 +16,20 @@ type DictDefectCategory struct {
 
 func (DictDefectCategory) TableName() string { return "dict_defect_categories" }
 
+// DictTestCategory is the independent inspection-category dictionary. It is
+// deliberately separate from DictDefectCategory: inspection taxonomy and NCR
+// defect taxonomy have different owners and reporting semantics.
+type DictTestCategory struct {
+	BaseModel
+	Code       string `gorm:"type:varchar(64);not null;uniqueIndex:idx_dict_test_category_code" json:"code"`
+	Name       string `gorm:"type:varchar(128);not null" json:"name"`
+	ParentCode string `gorm:"type:varchar(64);index:idx_dict_test_category_parent" json:"parent_code"`
+	SortOrder  int    `gorm:"not null;default:0" json:"sort_order"`
+	Enabled    bool   `gorm:"not null;default:true" json:"enabled"`
+}
+
+func (DictTestCategory) TableName() string { return "dict_test_categories" }
+
 // DictStageGate 是阶段门字典（EVT/DVT/PVT/MP 的准入准出条件定义）。
 type DictStageGate struct {
 	BaseModel

@@ -55,8 +55,9 @@ type TestRecord struct {
 	SampleNo   string    `gorm:"type:varchar(64)" json:"sample_no"`
 	Result     Judgement `gorm:"type:varchar(8);not null;default:TBD;index:idx_test_record_result" json:"result"`
 	Remark     string    `gorm:"type:text" json:"remark"`
-	TestedByID *uint     `gorm:"index:idx_test_record_tester" json:"tested_by_id"`
-	TestedAt   time.Time `gorm:"index:idx_test_record_tested_at" json:"tested_at"`
+	TestedByID *uint      `gorm:"index:idx_test_record_tester" json:"tested_by_id"`
+	TestedAt   time.Time  `gorm:"index:idx_test_record_tested_at" json:"tested_at"`
+	LockedAt   *time.Time `gorm:"index:idx_test_record_locked" json:"locked_at"`
 
 	Task     *TestTask `gorm:"foreignKey:TaskID;constraint:OnDelete:RESTRICT,OnUpdate:CASCADE" json:"task,omitempty"`
 	Batch    *Batch    `gorm:"foreignKey:BatchID;constraint:OnDelete:RESTRICT,OnUpdate:CASCADE" json:"batch,omitempty"`

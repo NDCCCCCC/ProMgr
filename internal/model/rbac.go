@@ -32,7 +32,16 @@ const (
 	PermAttachmentDownload    = "attachment:download"     // 全员：下载附件
 	PermAttachmentGC          = "attachment:gc"           // admin：清理过期附件
 	PermColumnSchemeWrite     = "column_scheme:write"     // 本人：维护个人列方案（service 校 ownership）
+
+	// Phase 3 检验字典与记录（D-21）。顺序约定：追加在末尾，不插中间。
+	PermTestParamRead    = "testparam:read"    // 全员：查看检验项字典
+	PermTestParamWrite   = "testparam:write"   // admin：维护检验项字典
+	PermTestRecordRead   = "testrecord:read"   // 全员：查看检验记录
+	PermTestRecordCreate = "testrecord:create" // admin+tester：新建检验记录
+	PermTestRecordUpdate = "testrecord:update" // admin+tester：修改未锁定记录
+	PermTestRecordSubmit = "testrecord:submit" // admin+tester：提交检验记录
 )
+
 
 // AllPermCodes 是全量权限码清单，seed 与测试共用同一份真相源。
 //
@@ -64,6 +73,13 @@ var AllPermCodes = []string{
 	PermAttachmentDownload,
 	PermAttachmentGC,
 	PermColumnSchemeWrite,
+	// Phase 3 追加（D-21）
+	PermTestParamRead,
+	PermTestParamWrite,
+	PermTestRecordRead,
+	PermTestRecordCreate,
+	PermTestRecordUpdate,
+	PermTestRecordSubmit,
 }
 
 // Permission 是权限码字典表。
@@ -117,6 +133,12 @@ var RolePermissionMatrix = map[Role][]string{
 		PermAttachmentUpload,
 		PermAttachmentDownload,
 		PermColumnSchemeWrite,
+		// Phase 3：tester 可读字典并可创建/修改/提交记录
+		PermTestParamRead,
+		PermTestRecordRead,
+		PermTestRecordCreate,
+		PermTestRecordUpdate,
+		PermTestRecordSubmit,
 	},
 	RoleViewer: {
 		PermUserRead,
@@ -130,5 +152,8 @@ var RolePermissionMatrix = map[Role][]string{
 		PermAttachmentUpload,
 		PermAttachmentDownload,
 		PermColumnSchemeWrite,
+		// Phase 3：viewer 只读字典与记录
+		PermTestParamRead,
+		PermTestRecordRead,
 	},
 }

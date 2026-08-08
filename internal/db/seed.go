@@ -68,6 +68,13 @@ var permDescriptions = map[string]string{
 	model.PermAttachmentDownload:    "下载附件",
 	model.PermAttachmentGC:          "清理过期附件",
 	model.PermColumnSchemeWrite:     "维护个人列方案",
+	// Phase 3 检验字典与记录（D-21）
+	model.PermTestParamRead:    "查看检验项",
+	model.PermTestParamWrite:   "维护检验项",
+	model.PermTestRecordRead:   "查看检验记录",
+	model.PermTestRecordCreate: "新建检验记录",
+	model.PermTestRecordUpdate: "修改检验记录",
+	model.PermTestRecordSubmit: "提交检验记录",
 }
 
 // seedProduct 描述一个演示产品型号。
@@ -193,6 +200,13 @@ func SeedBusinessIfEmpty(db *gorm.DB, base SeedStats) (SeedStats, error) {
 			return err
 		}
 		if err := seedMaterialAltsInto(tx, &stats); err != nil {
+			return err
+		}
+		// Phase 3 检验字典与记录种子（D-23/D-24）
+		if err := seedTestParamsInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedDictTestCategoriesInto(tx, &stats); err != nil {
 			return err
 		}
 		return nil
@@ -795,3 +809,143 @@ func seedMaterialAltsInto(tx *gorm.DB, stats *SeedStats) error {
 	}
 	return nil
 }
+
+// —— Phase 3 检验字典与记录种子（D-23/D-24）——
+
+// seedTestParamSpec describes one inspection parameter seed row.
+type seedTestParamSpec struct {
+	Code, Name, ParamType, Unit, Category string
+	ProductCode                           string // empty = global
+	USL, LSL                              *float64
+	Required                              bool
+	SortOrder                             int
+	Options                               string // enum JSON
+}
+
+// seedTestParamSpecs covers six taxonomy areas with one or two entries each.
+// Three products each get 3–5 product-level parameters and one demo NG record.
+var seedTestParamSpecs = []seedTestParamSpec{
+	{"VOLT-001", "电压", "number", "V", "电气", "", fptr(5.3), fptr(3.0), true, 10, ""},
+	{"AMP-002", "电流", "number", "A", "电气", "", fptr(1.0), fptr(0.0), true, 20, ""},
+	{"TEMP-003", "工作温度", "number", "℃", "环境", "", fptr(70.0), fptr(-10.0), true, 30, ""},
+	{"SIZE-LEN-001", "长度", "number", "mm", "尺寸", "", fptr(100.0), fptr(90.0), true, 40, ""},
+	{"PERF-MTBF-001", "MTBF", "number", "h", "可靠性", "", fptr(50000.0), nil, true, 50, ""},
+	{"DESC-004", "外观描述", "text", "", "外观", "", nil, nil, false, 60, ""},
+	{"COL-005", "LED 颜色", "enum", "", "外观", "", nil, nil, true, 70, `["红","绿","蓝"]`},
+	{"HUM-006", "湿度", "number", "%RH", "环境", "", fptr(95.0), fptr(10.0), true, 80, ""},
+	{"VIB-007", "振动频率", "number", "Hz", "环境", "", fptr(100.0), fptr(0.0), true, 90, ""},
+	{"POW-008", "功率", "number", "W", "性能", "", fptr(10.0), fptr(0.5), true, 100, ""},
+	// Product-level parameters for PRJ001
+	{"PCB-001", "PCB 厚度", "number", "mm", "尺寸", "PRJ001", fptr(1.2), fptr(0.8), true, 10, ""},
+	{"WELD-002", "元件焊接温度", "number", "℃", "性能", "PRJ001", fptr(280.0), fptr(220.0), true, 20, ""},
+	{"PWR-003", "整机功耗", "number", "W", "性能", "PRJ001", fptr(8.0), fptr(2.0), true, 30, ""},
+	// Product-level parameters for PRJ002
+	{"SENS-001", "灵敏度", "number", "mV/g", "电气", "PRJ002", fptr(1200.0), fptr(800.0), true, 10, ""},
+	{"NOISE-002", "噪声", "number", "μg/√Hz", "性能", "PRJ002", fptr(50.0), fptr(5.0), true, 20, ""},
+	// Product-level parameters for PRJ003
+	{"EFF-001", "转换效率", "number", "%", "性能", "PRJ003", fptr(95.0), fptr(85.0), true, 10, ""},
+	{"RIP-002", "纹波", "number", "mV", "电气", "PRJ003", fptr(40.0), fptr(5.0), true, 20, ""},
+}
+
+func seedTestParamsInto(tx *gorm.DB, stats *SeedStats) error {
+	for _, sp := range seedTestParamSpecs {
+		var existing model.TestParam
+		err := tx.Where("code = ?", sp.Code).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup test param %s: %w", sp.Code, err)
+		}
+		var productID *uint
+		if sp.ProductCode != "" {
+			var p model.Product
+			if err := tx.Where("code = ?", sp.ProductCode).First(&p).Error; err != nil {
+				return fmt.Errorf("lookup product %s: %w", sp.ProductCode, err)
+			}
+			productID = &p.ID
+		}
+		tp := model.TestParam{
+			ProductID: productID,
+			Code:      sp.Code,
+			Name:      sp.Name,
+			ParamType: model.ParamType(sp.ParamType),
+			Unit:      sp.Unit,
+			USL:       sp.USL,
+			LSL:       sp.LSL,
+			Options:   sp.Options,
+			Required:  sp.Required,
+			SortOrder: sp.SortOrder,
+		}
+		if err := tx.Create(&tp).Error; err != nil {
+			return fmt.Errorf("create test param %s: %w", sp.Code, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}
+
+type seedDictTestCategorySpec struct {
+	Code, Name, ParentCode string
+	SortOrder              int
+}
+
+var seedDictTestCategories = []seedDictTestCategorySpec{
+	// six top-level categories
+	{"SIZE", "尺寸", "", 10},
+	{"PERF", "性能", "", 20},
+	{"APPEARANCE", "外观", "", 30},
+	{"ELECTRICAL", "电气", "", 40},
+	{"ENV", "环境", "", 50},
+	{"RELIABILITY", "可靠性", "", 60},
+	// ten locked child sets (D-24)
+	{"SIZE-LEN", "长度", "SIZE", 11},
+	{"SIZE-DIA", "直径", "SIZE", 12},
+	{"SIZE-THK", "厚度", "SIZE", 13},
+	{"PERF-ELEC", "电气", "PERF", 21},
+	{"PERF-MECH", "机械", "PERF", 22},
+	{"PERF-THERMAL", "热学", "PERF", 23},
+	{"APPEARANCE-SCRATCH", "划伤", "APPEARANCE", 31},
+	{"APPEARANCE-COLOR", "色差", "APPEARANCE", 32},
+	{"APPEARANCE-FOREIGN", "异物", "APPEARANCE", 33},
+	{"APPEARANCE-CHAR", "字符", "APPEARANCE", 34},
+	{"ELECTRICAL-VOLT", "电压", "ELECTRICAL", 41},
+	{"ELECTRICAL-CURR", "电流", "ELECTRICAL", 42},
+	{"ELECTRICAL-POW", "功率", "ELECTRICAL", 43},
+	{"ELECTRICAL-IMP", "阻抗", "ELECTRICAL", 44},
+	{"ENV-TEMP", "温度", "ENV", 51},
+	{"ENV-HUM", "湿度", "ENV", 52},
+	{"ENV-VIB", "振动", "ENV", 53},
+	{"RELIABILITY-AGE", "老化", "RELIABILITY", 61},
+	{"RELIABILITY-LIFE", "寿命", "RELIABILITY", 62},
+	{"RELIABILITY-MTBF", "MTBF", "RELIABILITY", 63},
+}
+
+func seedDictTestCategoriesInto(tx *gorm.DB, stats *SeedStats) error {
+	for _, c := range seedDictTestCategories {
+		var existing model.DictTestCategory
+		err := tx.Where("code = ?", c.Code).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup dict test category %s: %w", c.Code, err)
+		}
+		dc := model.DictTestCategory{
+			Code:       c.Code,
+			Name:       c.Name,
+			ParentCode: c.ParentCode,
+			SortOrder:  c.SortOrder,
+			Enabled:    true,
+		}
+		if err := tx.Create(&dc).Error; err != nil {
+			return fmt.Errorf("create dict test category %s: %w", c.Code, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}
+
+func fptr(v float64) *float64 { return &v }

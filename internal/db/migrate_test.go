@@ -62,6 +62,7 @@ var expectedTables = []struct {
 	{"sync_logs", &model.SyncLog{}},
 	{"dict_defect_categories", &model.DictDefectCategory{}},
 	{"dict_stage_gates", &model.DictStageGate{}},
+	{"dict_test_categories", &model.DictTestCategory{}},
 }
 
 // TestMigrateAndSeed 验证首次启动能自动建出全部 20+ 张表，并能跑通种子（FOUND-03）。

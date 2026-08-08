@@ -31,6 +31,11 @@ const (
 	CodeAttachmentTooLarge = 10040 // 附件超过 20 MiB 上限（T-SIZE 缓解）
 	CodeAttachmentMime     = 10041 // 附件 Content-Type 不在白名单（T-MIME 缓解）
 	CodeAttachmentTemp     = 10042 // 附件为临时态，无法操作
+	// Phase 3 检验字典与记录（D-21/D-12），继续 append 不重排既有业务码。
+	CodeRecordLocked         = 10050
+	CodeTestParamCodeConflict = 10051
+	CodeTestParamNotFound     = 10052
+	CodeTestRecordNotFound    = 10053
 )
 
 // 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
@@ -54,6 +59,11 @@ var (
 	ErrAttachmentTooLarge = BusinessError{Code: CodeAttachmentTooLarge, Msg: "文件超过 20 MB 上限"}
 	ErrAttachmentMime     = BusinessError{Code: CodeAttachmentMime, Msg: "文件类型不支持"}
 	ErrAttachmentTemp     = BusinessError{Code: CodeAttachmentTemp, Msg: "附件为临时态，无法操作"}
+	// Phase 3 检验字典与记录哨兵（continue append-only pattern）。
+	ErrRecordLocked          = BusinessError{Code: CodeRecordLocked, Msg: "检验记录已锁定，无法修改"}
+	ErrTestParamCodeConflict = BusinessError{Code: CodeTestParamCodeConflict, Msg: "检验项编码已存在"}
+	ErrTestParamNotFound     = BusinessError{Code: CodeTestParamNotFound, Msg: "检验项不存在"}
+	ErrTestRecordNotFound    = BusinessError{Code: CodeTestRecordNotFound, Msg: "检验记录不存在"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。
