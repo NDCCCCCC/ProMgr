@@ -86,6 +86,19 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/attachment/AttachmentManager.vue'),
         meta: { title: '附件管理', perm: 'attachment:gc' }
       },
+      // Phase 3 03-03 append：检验记录 form + detail（D-27：仅 append；不破坏既有 routes）
+      {
+        path: 'test-records/new',
+        name: 'test-record-new',
+        component: () => import('@/views/TestRecordFormView.vue'),
+        meta: { title: '新建检验记录', perm: 'testrecord:submit' }
+      },
+      {
+        path: 'test-records/:id',
+        name: 'test-record-detail',
+        component: () => import('@/views/TestRecordDetailView.vue'),
+        meta: { title: '检验记录详情', perm: 'testrecord:read' }
+      },
       // Phase 5 05-02 append：NCR 三路由（异常管理列表 + 创建 + 详情）
       {
         path: 'ncrs',
