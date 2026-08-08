@@ -3,17 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-last_updated: "2026-08-08T13:46:00.000Z"
+last_updated: "2026-08-08T14:01:41.133Z"
 progress:
   total_phases: 8
   completed_phases: 3
-  total_plans: 9
+  total_plans: 13
   completed_plans: 9
   percent: 38
-session:
-  stopped_at: "Phase 05 context gathered"
-  resume_file: ".planning/phases/05-ncr-8d/05-CONTEXT.md"
-  next_command: "/gsd:plan-phase 5"
 ---
 
 # Project State — ProMgr
