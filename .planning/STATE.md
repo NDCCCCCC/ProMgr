@@ -3,13 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-last_updated: "2026-08-08T09:23:38.229Z"
+last_updated: 2026-08-08T09:34:45.321Z
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 9
   completed_plans: 9
   percent: 38
+stopped_at: Phase 04 complete (3/3) — ready to discuss Phase 5
 ---
 
 # Project State — ProMgr
@@ -26,8 +27,8 @@ progress:
 
 ## Current Position
 
-Phase: 04 (materials) — **CLOSED** ✓✓✓ (3/3 plans done; Phase 2 closed in parallel)
-Plan: 3 of 3 (04-03 ✓ DONE — Wave 3 attachments backend + Material/Attachment frontend + integration smoke)
+Phase: 5
+Plan: Not started
 
 - **Phase 4**: 04-01 ✓ DONE → 04-02 ✓ DONE → 04-03 ✓ DONE. 全 15 REQ 闭环（ATT-01..07 + MAT-01..08）。可触发 /gsd:complete-milestone 合并主线（web/dist rebuild + DB rename + seed 合并）
 - **Phase 4 04-03 status**: 附件后端（Upload UUID stored_path + 20MiB/MIME 白名单 + state=temp / ConfirmBatchTx ownership 硬条件 / RunGC WHERE 硬编码 state=temp 永不删 confirmed / 6 端点 + /uploads JWT 守卫）+ Material 前端全集（ElTableV2 全列 width:number + DslInput + vuedraggable 列拖拽调序 MAT-02 + 4 Tab 详情含 ECharts 力导向图 50 节点兜底 + 表单 confirm 失败回滚）+ Attachment 4 路预览（image/PDF/xlsx/兜底）+ 串行上传队列；13 新测试全 PASS（service 9 + handler 3 + migrate 1）；vue-tsc 0 err；layering + cross-compile（41 MB）绿；4 偏差（ConfirmBatch WHERE biz_type 修正 / 具体路由 /materials/:id/attachments / NewAPI 6→7+NewRouter 3→4 / token 变量名对齐）
