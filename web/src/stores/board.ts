@@ -54,12 +54,29 @@ export const useBoardStore = defineStore('board', () => {
   }
 
   /**
-   * 零延迟本地落位 + snapshot + async PATCH（D-10/D-11/D-12 核心）。
+   * 拖拽开始时快照当前 board（D-10）。vuedraggable 的 :list 绑定会在拖拽过程中
+   * 直接 mutate store 的 col.tasks 数组（提供零延迟视觉反馈），故快照必须在
+   * 拖拽**开始**时拍下 pre-drag 状态，供 PATCH 失败回滚（D-11）。
    *
-   * 失败时：若 opID 仍 current（没有更新的 drop 在飞），用 snapshot 整列复位 +
-   * ElMessage.error。成功立即 GC snapshot。
+   * 调用时机：BoardView 的 inner draggable @start 事件。
+   */
+  function beginMove(): void {
+    snapshot = { columns: JSON.parse(JSON.stringify(columns.value)) as Column[] }
+  }
+
+  /**
+   * 提交一次 vuedraggable 已完成的卡片移动（D-10/D-11/D-12 核心）。
    *
-   * 返回 {ok, error?} 供调用方决定是否需要额外处理。
+   * 前置条件：vuedraggable 已经把 task 在源列/目标列的 tasks 数组间移动完毕
+   * （DOM + reactive array 已反映新位置），但 task.column_id / task.sort_order
+   * 字段仍为旧值。本函数：
+   *   1) 修正 task.column_id + sort_order 字段
+   *   2) 按字段重排目标列 tasks（保证后续渲染稳定）
+   *   3) 异步 PATCH /tasks/:id/move
+   *   4) 失败时：若 myOp === opCounter（无更新的 drop 在飞）用 pre-drag snapshot 复位
+   *
+   * snapshot 必须已在 beginMove() 时拍下；若缺失（异常路径）现拍一份（无法回滚到
+   * pre-drag，但保证不崩）。
    */
   async function moveTask(
     taskId: number,
@@ -68,44 +85,31 @@ export const useBoardStore = defineStore('board', () => {
   ): Promise<{ ok: boolean; error?: string }> {
     const task = findTaskById(taskId)
     if (!task) {
+      snapshot = null
       return { ok: false, error: '工单不存在' }
     }
-    const oldColumnId = task.column_id
+    // 若 snapshot 缺失（调用方漏调 beginMove），现拍一份（best-effort）
+    if (!snapshot) {
+      snapshot = { columns: JSON.parse(JSON.stringify(columns.value)) as Column[] }
+    }
+
     // 同位不动 → 幂等直接返（后端 D-13 也会判）
-    if (oldColumnId === targetColumnId && task.sort_order === newSortOrder) {
+    if (task.column_id === targetColumnId && task.sort_order === newSortOrder) {
+      snapshot = null
       return { ok: true }
     }
 
-    // 1) snapshot —— 深拷当前 columns（仅用于本次 PATCH 失败回滚）
-    snapshot = { columns: JSON.parse(JSON.stringify(columns.value)) as Column[] }
+    // 1) 修正字段（数组位置已由 vuedraggable 移好）
+    task.column_id = targetColumnId
+    task.sort_order = newSortOrder
 
-    // 2) 零延迟本地落位：从旧列移除 → 插入目标列 + 改 column_id/sort_order
-    const oldCol = columns.value.find((c) => c.id === oldColumnId)
-    const newCol = columns.value.find((c) => c.id === targetColumnId)
-    if (!oldCol || !newCol) {
-      snapshot = null
-      return { ok: false, error: '列不存在' }
+    // 2) 重排目标列 tasks，保证 sort_order 升序（视觉稳定）
+    const targetCol = columns.value.find((c) => c.id === targetColumnId)
+    if (targetCol) {
+      targetCol.tasks = [...targetCol.tasks].sort((a, b) => a.sort_order - b.sort_order)
     }
 
-    if (oldColumnId !== targetColumnId) {
-      // 跨列：从旧列移除
-      oldCol.tasks = oldCol.tasks.filter((t) => t.id !== taskId)
-      task.column_id = targetColumnId
-      task.sort_order = newSortOrder
-      // 插入目标列（按 sort_order 保持升序）
-      const insertIdx = newCol.tasks.findIndex((t) => t.sort_order > newSortOrder)
-      if (insertIdx === -1) {
-        newCol.tasks.push(task)
-      } else {
-        newCol.tasks.splice(insertIdx, 0, task)
-      }
-    } else {
-      // 同列重排：仅改 sort_order（task 引用已在数组里）
-      task.sort_order = newSortOrder
-      newCol.tasks = [...newCol.tasks].sort((a, b) => a.sort_order - b.sort_order)
-    }
-
-    // 3) 异步 PATCH；opCounter++ 拿 myOp 守卫
+    // 3) 异步 PATCH；opCounter++ 拿 myOp 守卫（防两次 drop 串行竞态抹掉较新成功）
     opCounter++
     const myOp = opCounter
     try {
@@ -187,20 +191,42 @@ export const useBoardStore = defineStore('board', () => {
     }
   }
 
-  // 列头横拖后用全部 columns 当前顺序调 reorderColumns；失败 fetchBoard 复位。
-  async function reorderColumns(): Promise<{ ok: boolean; error?: string }> {
+  /**
+   * 列头横拖开始时快照（与 beginMove 同模式）。vuedraggable 外层 draggable 通过
+   * v-model 直接重排 columns.value 数组，故快照必须在拖拽**开始**时拍下。
+   *
+   * 调用时机：BoardView 的 outer draggable @start 事件。
+   */
+  function beginReorder(): void {
+    snapshot = { columns: JSON.parse(JSON.stringify(columns.value)) as Column[] }
+  }
+
+  /**
+   * 提交一次 vuedraggable 已完成的列重排（D-10/D-11/D-12 应用于列维度）。
+   *
+   * vuedraggable 已重排 columns.value 数组；本函数用当前顺序 PATCH 全量 array
+   * （后端 handler 期望 {items: [{column_id, sort_order}]}）。失败时用 pre-drag
+   * snapshot 复位列顺序。
+   */
+  async function commitReorder(): Promise<{ ok: boolean; error?: string }> {
+    if (!snapshot) {
+      snapshot = { columns: JSON.parse(JSON.stringify(columns.value)) as Column[] }
+    }
     const payload: boardApi.ReorderEntry[] = columns.value.map((c, i) => ({
       column_id: c.id,
       sort_order: (i + 1) * 10
     }))
-    // 乐观：columns 已是最新顺序；snapshot 失败时复位
-    const snap: Column[] = JSON.parse(JSON.stringify(columns.value)) as Column[]
+    opCounter++
+    const myOp = opCounter
     try {
       await boardApi.reorderColumns(currentBatchId.value, payload)
+      snapshot = null
       return { ok: true }
     } catch (e: unknown) {
-      // 失败复位
-      columns.value = snap
+      if (myOp === opCounter && snapshot) {
+        columns.value = snapshot.columns
+      }
+      snapshot = null
       const msg = e instanceof Error ? e.message : '列顺序更新失败，已恢复'
       ElMessage.error(msg)
       return { ok: false, error: msg }
@@ -294,12 +320,14 @@ export const useBoardStore = defineStore('board', () => {
     fetchBoard,
     findTaskById,
     findColumnById,
+    beginMove,
     moveTask,
+    beginReorder,
+    commitReorder,
     blockTask,
     unblockTask,
     createColumn,
     updateColumn,
-    reorderColumns,
     deleteColumnWithMigrate,
     createTask,
     updateTask,
