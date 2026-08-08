@@ -12,6 +12,8 @@ const menus = [
   { path: '/batches', title: '试制批次', icon: 'Box', perm: 'batch:read' },
   // Phase 4 04-03 append：物料优选库 nav 项（D-27：仅 append，不改 Phase 2 menus 段）
   { path: '/materials', title: '物料优选库', icon: 'Box', perm: 'material:read' },
+  // Phase 5 05-02 append：异常管理 nav 项（CONTEXT §D-38，D-25 ncr:read 全员）
+  { path: '/ncrs', title: '异常管理', icon: 'WarningFilled', perm: 'ncr:read' },
 ]
 
 function onLogout() {

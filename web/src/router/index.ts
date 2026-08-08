@@ -85,6 +85,25 @@ const routes: RouteRecordRaw[] = [
         name: 'attachments',
         component: () => import('@/views/attachment/AttachmentManager.vue'),
         meta: { title: '附件管理', perm: 'attachment:gc' }
+      },
+      // Phase 5 05-02 append：NCR 三路由（异常管理列表 + 创建 + 详情）
+      {
+        path: 'ncrs',
+        name: 'ncrs',
+        component: () => import('@/views/NcrListView.vue'),
+        meta: { title: '异常管理', perm: 'ncr:read' }
+      },
+      {
+        path: 'ncrs/new',
+        name: 'ncr-new',
+        component: () => import('@/views/NcrNewView.vue'),
+        meta: { title: '新建异常单', perm: 'ncr:write' }
+      },
+      {
+        path: 'ncrs/:id',
+        name: 'ncr-detail',
+        component: () => import('@/views/NcrDetailView.vue'),
+        meta: { title: '异常单详情', perm: 'ncr:read' }
       }
     ]
   },
