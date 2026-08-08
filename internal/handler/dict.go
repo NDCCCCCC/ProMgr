@@ -18,9 +18,14 @@ import (
 )
 
 // dictTestCategoryNodeDTO is the tree representation exposed to the UI.
+// 03-04 Rule-3: ID + ParentCode are required by the admin dict UI so that
+// edit/delete (PUT/DELETE /dict/test-categories/:id) can target a row. Both
+// fields are append-only additions to the DTO and do not alter existing keys.
 type dictTestCategoryNodeDTO struct {
+	ID         uint                         `json:"id"`
 	Code       string                       `json:"code"`
 	Name       string                       `json:"name"`
+	ParentCode string                       `json:"parent_code"`
 	SortOrder  int                          `json:"sort_order"`
 	Enabled    bool                         `json:"enabled"`
 	Children   []dictTestCategoryNodeDTO    `json:"children"`
@@ -43,11 +48,13 @@ type updateDictTestCategoryRequest struct {
 
 func toDictTestCategoryDTO(c model.DictTestCategory) dictTestCategoryNodeDTO {
 	return dictTestCategoryNodeDTO{
-		Code:      c.Code,
-		Name:      c.Name,
-		SortOrder: c.SortOrder,
-		Enabled:   c.Enabled,
-		Children:  []dictTestCategoryNodeDTO{},
+		ID:         c.ID,
+		Code:       c.Code,
+		Name:       c.Name,
+		ParentCode: c.ParentCode,
+		SortOrder:  c.SortOrder,
+		Enabled:    c.Enabled,
+		Children:   []dictTestCategoryNodeDTO{},
 	}
 }
 
