@@ -402,9 +402,18 @@ func (s *TaskService) UnblockTask(ctx context.Context, a actor.Actor, taskID uin
 
 // Delete 删除工单。
 //
-// 权限：PermBoardTaskDelete（admin+tester，D-17）。
-// 数据级 ownership（D-18 + 安全审计 T-2）：admin 旁路；tester 只能删自己名下的工单。
-// 行为：物理删除（BaseModel 不含 DeletedAt，无软删除）。
+// Delete 在事务中先清掉挂在该 task 上的下游数据，再删 task 本身。
+//
+// 历史：Phase 3 (03-02) 在 test_records / ncrs / problem_library 全部加 OnDelete:RESTRICT
+// 的 FK 指向 test_tasks，是为了避免误删带历史的工单。但 board.Delete 是 admin / 持单人
+// 主动的删工单动作，下游记录由本调用方决定其命运 —— 因此在事务内按固定顺序清空：
+//   1. ncrs(task_id) → ncr_steps / ncr_causes / ncr_team_members / problem_library /
+//      ncr_ica_scopes（这些表的 FK 指向 ncrs，且 task 级 NCR 走 handoff 时会把 record_id 一起带来，
+//      但 record 又被 test_records 引，故先清 ncr 侧的 record 关联）
+//   2. test_records(task_id) → test_record_items(record_id) → attachments(biz_type=test_record)
+//   3. test_tasks(id)
+//
+// 物理删除（BaseModel 不含 DeletedAt，无软删除）。
 func (s *TaskService) Delete(ctx context.Context, a actor.Actor, taskID uint) error {
 	if !a.HasPerm(model.PermBoardTaskDelete) {
 		return service.ErrForbidden
@@ -419,8 +428,85 @@ func (s *TaskService) Delete(ctx context.Context, a actor.Actor, taskID uint) er
 	if err := enforceTaskOwnership(a, &t); err != nil {
 		return err
 	}
-	if err := s.DB.WithContext(ctx).Delete(&model.TestTask{}, taskID).Error; err != nil {
-		return fmt.Errorf("delete task: %w", err)
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 1. NCR 链：先把 task 上的 NCR 解开 record 引用，再清 NCR 子表，再删 NCR 本身。
+		if err := tx.Model(&model.Ncr{}).
+			Where("task_id = ?", taskID).
+			Update("record_id", nil).Error; err != nil {
+			return fmt.Errorf("null ncr.record_id: %w", err)
+		}
+		if err := tx.Model(&model.Ncr{}).
+			Where("task_id = ?", taskID).
+			Update("verification_record_id", nil).Error; err != nil {
+			return fmt.Errorf("null ncr.verification_record_id: %w", err)
+		}
+		if err := deleteNcrSubtreeForTask(tx, taskID); err != nil {
+			return err
+		}
+		// 2. TestRecord 链：先取本 task 上的 record IDs，再清 Items + Attachments + Records。
+		var recordIDs []uint
+		if err := tx.Model(&model.TestRecord{}).
+			Where("task_id = ?", taskID).
+			Pluck("id", &recordIDs).Error; err != nil {
+			return fmt.Errorf("pluck test_records: %w", err)
+		}
+		if len(recordIDs) > 0 {
+			if err := tx.Where("record_id IN ?", recordIDs).
+				Delete(&model.TestRecordItem{}).Error; err != nil {
+				return fmt.Errorf("delete test_record_items: %w", err)
+			}
+			// attachments 用 (biz_type, biz_id) 复合键，按已确认的记录清理
+			if err := tx.Where("biz_type = ? AND biz_id IN ?", model.BizTypeTestRecord, recordIDs).
+				Delete(&model.Attachment{}).Error; err != nil {
+				return fmt.Errorf("delete attachments: %w", err)
+			}
+			if err := tx.Where("id IN ?", recordIDs).
+				Delete(&model.TestRecord{}).Error; err != nil {
+				return fmt.Errorf("delete test_records: %w", err)
+			}
+		}
+		// 3. task 本身
+		if err := tx.Delete(&model.TestTask{}, taskID).Error; err != nil {
+			return fmt.Errorf("delete task: %w", err)
+		}
+		return nil
+	})
+}
+
+// deleteNcrSubtreeForTask 在同一事务中按固定顺序清掉挂在 task 上的 NCR 子树。
+func deleteNcrSubtreeForTask(tx *gorm.DB, taskID uint) error {
+	var ncrIDs []uint
+	if err := tx.Model(&model.Ncr{}).
+		Where("task_id = ?", taskID).
+		Pluck("id", &ncrIDs).Error; err != nil {
+		return fmt.Errorf("pluck ncrs: %w", err)
+	}
+	if len(ncrIDs) == 0 {
+		return nil
+	}
+	if err := tx.Where("ncr_id IN ?", ncrIDs).
+		Delete(&model.NcrStep{}).Error; err != nil {
+		return fmt.Errorf("delete ncr_steps: %w", err)
+	}
+	if err := tx.Where("ncr_id IN ?", ncrIDs).
+		Delete(&model.NcrCause{}).Error; err != nil {
+		return fmt.Errorf("delete ncr_causes: %w", err)
+	}
+	if err := tx.Where("ncr_id IN ?", ncrIDs).
+		Delete(&model.NcrTeamMember{}).Error; err != nil {
+		return fmt.Errorf("delete ncr_team_members: %w", err)
+	}
+	if err := tx.Where("ncr_id IN ?", ncrIDs).
+		Delete(&model.NcrIcaScope{}).Error; err != nil {
+		return fmt.Errorf("delete ncr_ica_scopes: %w", err)
+	}
+	if err := tx.Where("ncr_id IN ?", ncrIDs).
+		Delete(&model.ProblemLibrary{}).Error; err != nil {
+		return fmt.Errorf("delete problem_library: %w", err)
+	}
+	if err := tx.Where("id IN ?", ncrIDs).
+		Delete(&model.Ncr{}).Error; err != nil {
+		return fmt.Errorf("delete ncrs: %w", err)
 	}
 	return nil
 }
