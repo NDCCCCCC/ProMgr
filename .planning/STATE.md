@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-last_updated: "2026-08-08T14:01:41.133Z"
+last_updated: "2026-08-08T14:27:34.917Z"
 progress:
   total_phases: 8
   completed_phases: 3
-  total_plans: 13
-  completed_plans: 9
+  total_plans: 16
+  completed_plans: 10
   percent: 38
 ---
 
@@ -26,8 +26,8 @@ progress:
 
 ## Current Position
 
-Phase: 5
-Plan: Not started
+Phase: 03 (test) — EXECUTING
+Plan: 2 of 4
 
 - **Phase 4**: 04-01 ✓ DONE → 04-02 ✓ DONE → 04-03 ✓ DONE. 全 15 REQ 闭环（ATT-01..07 + MAT-01..08）。可触发 /gsd:complete-milestone 合并主线（web/dist rebuild + DB rename + seed 合并）
 - **Phase 4 04-03 status**: 附件后端（Upload UUID stored_path + 20MiB/MIME 白名单 + state=temp / ConfirmBatchTx ownership 硬条件 / RunGC WHERE 硬编码 state=temp 永不删 confirmed / 6 端点 + /uploads JWT 守卫）+ Material 前端全集（ElTableV2 全列 width:number + DslInput + vuedraggable 列拖拽调序 MAT-02 + 4 Tab 详情含 ECharts 力导向图 50 节点兜底 + 表单 confirm 失败回滚）+ Attachment 4 路预览（image/PDF/xlsx/兜底）+ 串行上传队列；13 新测试全 PASS（service 9 + handler 3 + migrate 1）；vue-tsc 0 err；layering + cross-compile（41 MB）绿；4 偏差（ConfirmBatch WHERE biz_type 修正 / 具体路由 /materials/:id/attachments / NewAPI 6→7+NewRouter 3→4 / token 变量名对齐）
@@ -48,6 +48,7 @@ Plan: Not started
 | Cross-compile | CGO_ENABLED=0 linux/amd64 OK | OK (Phase 1 + Phase 2 + Phase 4 04-01/04-02/04-03 verified, 41 MB) |
 | Service-layer unit tests | OK/NG, blocked, reorder, RBAC, DSL | OK (board 31 + material 31 + attachment 9 + columnscheme 4 + dsl 6 tests PASS) |
 | Visual spec compliance | 12-pt UI-SPEC ANSI tokens | 7 auto-PASS + 4 visual pending human smoke + 1 partial deferred (COLOR_PRESETS) |
+| Phase 03 P01 | 25m | 3 tasks | 16 files |
 
 ### Plan execution log
 
@@ -199,3 +200,8 @@ None.
 - **Phase 1 status**: 3 plans executed; Phase 1 closed; foundation ready
 - **Phase 2 status**: 02-01 + 02-02 + 02-03 all done; Phase 2 (Board) CLOSED — kanban leg of core demo loop is end-to-end runnable
 - **Parallel note**: Phase 2 UAT commit (c38bad0) landed interstitially during 04-03 execution; 04-03 全程 pathspec-scoped 提交，未触 Phase 2 文件
+
+## Decisions
+
+- [Phase ?]: Independent dict_test_categories table separated from dict_defect_categories (INSP-01) — Inspection vocabulary and NCR defect vocabulary serve different reporting domains and have different owners. Sharing one table forces them to evolve together.
+- [Phase ?]: TestRecord.LockedAt *time.Time column added in Phase 3 03-01 (forward-declared before Plan 02 actually writes to it) — glebarez/sqlite ADD COLUMN is verified Phase 4 04-03-compatible. Adding the column now means Plan 02 only needs to write code, not change schema.

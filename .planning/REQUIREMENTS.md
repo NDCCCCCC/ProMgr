@@ -55,7 +55,7 @@
 
 ### 检验数据 (INSP)
 
-- [ ] **INSP-01**: admin 可维护检验项字典（名称/单位/规格下限 LSL/规格上限 USL/类别）
+- [x] **INSP-01**: admin 可维护检验项字典（名称/单位/规格下限 LSL/规格上限 USL/类别）
 - [ ] **INSP-02**: 用户可为工单新建检验记录，动态增删检验项行
 - [ ] **INSP-03**: 选择检验项后自动带出单位，并在输入框下提示规格范围
 - [ ] **INSP-04**: 输入实测值后实时按 LSL/USL 自动判定 OK/NG 并染色，无需手动选择
@@ -222,7 +222,7 @@
 | BOARD-10 | Phase 2 | Complete |
 | BOARD-11 | Phase 2 | Complete |
 | BOARD-12 | Phase 2 | Complete |
-| INSP-01 | Phase 3 | Pending |
+| INSP-01 | Phase 3 | Complete |
 | INSP-02 | Phase 3 | Pending |
 | INSP-03 | Phase 3 | Pending |
 | INSP-04 | Phase 3 | Pending |
