@@ -9,7 +9,7 @@
 
 ## Phases
 
-- [ ] **Phase 1: Foundation** — 地基与权限 (D1–D2)：schema + embed + GORM/SQLite + JWT/RBAC 双端 + Product/Batch CRUD + Swagger
+- [x] **Phase 1: Foundation** — 地基与权限 (D1–D2)：schema + embed + GORM/SQLite + JWT/RBAC 双端 + Product/Batch CRUD + Swagger (completed 2026-08-08)
 - [ ] **Phase 2: Board** — 试制看板 (D3–D4)：列 CRUD + 双层拖拽 + 乐观更新 + `is_blocked` + WIP 告警 + 删列迁移
 - [ ] **Phase 3: Test** — 检验数据 (D5)：TestParam 字典 + 动态表单 + 自动 OK/NG + 主+子+附件单事务
 - [ ] **Phase 4: Materials** — 物料优选库 (D6–D9)：附件生命周期 + Material CRUD (含 LTB 种子) + ElTableV2 虚拟滚动 + DSL 筛选 + ECharts 关系图谱
@@ -34,9 +34,9 @@
   5. `CGO_ENABLED=0` 从 Windows 交叉编译出 linux/amd64 可执行文件，Swagger 暴露所有接口（FOUND-09, FOUND-10）
 **Plans**: 3 plans
 **Plan list**:
-- [ ] 01-01-PLAN.md — 工程骨架与数据底座（Go module + 20+ schema + AutoMigrate + embed + SPA fallback + 6-pragma DSN + 种子 + CGO 交叉编译 smoke）
-- [ ] 01-02-PLAN.md — 鉴权骨架 + 前端骨架 + Swagger（JWT + RBAC + Actor 注入 + 路由守卫 + v-perm + login/me handler + swag init）
-- [ ] 01-03-PLAN.md — Product/Batch 业务闭环（service + handler + 列表分页 + 详情聚合 0 值 + 角色矩阵 + UI + README）
+- [x] 01-01-PLAN.md — 工程骨架与数据底座（Go module + 20+ schema + AutoMigrate + embed + SPA fallback + 6-pragma DSN + 种子 + CGO 交叉编译 smoke）
+- [x] 01-02-PLAN.md — 鉴权骨架 + 前端骨架 + Swagger（JWT + RBAC + Actor 注入 + 路由守卫 + v-perm + login/me handler + swag init）
+- [x] 01-03-PLAN.md — Product/Batch 业务闭环（service + handler + 列表分页 + 详情聚合 0 值 + 角色矩阵 + UI + README）
 **UI hint**: yes
 
 ### Phase 2: Board
@@ -151,7 +151,7 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 0/0 | Not started | - |
+| 1. Foundation | 3/3 | Complete    | 2026-08-08 |
 | 2. Board | 0/0 | Not started | - |
 | 3. Test | 0/0 | Not started | - |
 | 4. Materials | 0/0 | Not started | - |

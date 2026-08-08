@@ -20,23 +20,23 @@
 
 ### 地基与权限 (FOUND)
 
-- [ ] **FOUND-01**: 用户可用账号密码登录，获得 JWT，令牌过期后被拒绝访问
-- [ ] **FOUND-02**: 用户刷新页面后保持登录态，无需重新输入密码
-- [ ] **FOUND-03**: 系统首次启动自动建表并写入种子数据，无需手工执行 SQL
-- [ ] **FOUND-04**: 单个二进制文件启动后即可访问完整前端页面，无需另行部署静态资源
-- [ ] **FOUND-05**: 前端深链接（如直接访问 `/board/3`）刷新不 404；`/api/*` 的 404 返回 JSON 而非 HTML
-- [ ] **FOUND-06**: admin 可访问全部功能；tester 仅可操作自己名下数据；viewer 只读
-- [ ] **FOUND-07**: 越过前端直接调用 API 时，后端仍按角色拒绝无权操作（双端校验）
-- [ ] **FOUND-08**: 无权限的按钮/菜单在前端不可见或禁用（`v-perm` 指令）
-- [ ] **FOUND-09**: 开发者可通过 `/swagger/*` 查看并试调所有接口
-- [ ] **FOUND-10**: 可用 `CGO_ENABLED=0` 从 Windows 交叉编译出 linux/amd64 可执行文件
+- [x] **FOUND-01**: 用户可用账号密码登录，获得 JWT，令牌过期后被拒绝访问
+- [x] **FOUND-02**: 用户刷新页面后保持登录态，无需重新输入密码
+- [x] **FOUND-03**: 系统首次启动自动建表并写入种子数据，无需手工执行 SQL
+- [x] **FOUND-04**: 单个二进制文件启动后即可访问完整前端页面，无需另行部署静态资源
+- [x] **FOUND-05**: 前端深链接（如直接访问 `/board/3`）刷新不 404；`/api/*` 的 404 返回 JSON 而非 HTML
+- [x] **FOUND-06**: admin 可访问全部功能；tester 仅可操作自己名下数据；viewer 只读
+- [x] **FOUND-07**: 越过前端直接调用 API 时，后端仍按角色拒绝无权操作（双端校验）
+- [x] **FOUND-08**: 无权限的按钮/菜单在前端不可见或禁用（`v-perm` 指令）
+- [x] **FOUND-09**: 开发者可通过 `/swagger/*` 查看并试调所有接口
+- [x] **FOUND-10**: 可用 `CGO_ENABLED=0` 从 Windows 交叉编译出 linux/amd64 可执行文件
 
 ### 产品与批次 (PROD)
 
-- [ ] **PROD-01**: 用户可创建、编辑、停用产品型号（编码/名称/类别/描述）
-- [ ] **PROD-02**: 用户可在产品下创建试制批次，指定阶段门（EVT/DVT/PVT/MP）、计划起止、负责人
-- [ ] **PROD-03**: 用户可按产品、阶段、状态筛选批次列表
-- [ ] **PROD-04**: 批次详情页展示其下工单、检验记录、异常单的汇总入口
+- [x] **PROD-01**: 用户可创建、编辑、停用产品型号（编码/名称/类别/描述）
+- [x] **PROD-02**: 用户可在产品下创建试制批次，指定阶段门（EVT/DVT/PVT/MP）、计划起止、负责人
+- [x] **PROD-03**: 用户可按产品、阶段、状态筛选批次列表
+- [x] **PROD-04**: 批次详情页展示其下工单、检验记录、异常单的汇总入口
 
 ### 看板 (BOARD)
 
@@ -196,20 +196,20 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FOUND-01 | Phase 1 | Pending |
-| FOUND-02 | Phase 1 | Pending |
-| FOUND-03 | Phase 1 | Pending |
-| FOUND-04 | Phase 1 | Pending |
-| FOUND-05 | Phase 1 | Pending |
-| FOUND-06 | Phase 1 | Pending |
-| FOUND-07 | Phase 1 | Pending |
-| FOUND-08 | Phase 1 | Pending |
-| FOUND-09 | Phase 1 | Pending |
-| FOUND-10 | Phase 1 | Pending |
-| PROD-01 | Phase 1 | Pending |
-| PROD-02 | Phase 1 | Pending |
-| PROD-03 | Phase 1 | Pending |
-| PROD-04 | Phase 1 | Pending |
+| FOUND-01 | Phase 1 | Complete |
+| FOUND-02 | Phase 1 | Complete |
+| FOUND-03 | Phase 1 | Complete |
+| FOUND-04 | Phase 1 | Complete |
+| FOUND-05 | Phase 1 | Complete |
+| FOUND-06 | Phase 1 | Complete |
+| FOUND-07 | Phase 1 | Complete |
+| FOUND-08 | Phase 1 | Complete |
+| FOUND-09 | Phase 1 | Complete |
+| FOUND-10 | Phase 1 | Complete |
+| PROD-01 | Phase 1 | Complete |
+| PROD-02 | Phase 1 | Complete |
+| PROD-03 | Phase 1 | Complete |
+| PROD-04 | Phase 1 | Complete |
 | BOARD-01 | Phase 2 | Pending |
 | BOARD-02 | Phase 2 | Pending |
 | BOARD-03 | Phase 2 | Pending |
