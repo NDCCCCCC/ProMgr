@@ -25,6 +25,8 @@ const (
 	CodeInvalidBlockReason   = 10015 // 阻塞原因不在白名单（含 reason=other 但 note 为空）
 	CodeReportTemplateOld    = 10020
 	CodeDSLInvalid           = 10030 // Phase 4：DSL 表达式语法错误（D-04，MAT-04）
+	CodeAltCycle             = 10032 // Phase 4：替代料会形成循环（T-TAMPER 缓解，MAT-07，BFS 环检测）
+	CodeGraphTooLarge        = 10033 // Phase 4：关系图谱节点超 50 上限（T-DOS 缓解，MAT-08/D-24）
 )
 
 // 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
@@ -42,6 +44,8 @@ var (
 	ErrInvalidBlockReason  = BusinessError{Code: CodeInvalidBlockReason, Msg: "阻塞原因无效"}
 	ErrReportTemplateOld   = BusinessError{Code: CodeReportTemplateOld, Msg: "模板版本已过期，请刷新后重试"}
 	ErrDSLInvalid          = BusinessError{Code: CodeDSLInvalid, Msg: "DSL 表达式语法错误"}
+	ErrAltCycle            = BusinessError{Code: CodeAltCycle, Msg: "替代关系会形成循环"}
+	ErrGraphTooLarge       = BusinessError{Code: CodeGraphTooLarge, Msg: "关系节点超过 50 上限"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。
