@@ -194,6 +194,93 @@
 
 ## Traceability
 
-<!-- 由 gsd-roadmapper 在创建 ROADMAP.md 时填充：每条需求映射到唯一阶段 -->
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| FOUND-01 | Phase 1 | Pending |
+| FOUND-02 | Phase 1 | Pending |
+| FOUND-03 | Phase 1 | Pending |
+| FOUND-04 | Phase 1 | Pending |
+| FOUND-05 | Phase 1 | Pending |
+| FOUND-06 | Phase 1 | Pending |
+| FOUND-07 | Phase 1 | Pending |
+| FOUND-08 | Phase 1 | Pending |
+| FOUND-09 | Phase 1 | Pending |
+| FOUND-10 | Phase 1 | Pending |
+| PROD-01 | Phase 1 | Pending |
+| PROD-02 | Phase 1 | Pending |
+| PROD-03 | Phase 1 | Pending |
+| PROD-04 | Phase 1 | Pending |
+| BOARD-01 | Phase 2 | Pending |
+| BOARD-02 | Phase 2 | Pending |
+| BOARD-03 | Phase 2 | Pending |
+| BOARD-04 | Phase 2 | Pending |
+| BOARD-05 | Phase 2 | Pending |
+| BOARD-06 | Phase 2 | Pending |
+| BOARD-07 | Phase 2 | Pending |
+| BOARD-08 | Phase 2 | Pending |
+| BOARD-09 | Phase 2 | Pending |
+| BOARD-10 | Phase 2 | Pending |
+| BOARD-11 | Phase 2 | Pending |
+| BOARD-12 | Phase 2 | Pending |
+| INSP-01 | Phase 3 | Pending |
+| INSP-02 | Phase 3 | Pending |
+| INSP-03 | Phase 3 | Pending |
+| INSP-04 | Phase 3 | Pending |
+| INSP-05 | Phase 3 | Pending |
+| INSP-06 | Phase 3 | Pending |
+| INSP-07 | Phase 3 | Pending |
+| ATT-01 | Phase 4 | Pending |
+| ATT-02 | Phase 4 | Pending |
+| ATT-03 | Phase 4 | Pending |
+| ATT-04 | Phase 4 | Pending |
+| ATT-05 | Phase 4 | Pending |
+| ATT-06 | Phase 4 | Pending |
+| ATT-07 | Phase 4 | Pending |
+| MAT-01 | Phase 4 | Pending |
+| MAT-02 | Phase 4 | Pending |
+| MAT-03 | Phase 4 | Pending |
+| MAT-04 | Phase 4 | Pending |
+| MAT-05 | Phase 4 | Pending |
+| MAT-06 | Phase 4 | Pending |
+| MAT-07 | Phase 4 | Pending |
+| MAT-08 | Phase 4 | Pending |
+| NCR-01 | Phase 5 | Pending |
+| NCR-02 | Phase 5 | Pending |
+| NCR-03 | Phase 5 | Pending |
+| NCR-04 | Phase 5 | Pending |
+| NCR-05 | Phase 5 | Pending |
+| NCR-06 | Phase 5 | Pending |
+| NCR-07 | Phase 5 | Pending |
+| NCR-08 | Phase 5 | Pending |
+| NCR-09 | Phase 5 | Pending |
+| NCR-10 | Phase 5 | Pending |
+| NCR-11 | Phase 5 | Pending |
+| NCR-12 | Phase 5 | Pending |
+| NCR-13 | Phase 5 | Pending |
+| NCR-14 | Phase 5 | Pending |
+| RPT-01 | Phase 6 | Pending |
+| RPT-02 | Phase 6 | Pending |
+| RPT-03 | Phase 6 | Pending |
+| RPT-04 | Phase 6 | Pending |
+| RPT-05 | Phase 6 | Pending |
+| SCHED-01 | Phase 6 | Pending |
+| SCHED-02 | Phase 6 | Pending |
+| SCHED-03 | Phase 6 | Pending |
+| SCHED-04 | Phase 6 | Pending |
+| DATA-01 | Phase 6 | Pending |
+| DATA-02 | Phase 6 | Pending |
+| DATA-03 | Phase 6 | Pending |
+| DATA-04 | Phase 6 | Pending |
+| DATA-05 | Phase 6 | Pending |
+| ANLY-01 | Phase 7 | Pending |
+| ANLY-02 | Phase 7 | Pending |
+| ANLY-03 | Phase 7 | Pending |
+| ANLY-04 | Phase 7 | Pending |
+| ANLY-05 | Phase 7 | Pending |
+| ANLY-06 | Phase 7 | Pending |
+| ENG-01 | Phase 7 | Pending |
+| ENG-02 | Phase 7 | Pending |
+| ENG-03 | Phase 7 | Pending |
+| ENG-04 | Phase 7 | Pending |
 
-_待 roadmap 生成后填充。_
+**Coverage**: 86/86 v1 requirements mapped (100%). No orphans.
