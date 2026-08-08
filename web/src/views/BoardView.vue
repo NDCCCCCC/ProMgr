@@ -26,7 +26,7 @@
 import { computed, onMounted, ref } from 'vue'
 import draggable from 'vuedraggable'
 import { ElMessage } from 'element-plus'
-import { Lock, Warning, Rank, Plus, MoreFilled, Edit, Delete, EditPen } from '@element-plus/icons-vue'
+import { Lock, WarningFilled, Rank, Plus, MoreFilled, Edit, Delete, EditPen } from '@element-plus/icons-vue'
 import { useBoardStore } from '@/stores/board'
 import { useAuthStore } from '@/stores/auth'
 import { BlockReasonLabels, type Column, type Task } from '@/api/board'
@@ -173,18 +173,34 @@ function isWipOverflow(col: Column): boolean {
   return col.wip_limit > 0 && col.tasks.length > col.wip_limit
 }
 
-// KPI 填充条宽度（02-02 简化版；02-03 用 ANSI 颜色）
+// KPI 填充条宽度（02-03 ANSI 收敛）：count/wip_limit * 100%，wip_limit=0 → 100%
 function fillWidth(col: Column): string {
   if (col.wip_limit <= 0) return '100%'
   return Math.min(100, (col.tasks.length / col.wip_limit) * 100) + '%'
 }
 
-// 优先级 chip 颜色
-function priorityType(p: Task['priority']): 'danger' | 'warning' | 'info' | '' {
-  if (p === 'urgent') return 'danger'
-  if (p === 'high') return 'warning'
-  if (p === 'normal') return 'info'
-  return ''
+// KPI 5 段渐变 ratio（02-03 UI-SPEC §0.1 + plan §6）：
+//   0 = 安全 (≤60%)            → solid green
+//   1 = 接近上限 (60-100%)     → green→yellow
+//   2 = 超限 (>100-150%)       → green→yellow→amber
+//   3 = 严重超限 (>150-200%)   → +red stop
+//   4 = 极端超限 (>200%)       → +deep-red stop
+function kpiRatio(col: Column): number {
+  if (col.wip_limit <= 0) return 0
+  const r = col.tasks.length / col.wip_limit
+  if (r <= 0.6) return 0
+  if (r <= 1.0) return 1
+  if (r <= 1.5) return 2
+  if (r <= 2.0) return 3
+  return 4
+}
+
+// 优先级 chip class（02-03 用 ANSI palette 替换 EP tag type）
+function priorityClass(p: Task['priority']): string {
+  if (p === 'urgent') return 'priority-urgent'
+  if (p === 'high') return 'priority-high'
+  if (p === 'normal') return 'priority-normal'
+  return 'priority-low'
 }
 function priorityLabel(p: Task['priority']): string {
   if (p === 'urgent') return 'P1'
@@ -240,7 +256,7 @@ function blockTooltip(t: Task): string {
               content="WIP 超限（建议优先处理，但允许拖入）"
               placement="top"
             >
-              <el-icon class="wip-icon"><Warning /></el-icon>
+              <el-icon class="wip-icon"><WarningFilled /></el-icon>
             </el-tooltip>
             <span class="col-spacer" />
             <el-dropdown v-if="auth.hasPerm('board:column:write') || auth.hasPerm('board:column:delete')" trigger="click" @command="(cmd: string) => cmd === 'edit' ? openEditColumn(col) : openDeleteColumn(col)">
@@ -254,11 +270,11 @@ function blockTooltip(t: Task): string {
             </el-dropdown>
           </div>
 
-          <!-- KPI sub-row（02-02 简化版） -->
+          <!-- KPI sub-row（02-03 ANSI 5 段渐变 + 4px 填充条） -->
           <div class="kpi-row">
             <span class="kpi-count mono">{{ col.tasks.length }}{{ col.wip_limit > 0 ? '/' + col.wip_limit : '' }}</span>
-            <div class="kpi-fill-track">
-              <div class="kpi-fill-bar" :style="{ width: fillWidth(col) }" />
+            <div class="kpi-bar">
+              <div class="kpi-bar-fill" :data-ratio="kpiRatio(col)" :style="{ width: fillWidth(col) }" />
             </div>
           </div>
 
@@ -299,7 +315,7 @@ function blockTooltip(t: Task): string {
                   <span v-if="t.product_model">{{ t.product_model }}</span>
                 </div>
                 <div class="card-meta">
-                  <el-tag size="small" :type="priorityType(t.priority)">{{ priorityLabel(t.priority) }}</el-tag>
+                  <span class="priority-chip" :class="priorityClass(t.priority)">{{ priorityLabel(t.priority) }}</span>
                   <span class="assignee mono">{{ t.assignee_id != null ? '#' + t.assignee_id : '—' }}</span>
                   <span class="card-actions" v-if="auth.role === 'admin' || auth.role === 'tester'">
                     <el-icon v-if="!t.is_blocked" class="action-icon" title="阻塞" @click.stop="openBlockTask(t)"><Lock /></el-icon>
@@ -352,35 +368,45 @@ function blockTooltip(t: Task): string {
 </template>
 
 <style scoped>
+/* ============================================================
+ * BoardView — Workshop HMI visual (02-03 UI-SPEC §3-§5)
+ *
+ * All colors / radii / shadows / fonts come from _tokens.css.
+ * No hardcoded hex; no EP defaults (#409EFF / #67C23A / #E6A23C /
+ * #F56C6C / #909399 are explicitly forbidden per UI-SPEC §3.4).
+ * ============================================================ */
+
 .board-view {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-/* Shift bar */
+/* Shift bar — workshop HMI header band */
 .board-shift-bar {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 8px 12px;
-  background: #f5f7fa;
-  border-radius: 4px;
+  background: var(--ansi-grey-100);
+  border: 1px solid var(--hairline);
+  border-radius: var(--border-radius);
   font-size: 13px;
 }
 .shift-label {
-  color: #606266;
+  color: var(--ansi-grey-700);
 }
 .shift-label.blocked {
-  color: #f56c6c;
+  color: var(--ansi-red-700);
   font-weight: 600;
 }
 .shift-spacer {
   flex: 1;
 }
 .mono {
-  font-family: 'JetBrains Mono', 'Menlo', 'Consolas', monospace;
+  font-family: var(--font-mono);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Column row（横拖容器） */
@@ -388,90 +414,150 @@ function blockTooltip(t: Task): string {
   display: flex;
   gap: 16px;
   overflow-x: auto;
-  padding-bottom: 8px;
+  padding: 12px;
   min-height: 200px;
+  background: var(--ansi-grey-100);
+  border-radius: var(--border-radius);
 }
 .board-col {
   display: flex;
   flex-direction: column;
-  min-width: 240px;
-  width: 240px;
-  background: #f5f7fa;
-  border-radius: 4px;
-  border-left: 3px solid #909399;
+  min-width: 280px;
+  width: 280px;
+  background: white;
+  border: 1px solid var(--hairline);
+  border-radius: var(--border-radius);
+  border-left: 3px solid var(--ansi-grey-500);
 }
 .board-col.col-terminal {
-  border-left-color: #67c23a;
+  border-left-color: var(--ansi-green-700);
 }
 .board-col.col-wip-overflow {
-  border-left-color: #e6a23c;
+  border-left-color: var(--ansi-amber-600);
 }
 
 /* 列头 */
 .col-header {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 10px 4px;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hairline);
 }
 .col-drag-handle {
   cursor: grab;
-  color: #909399;
+  color: var(--ansi-grey-500);
   display: inline-flex;
   align-items: center;
   padding: 2px;
+  /* WCAG 2.5.8 — drag handle hit-area ≥ 24x24 */
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  justify-content: center;
 }
 .col-drag-handle.handle-disabled {
   cursor: default;
   opacity: 0.3;
 }
+.col-drag-handle:not(.handle-disabled):hover {
+  color: var(--copper-500);
+}
 .col-drag-handle:active {
   cursor: grabbing;
 }
 .col-name {
+  font-family: var(--font-mono);
   font-weight: 600;
   font-size: 14px;
-  color: #303133;
+  color: var(--ansi-grey-900);
 }
 .wip-icon {
-  color: #e6a23c;
+  color: var(--ansi-amber-600);
+  animation: wip-pulse 1.4s ease-in-out infinite;
+}
+@keyframes wip-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
 .col-spacer {
   flex: 1;
 }
 .col-menu {
   cursor: pointer;
-  color: #909399;
+  color: var(--ansi-grey-500);
 }
 .col-menu:hover {
-  color: #409eff;
+  color: var(--copper-500);
 }
 
-/* KPI sub-row（02-02 简化版；02-03 ANSI 收敛） */
+/* KPI sub-row（02-03 ANSI 5 段渐变） */
 .kpi-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 10px 8px;
+  padding: 6px 12px 8px;
 }
 .kpi-count {
+  font-family: var(--font-mono);
   font-size: 12px;
-  color: #606266;
+  font-weight: 600;
+  color: var(--ansi-grey-700);
 }
-.kpi-fill-track {
+.kpi-bar {
   flex: 1;
   height: 4px;
-  background: #e4e7ed;
-  border-radius: 2px;
+  background: var(--ansi-grey-300);
+  position: relative;
+  border-radius: 1px;
   overflow: hidden;
 }
-.kpi-fill-bar {
+.kpi-bar-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
   height: 100%;
-  background: #67c23a;
-  transition: width 0.2s;
+  transition: width 0.2s ease;
 }
-.col-wip-overflow .kpi-fill-bar {
-  background: #e6a23c;
+.kpi-bar-fill[data-ratio='0'] {
+  background: var(--kpi-seg-0);
+}
+.kpi-bar-fill[data-ratio='1'] {
+  background: linear-gradient(
+    to right,
+    var(--kpi-seg-0) 0%,
+    var(--kpi-seg-1) 100%
+  );
+}
+.kpi-bar-fill[data-ratio='2'] {
+  background: linear-gradient(
+    to right,
+    var(--kpi-seg-0) 0%,
+    var(--kpi-seg-1) 50%,
+    var(--kpi-seg-2) 100%
+  );
+}
+.kpi-bar-fill[data-ratio='3'] {
+  background: linear-gradient(
+    to right,
+    var(--kpi-seg-0) 0%,
+    var(--kpi-seg-1) 33%,
+    var(--kpi-seg-2) 66%,
+    var(--kpi-seg-3) 100%
+  );
+}
+.kpi-bar-fill[data-ratio='4'] {
+  background: linear-gradient(
+    to right,
+    var(--kpi-seg-0) 0%,
+    var(--kpi-seg-1) 25%,
+    var(--kpi-seg-2) 50%,
+    var(--kpi-seg-3) 75%,
+    var(--kpi-seg-4) 100%
+  );
 }
 
 /* 卡片列表 */
@@ -480,32 +566,57 @@ function blockTooltip(t: Task): string {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 4px 10px;
+  padding: 4px 8px 8px;
   min-height: 60px;
 }
 
-/* 卡片 */
+/* 卡片 — 1px hairline + 2px radius + 1-stop shadow (UI-SPEC §5.3) */
 .task-card {
-  background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 4px;
-  padding: 8px 10px;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
+  background: white;
+  border: 1px solid var(--hairline);
+  border-radius: var(--border-radius);
+  padding: 8px 12px;
+  min-height: 56px;
+  margin: 4px 0;
+  box-shadow: var(--card-shadow-default);
   cursor: grab;
+  transition: box-shadow 0.15s ease;
+}
+.task-card:hover {
+  box-shadow: var(--card-shadow-hover);
 }
 .task-card:active {
   cursor: grabbing;
 }
+
+/* 阻塞卡视觉（02-03 替换 02-02 grayscale）：
+ *   1px solid --ansi-red-300 + repeating-linear-gradient 对角 hatched 背景 +
+ *   cursor:not-allowed + filter:none（显式去除 02-02 grayscale）。
+ *   四重冗余通道（color + texture + icon + cursor）满足 UI-SPEC §0.4
+ *   color-blind safety（≥3 通道）。 */
 .task-card.card--blocked {
-  filter: grayscale(0.6) opacity(0.85);
+  filter: none; /* explicitly removes 02-02 grayscale */
+  border: 1px solid var(--ansi-red-300) !important;
+  background: white;
+  background-image: repeating-linear-gradient(
+    45deg,
+    white,
+    white 8px,
+    var(--ansi-red-300) 8px,
+    var(--ansi-red-300) 9px
+  );
   cursor: not-allowed;
+}
+.task-card.card--blocked:hover {
+  /* UI-SPEC §5.5 step 6 — blocked cards do not lift shadow on hover */
+  box-shadow: var(--card-shadow-default);
 }
 .task-card.card--nodrag {
   cursor: default;
 }
 .task-card.card-ghost {
   opacity: 0.5;
-  background: #ecf5ff;
+  background: var(--ansi-amber-300);
 }
 .card-title-row {
   display: flex;
@@ -513,13 +624,13 @@ function blockTooltip(t: Task): string {
   gap: 4px;
 }
 .lock-icon {
-  color: #f56c6c;
+  color: var(--ansi-red-700);
   flex-shrink: 0;
 }
 .card-title {
   font-size: 13px;
   font-weight: 600;
-  color: #303133;
+  color: var(--ansi-grey-900);
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -529,8 +640,9 @@ function blockTooltip(t: Task): string {
   flex-shrink: 0;
 }
 .card-sub {
+  font-family: var(--font-mono);
   font-size: 12px;
-  color: #909399;
+  color: var(--ansi-grey-500);
   margin-top: 4px;
 }
 .card-meta {
@@ -540,8 +652,38 @@ function blockTooltip(t: Task): string {
   margin-top: 6px;
   font-size: 12px;
 }
+
+/* Priority chip — 02-03 ANSI palette replaces EP tag types
+ * (UI-SPEC §3.4 bans #F56C6C / #E6A23C / #67C23A / #909399 defaults) */
+.priority-chip {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 4px;
+  border-radius: var(--border-radius);
+  line-height: 1.4;
+}
+.priority-urgent {
+  background: var(--ansi-red-700);
+  color: white;
+}
+.priority-high {
+  background: var(--ansi-amber-600);
+  color: white;
+}
+.priority-normal {
+  background: var(--ansi-grey-300);
+  color: var(--ansi-grey-900);
+}
+.priority-low {
+  background: var(--ansi-grey-100);
+  color: var(--ansi-grey-500);
+}
 .assignee {
-  color: #909399;
+  font-family: var(--font-mono);
+  color: var(--ansi-grey-500);
 }
 .card-actions {
   margin-left: auto;
@@ -551,14 +693,20 @@ function blockTooltip(t: Task): string {
 }
 .action-icon {
   cursor: pointer;
-  color: #909399;
+  color: var(--ansi-grey-500);
+  /* WCAG 2.5.8 — inline action icons hit-area ≥ 24x24 */
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .action-icon:hover {
-  color: #409eff;
+  color: var(--copper-500);
 }
 
 /* 列底 */
 .col-footer {
-  padding: 4px 10px 8px;
+  padding: 4px 8px 8px;
 }
 </style>

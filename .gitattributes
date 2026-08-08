@@ -1,0 +1,34 @@
+# Explicit binary file types — protects against autocrlf corruption
+# (Windows + core.autocrlf=true would otherwise expand LF bytes inside
+# binaries to CRLF, corrupting woff2/woff/png/jpg/etc.). 02-03 caught
+# this when NotoSansSC-Bold.woff2 grew +1890 bytes after a status pass.
+
+# Web fonts
+*.woff2  binary
+*.woff   binary
+*.ttf    binary
+*.otf    binary
+*.eot    binary
+
+# Images
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.webp   binary
+*.ico    binary
+*.svg    text
+
+# Documents
+*.pdf    binary
+
+# Archives
+*.zip    binary
+*.gz     binary
+*.tar    binary
+
+# Lockfiles (already LF by tooling convention; force text+LF to keep
+# npm install / go mod consistent across platforms)
+*.lockb  binary
+package-lock.json  text eol=lf
+go.sum             text eol=lf

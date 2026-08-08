@@ -118,6 +118,7 @@ async function submit() {
     :model-value="modelValue"
     :title="isEdit ? `编辑工单 ${task?.id ? 'WO-' + task.id : ''}` : '新建工单'"
     width="520px"
+    class="pro-dialog"
     v-perm="'board:task:write'"
     @update:model-value="(v: boolean) => emit('update:modelValue', v)"
   >
@@ -151,9 +152,22 @@ async function submit() {
 </template>
 
 <style scoped>
+/* 02-03 — pro-dialog: form labels aligned, buttons respect --touch-target-min */
+.pro-dialog :deep(.el-form-item__label) {
+  min-width: 80px;
+  font-family: var(--font-sans);
+  color: var(--ansi-grey-700);
+}
+.pro-dialog :deep(.el-dialog__title) {
+  font-weight: 600;
+  color: var(--ansi-grey-900);
+}
+.pro-dialog :deep(.el-button) {
+  min-height: var(--touch-target-min); /* WCAG 2.5.8 floor */
+}
 .hint {
   margin-left: 12px;
   font-size: 12px;
-  color: #909399;
+  color: var(--ansi-grey-500);
 }
 </style>

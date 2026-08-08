@@ -79,6 +79,7 @@ async function submit() {
     :model-value="modelValue"
     :title="`删除列「${column?.name ?? ''}」`"
     width="460px"
+    class="pro-dialog"
     v-perm="'board:column:delete'"
     @update:model-value="(v: boolean) => emit('update:modelValue', v)"
   >
@@ -114,16 +115,31 @@ async function submit() {
 </template>
 
 <style scoped>
+/* 02-03 — pro-dialog: destructive flow uses --ansi-red-700 for danger copy */
+.pro-dialog :deep(.el-dialog__title) {
+  font-weight: 600;
+  color: var(--ansi-grey-900);
+}
+.pro-dialog :deep(.el-form-item__label) {
+  min-width: 80px;
+  font-family: var(--font-sans);
+  color: var(--ansi-grey-700);
+}
 .body-text {
   font-size: 13px;
   line-height: 1.6;
-  color: #606266;
+  color: var(--ansi-grey-700);
 }
 .body-text p {
   margin: 0 0 8px;
 }
+.body-text strong {
+  color: var(--ansi-grey-900);
+  font-family: var(--font-mono);
+}
 .warn-text {
-  color: #f56c6c;
+  color: var(--ansi-red-700); /* UI-SPEC §3.4 — replaces banned #F56C6C */
   font-size: 12px;
+  font-weight: 600;
 }
 </style>

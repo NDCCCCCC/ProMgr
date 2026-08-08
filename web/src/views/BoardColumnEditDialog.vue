@@ -112,6 +112,7 @@ async function submit() {
     :model-value="modelValue"
     :title="isEdit ? `更新看板列「${column?.name ?? ''}」` : '创建看板列'"
     width="460px"
+    class="pro-dialog"
     v-perm="'board:column:write'"
     @update:model-value="(v: boolean) => emit('update:modelValue', v)"
   >
@@ -143,9 +144,22 @@ async function submit() {
 </template>
 
 <style scoped>
+/* 02-03 — pro-dialog: form labels get a min-width floor for alignment */
+.pro-dialog :deep(.el-form-item__label) {
+  min-width: 80px;
+  font-family: var(--font-sans);
+  color: var(--ansi-grey-700);
+}
+.pro-dialog :deep(.el-dialog__title) {
+  font-weight: 600;
+  color: var(--ansi-grey-900);
+}
+.pro-dialog :deep(.el-dialog__body) {
+  color: var(--ansi-grey-900);
+}
 .hint {
   margin-left: 12px;
   font-size: 12px;
-  color: #909399;
+  color: var(--ansi-grey-500);
 }
 </style>

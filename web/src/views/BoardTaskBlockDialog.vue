@@ -7,6 +7,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { WarningFilled } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { useBoardStore } from '@/stores/board'
 import { useBlockReasons } from '@/composables/useBlockReasons'
@@ -81,11 +82,18 @@ async function submit() {
 <template>
   <el-dialog
     :model-value="modelValue"
-    :title="`阻塞工单 ${task ? 'WO-' + task.id : ''}？`"
     width="460px"
+    class="pro-dialog"
     v-perm="'board:task:write'"
     @update:model-value="(v: boolean) => emit('update:modelValue', v)"
   >
+    <!-- 02-03 — title 用 #title slot 在标题前加红色 WarningFilled 图标（UI-SPEC §0.4） -->
+    <template #title>
+      <span class="dialog-title">
+        <el-icon class="warn-icon"><WarningFilled /></el-icon>
+        <span>阻塞工单 {{ task ? 'WO-' + task.id : '' }}？</span>
+      </span>
+    </template>
     <p class="body-text">选择阻塞原因，必要时备注细节。</p>
     <el-form ref="formRef" :model="{ reason, note }" :rules="rules" label-width="80px">
       <el-form-item label="原因" prop="reason">
@@ -110,9 +118,35 @@ async function submit() {
 </template>
 
 <style scoped>
+/* 02-03 — pro-dialog with red warn-icon prefix (UI-SPEC §5.5 + §0.4
+ * color-blind safety: state encoded by color + icon + text + texture) */
+.pro-dialog :deep(.el-dialog__title) {
+  font-weight: 600;
+  color: var(--ansi-grey-900);
+}
+.pro-dialog :deep(.el-form-item__label) {
+  min-width: 80px;
+  font-family: var(--font-sans);
+  color: var(--ansi-grey-700);
+}
+.pro-dialog :deep(.el-button) {
+  min-height: var(--touch-target-min); /* WCAG 2.5.8 floor */
+}
+.dialog-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ansi-grey-900);
+}
+.warn-icon {
+  color: var(--ansi-red-700); /* UI-SPEC §3.4 — replaces banned #F56C6C */
+  font-size: 18px;
+}
 .body-text {
   font-size: 13px;
-  color: #606266;
+  color: var(--ansi-grey-700);
   margin: 0 0 12px;
 }
 </style>
