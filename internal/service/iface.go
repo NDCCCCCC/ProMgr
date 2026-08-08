@@ -29,20 +29,6 @@ func (a Actor) HasPerm(code string) bool {
 // IsAdmin 快速判断，避免在 service 里反复写 a.Role == model.RoleAdmin。
 func (a Actor) IsAdmin() bool { return a.Role == model.RoleAdmin }
 
-// Services 是所有业务 service 的聚合根，由 main.go 一次性装配。
-//
-// 现阶段各业务 service 还没建（01-02 之后逐步补），这里只保留骨架与 ctx 约定。
-type Services struct {
-	// Auth   *AuthService
-	// Product *ProductService
-	// Batch   *BatchService
-	// Board   *BoardService
-	// Test    *TestService
-	// Ncr     *NcrService
-	// Report  *ReportService
-	// Material *MaterialService
-}
-
 // ctxKey 是不可导出的 context key 类型，避免与其它包串扰。
 type ctxKey string
 
@@ -57,4 +43,14 @@ func WithActor(ctx context.Context, a Actor) context.Context {
 func ActorFromCtx(ctx context.Context) (Actor, bool) {
 	a, ok := ctx.Value(actorCtxKey).(Actor)
 	return a, ok
+}
+
+// Deps 是所有业务 service 聚合根（main.go 装配后注入 handler.API）。
+//
+// 历史包袱：之前用 Services{} 空结构体是占位。01-03 起需要装 Product/Batch/Auth 等
+// 具体 service。改用 Deps{} 让 main.go 显式传依赖。
+type Deps struct {
+	Auth    any // *auth.Service — 用 any 避免 service 包导入 auth 子包破坏分层
+	Product any // *product.Service
+	Batch   any // *batch.Service
 }

@@ -7,8 +7,6 @@
 //  3. 打开 DB + AutoMigrate + Seed
 //  4. 装配 Gin 路由（嵌入前端 dist）
 //  5. 启动 HTTP 服务
-//
-// 真实 DI 改为「手写依赖装配」，不用 wire / fx —— 16 人日里这是负债。
 package main
 
 import (
@@ -30,6 +28,8 @@ import (
 	"github.com/CPIC/promgr/internal/handler"
 	"github.com/CPIC/promgr/internal/middleware"
 	"github.com/CPIC/promgr/internal/service/auth"
+	"github.com/CPIC/promgr/internal/service/batch"
+	"github.com/CPIC/promgr/internal/service/product"
 )
 
 // @title       ProMgr API
@@ -67,14 +67,22 @@ func run(cfg config.Config) error {
 	if err != nil {
 		return fmt.Errorf("seed: %w", err)
 	}
-	slog.Info("bootstrap done", "seed_inserted", seedStats.Inserted, "seed_skipped", seedStats.Skipped)
+	bizStats, err := db.SeedBusinessIfEmpty(gdb, seedStats)
+	if err != nil {
+		return fmt.Errorf("seed business: %w", err)
+	}
+	slog.Info("bootstrap done",
+		"auth_inserted", seedStats.Inserted, "auth_skipped", seedStats.Skipped,
+		"biz_inserted", bizStats.Inserted-seedStats.Inserted, "biz_skipped", bizStats.Skipped-seedStats.Skipped)
 
 	// —— 3. 装配 service（含 Actor 缓存预热）——
 	authSvc := auth.NewService(gdb, []byte(cfg.JWTSecret))
+	productSvc := product.NewService(gdb)
+	batchSvc := batch.NewService(gdb)
 	if err := middleware.LoadActorCache(gdb); err != nil {
 		return fmt.Errorf("load actor cache: %w", err)
 	}
-	api := handler.NewAPI(authSvc)
+	api := handler.NewAPI(authSvc, productSvc, batchSvc)
 
 	// —— 4. 前端 dist ——
 	dist, err := promgr.Dist()
