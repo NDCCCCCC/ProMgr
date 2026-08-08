@@ -1,0 +1,111 @@
+// ProMgr API server —— 演示级 MVP 入口。
+//
+// 启动顺序（故意写成线性，方便 01-02+ 阶段按位置插入）：
+//
+//  1. 配置加载（env）
+//  2. 日志初始化（log/slog）
+//  3. 打开 DB + AutoMigrate + Seed
+//  4. 装配 Gin 路由（嵌入前端 dist）
+//  5. 启动 HTTP 服务
+//
+// 真实 DI 改为「手写依赖装配」，不用 wire / fx —— 16 人日里这是负债。
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/CPIC/promgr"
+	"github.com/CPIC/promgr/internal/config"
+	"github.com/CPIC/promgr/internal/db"
+	"github.com/CPIC/promgr/internal/handler"
+)
+
+// @title       ProMgr API
+// @version     0.1.0
+// @description 制造业试制测试管理平台后端 API。
+// @BasePath    /api/v1
+func main() {
+	cfg := config.Load()
+	gin.SetMode(cfg.GinMode)
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+
+	if err := run(cfg); err != nil {
+		slog.Error("server exit", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(cfg config.Config) error {
+	// —— 1. 打开 DB ——
+	gdb, err := db.Open(cfg.DSN)
+	if err != nil {
+		return fmt.Errorf("open db :%w", err)
+	}
+	sqlDB, err := gdb.DB()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = sqlDB.Close() }()
+
+	// —— 2. AutoMigrate + Seed ——
+	if err := db.Migrate(gdb); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	seedStats, err := db.SeedIfEmpty(gdb)
+	if err != nil {
+		return fmt.Errorf("seed: %w", err)
+	}
+	slog.Info("bootstrap done", "seed_inserted", seedStats.Inserted, "seed_skipped", seedStats.Skipped)
+
+	// —— 3. 前端 dist ——
+	dist, err := promgr.Dist()
+	if err != nil {
+		return fmt.Errorf("embed dist: %w", err)
+	}
+
+	// —— 4. 路由 ——
+	r := handler.NewRouter(dist)
+
+	// —— 5. HTTP 服务 + 优雅停机 ——
+	srv := &http.Server{
+		Addr:              fmt.Sprintf(":%d", cfg.Port),
+		Handler:           r,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	errCh := make(chan error, 1)
+	go func() {
+		slog.Info("http listening", "addr", srv.Addr)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+	}()
+
+	select {
+	case err := <-errCh:
+		return err
+	case <-ctx.Done():
+		slog.Info("shutdown signal received")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	slog.Info("http server stopped")
+	return nil
+}

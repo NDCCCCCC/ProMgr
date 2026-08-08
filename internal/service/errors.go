@@ -1,0 +1,65 @@
+// Package service 承载业务用例层。
+//
+// 不变量（scripts/check_layering.sh 守卫）：
+//   - 不得 import gin-gonic/gin
+//   - 不得 import net/http
+//
+// 业务错误以「带 code 的 sentinel error」形式表达，handler 层负责把 sentinel
+// 映射到 HTTP 形状 / 业务码。这样 service 不依赖具体传输层，可被 CLI / 调度任务复用。
+package service
+
+import "errors"
+
+// 业务错误码（与 handler.APIError.code 字段约定一致）。
+const (
+	CodeUnauthorized      = 10001
+	CodeForbidden         = 10002
+	CodeValidation        = 10003
+	CodeNotFound          = 10004
+	CodeConflict          = 10005
+	CodeProductInactive   = 10010
+	CodeCodeExists        = 10011
+	CodeStageGateBlocked  = 10012
+	CodeWipLimitExceeded  = 10013
+	CodeReportTemplateOld = 10020
+)
+
+// 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
+var (
+	ErrUnauthorized      = BusinessError{Code: CodeUnauthorized, Msg: "未登录或登录已过期"}
+	ErrForbidden         = BusinessError{Code: CodeForbidden, Msg: "无权限"}
+	ErrValidation        = BusinessError{Code: CodeValidation, Msg: "请求参数校验失败"}
+	ErrNotFound          = BusinessError{Code: CodeNotFound, Msg: "资源不存在"}
+	ErrConflict          = BusinessError{Code: CodeConflict, Msg: "数据冲突"}
+	ErrProductInactive   = BusinessError{Code: CodeProductInactive, Msg: "产品已停用，无法继续操作"}
+	ErrCodeExists        = BusinessError{Code: CodeCodeExists, Msg: "业务编码已存在"}
+	ErrStageGateBlocked  = BusinessError{Code: CodeStageGateBlocked, Msg: "当前阶段门未通过，禁止进入下一阶段"}
+	ErrWipLimitExceeded  = BusinessError{Code: CodeWipLimitExceeded, Msg: "列在制品数量已达上限"}
+	ErrReportTemplateOld = BusinessError{Code: CodeReportTemplateOld, Msg: "模板版本已过期，请刷新后重试"}
+)
+
+// BusinessError 是带业务码的 error，能沿途携带数据。
+type BusinessError struct {
+	Code int
+	Msg  string
+	Data any
+}
+
+func (e BusinessError) Error() string { return e.Msg }
+
+// Is 让 errors.Is(e, ErrFoo) 能匹配「同 Code」的任意 BusinessError。
+//
+// 实现要点：判断目标也是 BusinessError，且 Code 相同；
+// 不强依赖**完全相同**的实例（development 期间重命名 sentinel 时不会立刻全炸）。
+func (e BusinessError) Is(target error) bool {
+	var t BusinessError
+	if errors.As(target, &t) {
+		return e.Code == t.Code
+	}
+	return false
+}
+
+// Validation 构造一个带字段级错误的验证错误。
+func Validation(fields map[string]string) BusinessError {
+	return BusinessError{Code: CodeValidation, Msg: "请求参数校验失败", Data: fields}
+}
