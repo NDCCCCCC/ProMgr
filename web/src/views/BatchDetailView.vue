@@ -1,12 +1,25 @@
+<!--
+  BatchDetailView — 批次详情页（02-02 Task 3）。
+
+  3 tab（D-01/D-02）：概览 / 看板 / 检验。tab 头带计数 badge（D-03）。
+  - 概览：批次元信息 + 计数卡（工单 / 检验记录 / 异常单）
+  - 看板：<BoardView v-if="activeTab==='board'" :batch-id="..." />（按需 mount，避免 Sortable 实例泄漏 PITFALLS #4）
+  - 检验：Phase 3 占位
+
+  BoardView 仅在切到看板 tab 时挂载（v-if 守卫）—— 既省初始渲染成本，
+  又保证离开 tab 时 vuedraggable 内部 Sortable 实例随 unmount 销毁（PITFALLS #4）。
+-->
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getBatchDetail, type BatchDetailData } from '@/api/batch'
+import BoardView from './BoardView.vue'
 
 const route = useRoute()
 const router = useRouter()
 const data = ref<BatchDetailData | null>(null)
 const loading = ref(false)
+const activeTab = ref<'overview' | 'board' | 'inspection'>('overview')
 
 async function load() {
   loading.value = true
@@ -18,6 +31,8 @@ async function load() {
     loading.value = false
   }
 }
+
+const batchId = computed(() => (data.value ? data.value.batch.id : Number(route.params.id)))
 
 function stageColor(s: string) {
   return s === 'EVT' ? 'primary' : s === 'DVT' ? 'success' : s === 'PVT' ? 'warning' : 'info'
@@ -53,23 +68,53 @@ onMounted(load)
         </el-descriptions>
       </el-card>
 
-      <div class="counts-row">
-        <el-card class="count-card">
-          <div class="count-num">{{ data.counts.tasks }}</div>
-          <div class="count-label">工单</div>
-          <div class="count-hint">D-20 seed 后演示批次显示 8；空批次显示 0</div>
-        </el-card>
-        <el-card class="count-card">
-          <div class="count-num">{{ data.counts.records }}</div>
-          <div class="count-label">检验记录</div>
-          <div class="count-hint">Phase 3 上报检验数据后填充</div>
-        </el-card>
-        <el-card class="count-card">
-          <div class="count-num">{{ data.counts.ncrs }}</div>
-          <div class="count-label">异常单</div>
-          <div class="count-hint">Phase 5 判 NG 一键生成</div>
-        </el-card>
-      </div>
+      <el-tabs v-model="activeTab" class="detail-tabs">
+        <!-- 概览 -->
+        <el-tab-pane name="overview">
+          <template #label>
+            <el-badge :value="data.counts.tasks" :max="99" class="tab-badge" type="primary">
+              概览
+            </el-badge>
+          </template>
+          <div class="counts-row">
+            <el-card class="count-card">
+              <div class="count-num">{{ data.counts.tasks }}</div>
+              <div class="count-label">工单</div>
+              <div class="count-hint">D-20 seed 后演示批次显示 8；空批次显示 0</div>
+            </el-card>
+            <el-card class="count-card">
+              <div class="count-num">{{ data.counts.records }}</div>
+              <div class="count-label">检验记录</div>
+              <div class="count-hint">Phase 3 上报检验数据后填充</div>
+            </el-card>
+            <el-card class="count-card">
+              <div class="count-num">{{ data.counts.ncrs }}</div>
+              <div class="count-label">异常单</div>
+              <div class="count-hint">Phase 5 判 NG 一键生成</div>
+            </el-card>
+          </div>
+        </el-tab-pane>
+
+        <!-- 看板（按需 mount） -->
+        <el-tab-pane name="board">
+          <template #label>
+            <el-badge :value="data.counts.tasks" :max="99" class="tab-badge" type="warning">
+              看板
+            </el-badge>
+          </template>
+          <BoardView v-if="activeTab === 'board'" :batch-id="batchId" />
+        </el-tab-pane>
+
+        <!-- 检验（Phase 3 占位） -->
+        <el-tab-pane name="inspection">
+          <template #label>
+            <el-badge :value="data.counts.ncrs" :max="99" class="tab-badge" type="danger">
+              检验
+            </el-badge>
+          </template>
+          <el-empty description="检验模块 Phase 3 开发中" />
+        </el-tab-pane>
+      </el-tabs>
     </template>
   </div>
 </template>
@@ -93,10 +138,17 @@ onMounted(load)
   font-weight: 700;
   font-size: 16px;
 }
+.detail-tabs {
+  margin-top: 8px;
+}
+.tab-badge {
+  margin-top: 8px;
+}
 .counts-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
+  padding: 8px 0;
 }
 .count-card {
   text-align: center;
