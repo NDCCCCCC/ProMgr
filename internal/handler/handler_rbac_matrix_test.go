@@ -23,6 +23,7 @@ import (
 	"github.com/CPIC/promgr/internal/model"
 	"github.com/CPIC/promgr/internal/service/auth"
 	"github.com/CPIC/promgr/internal/service/batch"
+	boardsvc "github.com/CPIC/promgr/internal/service/board"
 	"github.com/CPIC/promgr/internal/service/product"
 )
 
@@ -46,7 +47,12 @@ func newMatrixRouter(t *testing.T, gdb *gorm.DB) (*gin.Engine, *auth.Service, st
 	authSvc := auth.NewService(gdb, []byte("test-secret"))
 	middleware.InvalidateCache()
 	require.NoError(t, middleware.LoadActorCache(gdb))
-	api := NewAPI(authSvc, product.NewService(gdb), batch.NewService(gdb))
+	boardAgg := &BoardAggregate{
+		Board:  boardsvc.NewBoardService(gdb),
+		Column: boardsvc.NewColumnService(gdb),
+		Task:   boardsvc.NewTaskService(gdb),
+	}
+	api := NewAPI(authSvc, product.NewService(gdb), batch.NewService(gdb), boardAgg)
 	r := NewRouter(nil, authSvc, api) // nil dist = SPA fallback 503（不会测这条）
 
 	adminTok, _ := authSvc.IssueToken(userIDByName(t, gdb, "admin"), model.RoleAdmin)

@@ -29,6 +29,7 @@ import (
 	"github.com/CPIC/promgr/internal/middleware"
 	"github.com/CPIC/promgr/internal/service/auth"
 	"github.com/CPIC/promgr/internal/service/batch"
+	"github.com/CPIC/promgr/internal/service/board"
 	"github.com/CPIC/promgr/internal/service/product"
 )
 
@@ -79,10 +80,15 @@ func run(cfg config.Config) error {
 	authSvc := auth.NewService(gdb, []byte(cfg.JWTSecret))
 	productSvc := product.NewService(gdb)
 	batchSvc := batch.NewService(gdb)
+	boardAgg := &handler.BoardAggregate{
+		Board:  board.NewBoardService(gdb),
+		Column: board.NewColumnService(gdb),
+		Task:   board.NewTaskService(gdb),
+	}
 	if err := middleware.LoadActorCache(gdb); err != nil {
 		return fmt.Errorf("load actor cache: %w", err)
 	}
-	api := handler.NewAPI(authSvc, productSvc, batchSvc)
+	api := handler.NewAPI(authSvc, productSvc, batchSvc, boardAgg)
 
 	// —— 4. 前端 dist ——
 	dist, err := promgr.Dist()

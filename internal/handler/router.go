@@ -56,7 +56,7 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API) *gin.Engine {
 				api.HandleDeactivateProduct)
 		}
 
-		// —— Batches（3 endpoints）——
+		// —— Batches（3 endpoints + 3 board sub-routes，Phase 2）——
 		batches := v1.Group("/batches", middleware.JWT(authSvc))
 		{
 			batches.GET("",
@@ -68,6 +68,51 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API) *gin.Engine {
 			batches.GET("/:id/detail",
 				middleware.RequirePerm(model.PermBatchDetail),
 				api.HandleBatchDetail)
+			// Phase 2：Board（在 batches 子组末尾追加，不破坏既有顺序）
+			// 注意：gin 同一前缀下 param name 必须一致——既有 /:id/detail，所以这里也用 :id
+			batches.GET("/:id/board",
+				middleware.RequirePerm(model.PermBoardRead),
+				api.HandleGetBoard)
+			batches.POST("/:id/columns",
+				middleware.RequirePerm(model.PermBoardColumnWrite),
+				api.HandleCreateColumn)
+			batches.PATCH("/:id/columns/reorder",
+				middleware.RequirePerm(model.PermBoardColumnWrite),
+				api.HandleReorderColumns)
+		}
+
+		// —— Columns（Phase 2：列更新 + 删除 + 列下创建工单）——
+		columns := v1.Group("/columns", middleware.JWT(authSvc))
+		{
+			columns.PATCH("/:column_id",
+				middleware.RequirePerm(model.PermBoardColumnWrite),
+				api.HandleUpdateColumn)
+			columns.DELETE("/:column_id",
+				middleware.RequirePerm(model.PermBoardColumnDelete),
+				api.HandleDeleteColumn)
+			columns.POST("/:column_id/tasks",
+				middleware.RequirePerm(model.PermBoardTaskWrite),
+				api.HandleCreateTask)
+		}
+
+		// —— Tasks（Phase 2：工单更新 + 移动 + 阻塞/解除 + 删除）——
+		tasks := v1.Group("/tasks", middleware.JWT(authSvc))
+		{
+			tasks.PATCH("/:task_id",
+				middleware.RequirePerm(model.PermBoardTaskWrite),
+				api.HandleUpdateTask)
+			tasks.PATCH("/:task_id/move",
+				middleware.RequirePerm(model.PermBoardTaskMove),
+				api.HandleMoveTask)
+			tasks.POST("/:task_id/block",
+				middleware.RequirePerm(model.PermBoardTaskWrite),
+				api.HandleBlockTask)
+			tasks.DELETE("/:task_id/block",
+				middleware.RequirePerm(model.PermBoardTaskWrite),
+				api.HandleUnblockTask)
+			tasks.DELETE("/:task_id",
+				middleware.RequirePerm(model.PermBoardTaskDelete),
+				api.HandleDeleteTask)
 		}
 	}
 

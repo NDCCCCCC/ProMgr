@@ -14,17 +14,18 @@ func TestSeedIdempotent(t *testing.T) {
 	gdb := newTestDB(t)
 	require.NoError(t, Migrate(gdb))
 
-	// 第一次：4 个账号 + 8 个权限 + 18 条 role-permission = 30 行
+	// 第一次：4 账号 + 14 权限（Phase 1 8 个 + Phase 2 6 个看板）+
+	//         29 条 role-permission（admin 14 + tester 10 + viewer 5）= 47 行
 	stats1, err := SeedIfEmpty(gdb)
 	require.NoError(t, err)
-	assert.Equal(t, 30, stats1.Inserted, "首次应插入 30 行（4+8+18）")
+	assert.Equal(t, 47, stats1.Inserted, "首次应插入 47 行（4+14+29）")
 	assert.Equal(t, 0, stats1.Skipped)
 
 	// 第二次：什么都不应写入
 	stats2, err := SeedIfEmpty(gdb)
 	require.NoError(t, err)
 	assert.Equal(t, 0, stats2.Inserted, "二次种子不应再插入任何行")
-	assert.Equal(t, 30, stats2.Skipped, "二次种子应全部按 business key 跳过")
+	assert.Equal(t, 47, stats2.Skipped, "二次种子应全部按 business key 跳过")
 
 	// 行数稳定
 	var userCount, permCount, rpCount int64
@@ -32,8 +33,8 @@ func TestSeedIdempotent(t *testing.T) {
 	require.NoError(t, gdb.Model(&model.Permission{}).Count(&permCount).Error)
 	require.NoError(t, gdb.Model(&model.RolePermission{}).Count(&rpCount).Error)
 	assert.EqualValues(t, 4, userCount)
-	assert.EqualValues(t, 8, permCount)
-	assert.EqualValues(t, 18, rpCount, "admin(8) + tester(6) + viewer(4) = 18")
+	assert.EqualValues(t, 14, permCount, "Phase 2 后 14 条 perm（8 + 6 board）")
+	assert.EqualValues(t, 29, rpCount, "admin(14) + tester(10) + viewer(5) = 29")
 }
 
 // TestSeedDefaultPassword 验证 4 个种子账号的密码都是约定的 123456。
@@ -61,9 +62,9 @@ func TestSeedRolePermissionMatrix(t *testing.T) {
 	require.NoError(t, err)
 
 	want := map[model.Role]int{
-		model.RoleAdmin:  8,
-		model.RoleTester: 6,
-		model.RoleViewer: 4,
+		model.RoleAdmin:  14, // Phase 1 8 + Phase 2 6 board
+		model.RoleTester: 10, // Phase 1 6 + Phase 2 4 board（不含 column CRUD）
+		model.RoleViewer: 5,  // Phase 1 4 + Phase 2 1 board:read
 	}
 	for role, expected := range want {
 		var got int64
