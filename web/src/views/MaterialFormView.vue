@@ -17,6 +17,7 @@ import {
 } from '@/api/material'
 import { useAttachmentStore } from '@/stores/attachment'
 import AttachmentUploader from '@/components/attachment/AttachmentUploader.vue'
+import { classifyRollback } from './MaterialFormView.rollback'
 
 const route = useRoute()
 const router = useRouter()
@@ -98,23 +99,47 @@ async function onSubmit() {
     }
 
     // step 2: confirm 附件（如有待确认）—— temp→confirmed 绑定到本物料
+    let confirmError: unknown = null
+    let deleteError: unknown = null
     if (resultId !== null && attachmentStore.done.length > 0) {
       try {
         await attachmentStore.confirmBatch('material', resultId)
-      } catch {
+      } catch (err) {
         // step 3: 失败回滚 —— create 模式撤销主单（PITFALLS §5）
+        confirmError = err
         if (wasCreate && resultId !== null) {
-          await deleteMaterial(resultId).catch(() => {})
-          ElMessage.error('附件关联失败，已撤销物料创建')
-          return
+          try {
+            await deleteMaterial(resultId)
+          } catch (delErr) {
+            // WR-02 修复：原本 .catch(() => {}) 静默吞错，导致 UI 文案说「已撤销」但
+            // 主单其实仍在 DB（FK / 约束等）。现在把错误透传给 classifyRollback，
+            // 由它决定 message + 是否跳转。
+            deleteError = delErr
+          }
         }
-        // edit 模式不删主单（既有数据保留），仅提示附件确认失败
-        ElMessage.warning('物料已保存，但部分附件确认失败，请稍后在物料详情重试')
       }
     }
 
-    ElMessage.success(isEdit.value ? '已更新物料' : '已创建物料')
-    router.push(`/materials/${resultId}`)
+    // WR-02：把「成功 / 回滚成功 / 回滚失败 / edit 仅警告」四种结局统一由
+    // classifyRollback 决策。回滚失败时 shouldNavigate=false，留在页面便于用户
+    // 重试 / 联系管理员；其余路径走 router.push。
+    const decision = classifyRollback({
+      isCreate: wasCreate,
+      materialId: resultId ?? 0,
+      confirmError,
+      deleteError,
+    })
+    if (decision.isError) {
+      ElMessage.error(decision.message)
+    } else if (decision.outcome === 'no-rollback') {
+      ElMessage.warning(decision.message)
+    } else {
+      ElMessage.success(decision.message)
+    }
+    if (decision.shouldNavigate && resultId !== null) {
+      router.push(`/materials/${resultId}`)
+    }
+    return
   } finally {
     submitting.value = false
   }
