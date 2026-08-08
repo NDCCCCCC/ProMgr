@@ -260,3 +260,29 @@ func repoRoot(t *testing.T) string {
 	require.NoError(t, err)
 	return abs
 }
+
+// TestAttachmentStateAndTempUntilAdded 验证 04-03 D-12 schema 增量：attachments 表
+// 含 state（varchar(16) default 'temp'）+ temp_until 两列（GORM AutoMigrate ADD COLUMN）。
+func TestAttachmentStateAndTempUntilAdded(t *testing.T) {
+	gdb := newTestDB(t)
+	require.NoError(t, Migrate(gdb))
+
+	assert.True(t, gdb.Migrator().HasColumn(&model.Attachment{}, "state"),
+		"attachments 应有 state 列（D-12 04-03 增量）")
+	assert.True(t, gdb.Migrator().HasColumn(&model.Attachment{}, "temp_until"),
+		"attachments 应有 temp_until 列（D-12 04-03 增量）")
+
+	// 写读一轮：state 默认 temp + temp_until 可空
+	att := model.Attachment{
+		BizType:     model.BizTypeMaterial,
+		FileName:    "probe.pdf",
+		StoredPath:  "/data/uploads/probe.pdf",
+		ContentType: "application/pdf",
+		SizeBytes:   10,
+	}
+	require.NoError(t, gdb.Create(&att).Error)
+	var back model.Attachment
+	require.NoError(t, gdb.First(&back, att.ID).Error)
+	assert.Equal(t, "temp", back.State, "state 默认值应为 temp")
+	assert.Nil(t, back.TempUntil, "temp_until 默认 nil")
+}

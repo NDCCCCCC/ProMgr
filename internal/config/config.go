@@ -24,6 +24,12 @@ type Config struct {
 
 	// GinMode 控制 gin 框架日志等级：debug / release / test。
 	GinMode string
+
+	// Phase 4 04-03 append（D-27：仅 append）。
+	// UploadDir 是本地磁盘存放上传文件的目录（/uploads 路由 + attachment.Service 写盘）。
+	UploadDir string
+	// AttachmentTempTTLHours 是临时态附件的存活小时数，超时由 GC 回收（D-14/D-15）。
+	AttachmentTempTTLHours int
 }
 
 // Load 读 env 写入 Config，未设置项落默认值。
@@ -36,6 +42,9 @@ func Load() Config {
 		JWTSecret: envOr("PROMGR_JWT_SECRET", "dev-secret-change-me"),
 		GinMode:   envOr("GIN_MODE", "debug"),
 		Port:      8080,
+		// Phase 4 04-03 append（D-15：env 注入，默认 ./data/uploads / 24h）
+		UploadDir:              envOr("PROMGR_UPLOAD_DIR", "./data/uploads"),
+		AttachmentTempTTLHours: envIntOr("PROMGR_ATT_TTL_HOURS", 24),
 	}
 	if p := os.Getenv("PROMGR_PORT"); p != "" {
 		if n, err := strconv.Atoi(p); err == nil && n > 0 && n < 65536 {
@@ -48,6 +57,16 @@ func Load() Config {
 func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
+	}
+	return fallback
+}
+
+// envIntOr 读 env 为 int；缺省或解析失败回落 fallback（演示启动不被坏 env 搞崩）。
+func envIntOr(key string, fallback int) int {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
 	}
 	return fallback
 }

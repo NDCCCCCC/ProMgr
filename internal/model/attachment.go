@@ -1,5 +1,7 @@
 package model
 
+import "time"
+
 // BizType 是附件挂载的业务实体类型（扁平多态的判别列）。
 type BizType string
 
@@ -29,6 +31,13 @@ type Attachment struct {
 	SizeBytes    int64   `gorm:"not null;default:0" json:"size_bytes"`
 	Checksum     string  `gorm:"type:varchar(64)" json:"checksum"`
 	UploadedByID *uint   `gorm:"index:idx_attachment_uploader" json:"uploaded_by_id"`
+
+	// Phase 4 04-03 append（D-12：本 plan 唯一 schema 增量）。
+	// State 是附件状态机的判别列：temp（临时态，未绑定业务）/ confirmed（已绑定业务主单）。
+	// GC 只扫 state='temp'，永不删 confirmed（T-REP 缓解，gc.go WHERE 硬编码）。
+	State string `gorm:"type:varchar(16);not null;default:'temp'" json:"state"`
+	// TempUntil 是临时态过期时刻；state='temp' AND temp_until<now 的行被 GC 回收（D-14/D-15）。
+	TempUntil *time.Time `json:"temp_until"`
 
 	UploadedBy *User `gorm:"foreignKey:UploadedByID;constraint:OnDelete:RESTRICT,OnUpdate:CASCADE" json:"uploaded_by,omitempty"`
 }

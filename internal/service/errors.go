@@ -27,6 +27,10 @@ const (
 	CodeDSLInvalid           = 10030 // Phase 4：DSL 表达式语法错误（D-04，MAT-04）
 	CodeAltCycle             = 10032 // Phase 4：替代料会形成循环（T-TAMPER 缓解，MAT-07，BFS 环检测）
 	CodeGraphTooLarge        = 10033 // Phase 4：关系图谱节点超 50 上限（T-DOS 缓解，MAT-08/D-24）
+	// Phase 4 04-03：附件子系统（D-27：在 04-02 GraphTooLarge=10033 段后 append，不动既有码）
+	CodeAttachmentTooLarge = 10040 // 附件超过 20 MiB 上限（T-SIZE 缓解）
+	CodeAttachmentMime     = 10041 // 附件 Content-Type 不在白名单（T-MIME 缓解）
+	CodeAttachmentTemp     = 10042 // 附件为临时态，无法操作
 )
 
 // 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
@@ -46,6 +50,10 @@ var (
 	ErrDSLInvalid          = BusinessError{Code: CodeDSLInvalid, Msg: "DSL 表达式语法错误"}
 	ErrAltCycle            = BusinessError{Code: CodeAltCycle, Msg: "替代关系会形成循环"}
 	ErrGraphTooLarge       = BusinessError{Code: CodeGraphTooLarge, Msg: "关系节点超过 50 上限"}
+	// Phase 4 04-03 附件哨兵（D-27 append-only）
+	ErrAttachmentTooLarge = BusinessError{Code: CodeAttachmentTooLarge, Msg: "文件超过 20 MB 上限"}
+	ErrAttachmentMime     = BusinessError{Code: CodeAttachmentMime, Msg: "文件类型不支持"}
+	ErrAttachmentTemp     = BusinessError{Code: CodeAttachmentTemp, Msg: "附件为临时态，无法操作"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。
