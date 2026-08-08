@@ -177,17 +177,10 @@ func (s *Service) CreateFromRecord(ctx context.Context, a actor.Actor, recordID,
 		reporterID = *in.ReportedByID
 	}
 
-	code, err := s.GenerateCode(ctx, time.Now())
-	if err != nil {
-		tx.Rollback()
-		return nil, err
-	}
-
 	batchID := batch.ID
 	taskID := task.ID
 	recID := record.ID
 	ncr := model.Ncr{
-		Code:         code,
 		Title:        in.Title,
 		Description:  in.Description,
 		Status:       model.NcrStatusOpen,
@@ -202,9 +195,32 @@ func (s *Service) CreateFromRecord(ctx context.Context, a actor.Actor, recordID,
 		DueAt:        in.DueAt,
 	}
 
-	if err := tx.Create(&ncr).Error; err != nil {
+	// GenerateCode is Count+1; a concurrent insert can still trip the UNIQUE
+	// index idx_ncr_code. GenerateCode's doc promised one retry (Phase 5
+	// code-review CR-07) — implement it: regenerate + retry once on a UNIQUE
+	// conflict. One retry is O(1) and sufficient on SQLite WAL (single writer);
+	// it also future-proofs the MySQL/cron path.
+	var createErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		code, gErr := s.GenerateCode(ctx, time.Now())
+		if gErr != nil {
+			tx.Rollback()
+			return nil, gErr
+		}
+		ncr.Code = code
+		createErr = tx.Create(&ncr).Error
+		if createErr == nil {
+			break
+		}
+		if errors.Is(createErr, gorm.ErrDuplicatedKey) || strings.Contains(createErr.Error(), "UNIQUE") {
+			continue
+		}
 		tx.Rollback()
-		return nil, fmt.Errorf("create ncr: %w", err)
+		return nil, fmt.Errorf("create ncr: %w", createErr)
+	}
+	if createErr != nil {
+		tx.Rollback()
+		return nil, fmt.Errorf("create ncr (code conflict, retry exhausted): %w", createErr)
 	}
 	if err := tx.Commit().Error; err != nil {
 		return nil, fmt.Errorf("commit ncr: %w", err)
