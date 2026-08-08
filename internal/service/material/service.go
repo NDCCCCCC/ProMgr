@@ -290,7 +290,11 @@ func clauseSQL(c dsl.WhereClause) (string, any) {
 	case "not in":
 		return c.Column + " NOT IN ?", c.Value
 	case "contains":
-		return c.Column + " LIKE ?", "%" + toStr(c.Value) + "%"
+		// dsl.EscapeLike 把 `\ % _` 三个 LIKE 通配符转义（顺序：先 `\` 后 `%` `_`，
+		// 避免对后续插入的 `\` 重复转义），这样用户输入 `contains %` 不会匹配全表。
+		// SQLite 默认 ESCAPE 字符就是 `\`（无 ESCAPE 子句也生效），MySQL 需要在
+		// SQL 片段加 `ESCAPE '\\'`，由调用方按需补；当前项目只用 SQLite。
+		return c.Column + " LIKE ?", "%" + dsl.EscapeLike(toStr(c.Value)) + "%"
 	default:
 		return "", nil
 	}
