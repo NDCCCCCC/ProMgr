@@ -32,8 +32,10 @@ import (
 	"github.com/CPIC/promgr/internal/service/batch"
 	"github.com/CPIC/promgr/internal/service/board"
 	"github.com/CPIC/promgr/internal/service/columnscheme"
+	"github.com/CPIC/promgr/internal/service/dict"
 	"github.com/CPIC/promgr/internal/service/material"
 	"github.com/CPIC/promgr/internal/service/product"
+	"github.com/CPIC/promgr/internal/service/testparam"
 )
 
 // @title       ProMgr API
@@ -92,10 +94,13 @@ func run(cfg config.Config) error {
 	materialSvc := material.NewService(gdb)
 	columnSchemeSvc := columnscheme.NewService(gdb)
 	attachmentSvc := attachment.NewService(gdb, cfg.UploadDir, time.Duration(cfg.AttachmentTempTTLHours)*time.Hour)
+	// Phase 3 append（D-27：仅 append，不改 Phase 1/2/4 装配顺序）
+	testParamSvc := testparam.NewService(gdb)
+	dictSvc := dict.NewService(gdb)
 	if err := middleware.LoadActorCache(gdb); err != nil {
 		return fmt.Errorf("load actor cache: %w", err)
 	}
-	api := handler.NewAPI(authSvc, productSvc, batchSvc, boardAgg, materialSvc, columnSchemeSvc, attachmentSvc)
+	api := handler.NewAPI(authSvc, productSvc, batchSvc, boardAgg, materialSvc, columnSchemeSvc, attachmentSvc, testParamSvc, dictSvc)
 
 	// —— 4. 前端 dist ——
 	dist, err := promgr.Dist()

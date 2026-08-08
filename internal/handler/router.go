@@ -184,6 +184,25 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 			attachments.DELETE("/:id", middleware.RequirePerm(model.PermAttachmentUpload), api.HandleDeleteAttachment)
 		}
 		// biz 附件列表见 /materials/:id/attachments（materials 组内，biz_type 硬编码 material）。
+
+		// —— TestParams（Phase 3 INSP-01；5 endpoints；D-21 perm）——
+		testParams := v1.Group("/test-params", middleware.JWT(authSvc))
+		{
+			testParams.GET("", middleware.RequirePerm(model.PermTestParamRead), api.HandleListTestParams)
+			testParams.GET("/:id", middleware.RequirePerm(model.PermTestParamRead), api.HandleGetTestParam)
+			testParams.POST("", middleware.RequirePerm(model.PermTestParamWrite), api.HandleCreateTestParam)
+			testParams.PUT("/:id", middleware.RequirePerm(model.PermTestParamWrite), api.HandleUpdateTestParam)
+			testParams.DELETE("/:id", middleware.RequirePerm(model.PermTestParamWrite), api.HandleDeleteTestParam)
+		}
+
+		// —— Dict Test Categories（Phase 3 INSP-01 D-02；4 endpoints；D-21 perm）——
+		dictCategories := v1.Group("/dict/test-categories", middleware.JWT(authSvc))
+		{
+			dictCategories.GET("", middleware.RequirePerm(model.PermTestParamRead), api.HandleListDictTestCategories)
+			dictCategories.POST("", middleware.RequirePerm(model.PermTestParamWrite), api.HandleCreateDictTestCategory)
+			dictCategories.PUT("/:id", middleware.RequirePerm(model.PermTestParamWrite), api.HandleUpdateDictTestCategory)
+			dictCategories.DELETE("/:id", middleware.RequirePerm(model.PermTestParamWrite), api.HandleDeleteDictTestCategory)
+		}
 	}
 
 	// —— 2. /swagger —— OpenAPI UI ——
