@@ -92,6 +92,10 @@ var (
 	ErrNcrFishboneTooLarge     = BusinessError{Code: CodeNcrFishboneTooLarge, Msg: "鱼骨图节点超过 50 上限"}
 	ErrNcrAlreadySigned        = BusinessError{Code: CodeNcrAlreadySigned, Msg: "处置会签已签核，不可重复签"}
 	ErrNcrCauseHasChildren     = BusinessError{Code: CodeNcrCauseHasChildren, Msg: "该原因下仍有子原因，请先删除子原因"}
+
+	// 命名别名：业务上「同一 NCR 用户重复」「段位非法」映射到既有 ErrConflict / ErrValidation。
+	ErrNcrTeamMemberExists = BusinessError{Code: CodeConflict, Msg: "该用户已在小组中"}
+	ErrNcrIcaSegmentInvalid = BusinessError{Code: CodeValidation, Msg: "ICA 段位非法"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。

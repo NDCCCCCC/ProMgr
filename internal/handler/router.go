@@ -81,6 +81,10 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 			batches.PATCH("/:id/columns/reorder",
 				middleware.RequirePerm(model.PermBoardColumnWrite),
 				api.HandleReorderColumns)
+			// Phase 3 03-02 追加（D-27：仅末尾追加；同前缀 param name 必须一致，沿用 :id）
+			batches.GET("/:id/test-records",
+				middleware.RequirePerm(model.PermTestRecordRead),
+				api.HandleListTestRecordsByBatch)
 		}
 
 		// —— Columns（Phase 2：列更新 + 删除 + 列下创建工单）——
@@ -97,7 +101,7 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 				api.HandleCreateTask)
 		}
 
-		// —— Tasks（Phase 2：工单更新 + 移动 + 阻塞/解除 + 删除）——
+		// —— Tasks（Phase 2：工单更新 + 移动 + 阻塞/解除 + 删除；Phase 3 03-02 追加 test-records）——
 		tasks := v1.Group("/tasks", middleware.JWT(authSvc))
 		{
 			tasks.PATCH("/:task_id",
@@ -115,6 +119,13 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 			tasks.DELETE("/:task_id",
 				middleware.RequirePerm(model.PermBoardTaskDelete),
 				api.HandleDeleteTask)
+			// Phase 3 03-02 追加（D-27：仅末尾追加；不破坏既有 6 路由）
+			tasks.POST("/:task_id/test-records",
+				middleware.RequirePerm(model.PermTestRecordSubmit),
+				api.HandleSubmitTestRecord)
+			tasks.GET("/:task_id/test-records",
+				middleware.RequirePerm(model.PermTestRecordRead),
+				api.HandleListTestRecordsByTask)
 		}
 
 		// —— Materials（Phase 4 MAT-01/04/05；5 endpoints；suppliers/alts/graph 属 04-02）——
@@ -202,6 +213,28 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 			dictCategories.POST("", middleware.RequirePerm(model.PermTestParamWrite), api.HandleCreateDictTestCategory)
 			dictCategories.PUT("/:id", middleware.RequirePerm(model.PermTestParamWrite), api.HandleUpdateDictTestCategory)
 			dictCategories.DELETE("/:id", middleware.RequirePerm(model.PermTestParamWrite), api.HandleDeleteDictTestCategory)
+		}
+
+		// —— TestRecords（Phase 3 INSP-02..07 D-22；6 endpoints；D-21 perm）——
+		// 注意路径：D-22 锁定 /tasks/:task_id/test-records + /batches/:batch_id/test-records +
+		// /test-records/:id + /test-record-items/:id/handoff 4 条主路径；新增 PATCH + GET 上同路径。
+		//   - tasks group 沿用既有 param name :task_id
+		//   - batches group 沿用既有 param name :id
+		//   - test-records/:id 用独立 group（含静态路径避免与动态 :id 冲突）
+		testRecordItems := v1.Group("/test-record-items", middleware.JWT(authSvc))
+		{
+			testRecordItems.GET("/:id/handoff",
+				middleware.RequirePerm(model.PermTestRecordRead),
+				api.HandleBuildNcrHandoffURL)
+		}
+		testRecords := v1.Group("/test-records", middleware.JWT(authSvc))
+		{
+			testRecords.GET("/:id",
+				middleware.RequirePerm(model.PermTestRecordRead),
+				api.HandleGetTestRecordDetail)
+			testRecords.PATCH("/:id",
+				middleware.RequirePerm(model.PermTestRecordUpdate),
+				api.HandleUpdateTestRecord)
 		}
 	}
 

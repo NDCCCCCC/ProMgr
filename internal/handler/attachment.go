@@ -156,7 +156,7 @@ func (h *API) HandleConfirmAttachments(c *gin.Context) {
 		return
 	}
 	a, _ := middleware.FromGin(c)
-	if err := h.Attachment.ConfirmBatchTx(c.Request.Context(), a, model.BizType(req.BizType), req.BizID, req.AttachmentIDs); err != nil {
+	if err := h.Attachment.ConfirmBatchTx(c.Request.Context(), nil, a, model.BizType(req.BizType), req.BizID, req.AttachmentIDs); err != nil {
 		writeAttachmentError(c, err)
 		return
 	}

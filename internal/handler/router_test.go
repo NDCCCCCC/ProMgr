@@ -26,7 +26,7 @@ func distFS() fs.FS {
 }
 
 func TestRouterNoRouteAPIGuard(t *testing.T) {
-	r := NewRouter(distFS(), nil, NewAPI(nil, nil, nil, nil, nil, nil, nil, nil, nil), "")
+	r := NewRouter(distFS(), nil, NewAPI(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil), "")
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest("GET", "/api/v1/foo", nil)
 	r.ServeHTTP(w, req)
@@ -37,7 +37,7 @@ func TestRouterNoRouteAPIGuard(t *testing.T) {
 }
 
 func TestRouterNoRouteSPAFallback(t *testing.T) {
-	r := NewRouter(distFS(), nil, NewAPI(nil, nil, nil, nil, nil, nil, nil, nil, nil), "")
+	r := NewRouter(distFS(), nil, NewAPI(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil), "")
 
 	// /products/3 → SPA fallback 命中，200 + HTML
 	w := httptest.NewRecorder()

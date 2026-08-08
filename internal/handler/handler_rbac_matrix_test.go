@@ -31,6 +31,7 @@ import (
 	"github.com/CPIC/promgr/internal/service/material"
 	"github.com/CPIC/promgr/internal/service/product"
 	"github.com/CPIC/promgr/internal/service/testparam"
+	"github.com/CPIC/promgr/internal/service/testrecord"
 )
 
 func newMatrixDB(t *testing.T) *gorm.DB {
@@ -62,6 +63,7 @@ func newMatrixRouter(t *testing.T, gdb *gorm.DB) (*gin.Engine, *auth.Service, st
 		authSvc, product.NewService(gdb), batch.NewService(gdb), boardAgg,
 		material.NewService(gdb), columnscheme.NewService(gdb), attachment.NewService(gdb, t.TempDir(), time.Hour),
 		testparam.NewService(gdb), dict.NewService(gdb),
+		testrecord.NewService(gdb, attachment.NewService(gdb, t.TempDir(), time.Hour)),
 	)
 	// uploadDir 用临时目录（部分 04-03 测试上传/读取物理文件）；nil dist = SPA fallback 503（不会测这条）
 	r := NewRouter(nil, authSvc, api, t.TempDir())
