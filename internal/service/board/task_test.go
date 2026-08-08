@@ -329,3 +329,112 @@ func TestDeleteTask_NotAdmin(t *testing.T) {
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, service.ErrForbidden))
 }
+
+// TestUpdateTaskOwnership **安全审计 T-2**：tester 改自己工单 OK；改他人工单 → ErrForbidden。
+func TestUpdateTaskOwnership(t *testing.T) {
+	gdb := newBoardSvcDB(t)
+	svc := NewTaskService(gdb)
+	tester1ID := userIDByName(t, gdb, "tester1")
+	tester1 := withTesterID(tester1ActorBase(), tester1ID)
+	t1Task := taskByTitle(t, gdb, "电源纹波测试") // tester1 名下
+	t2Task := taskByTitle(t, gdb, "绝缘电阻")     // tester2 名下
+
+	// tester1 改自己 → OK
+	title := "tester1 改的标题"
+	updated, err := svc.Update(context.Background(), tester1, t1Task.ID, UpdateTaskInput{Title: &title})
+	require.NoError(t, err)
+	assert.Equal(t, title, updated.Title)
+
+	// tester1 改 tester2 工单 → ErrForbidden
+	otherTitle := "越权改写"
+	_, err = svc.Update(context.Background(), tester1, t2Task.ID, UpdateTaskInput{Title: &otherTitle})
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, service.ErrForbidden),
+		"tester 改他人工单应 ErrForbidden，实际: %v", err)
+
+	// tester2 工单标题未变
+	var dbTask model.TestTask
+	require.NoError(t, gdb.First(&dbTask, t2Task.ID).Error)
+	assert.Equal(t, t2Task.Title, dbTask.Title, "被拒后他人工单不应被改")
+}
+
+// TestBlockTaskOwnership **安全审计 T-2**：tester 阻塞自己工单 OK；阻塞他人工单 → ErrForbidden。
+func TestBlockTaskOwnership(t *testing.T) {
+	gdb := newBoardSvcDB(t)
+	svc := NewTaskService(gdb)
+	tester1ID := userIDByName(t, gdb, "tester1")
+	tester1 := withTesterID(tester1ActorBase(), tester1ID)
+	t1Task := taskByTitle(t, gdb, "电源纹波测试") // tester1 名下
+	t2Task := taskByTitle(t, gdb, "绝缘电阻")     // tester2 名下
+
+	// tester1 阻塞自己 → OK
+	blocked, err := svc.BlockTask(context.Background(), tester1, t1Task.ID,
+		string(BlockReasonMaterial), "缺料")
+	require.NoError(t, err)
+	assert.True(t, blocked.IsBlocked)
+
+	// tester1 阻塞 tester2 工单 → ErrForbidden
+	_, err = svc.BlockTask(context.Background(), tester1, t2Task.ID,
+		string(BlockReasonMaterial), "越权阻塞")
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, service.ErrForbidden),
+		"tester 阻塞他人工单应 ErrForbidden，实际: %v", err)
+
+	// tester2 工单未被阻塞
+	var dbTask model.TestTask
+	require.NoError(t, gdb.First(&dbTask, t2Task.ID).Error)
+	assert.False(t, dbTask.IsBlocked, "被拒后他人工单不应被阻塞")
+}
+
+// TestUnblockTaskOwnership **安全审计 T-2**：非 owner 解除他人阻塞 → ErrForbidden；owner OK。
+func TestUnblockTaskOwnership(t *testing.T) {
+	gdb := newBoardSvcDB(t)
+	svc := NewTaskService(gdb)
+	tester1ID := userIDByName(t, gdb, "tester1")
+	tester2ID := userIDByName(t, gdb, "tester2")
+	tester1 := withTesterID(tester1ActorBase(), tester1ID)
+	tester2 := withTesterID(tester2ActorBase(), tester2ID)
+	t2Task := taskByTitle(t, gdb, "绝缘电阻") // tester2 名下
+
+	// admin 先把 tester2 工单阻塞
+	_, err := svc.BlockTask(context.Background(), adminActor(), t2Task.ID,
+		string(BlockReasonMaterial), "缺料")
+	require.NoError(t, err)
+
+	// tester1（非 owner）解除 tester2 的阻塞 → ErrForbidden
+	_, err = svc.UnblockTask(context.Background(), tester1, t2Task.ID)
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, service.ErrForbidden),
+		"非 owner 解除他人阻塞应 ErrForbidden，实际: %v", err)
+
+	// tester2（owner）解除自己工单的阻塞 → OK
+	unblocked, err := svc.UnblockTask(context.Background(), tester2, t2Task.ID)
+	require.NoError(t, err)
+	assert.False(t, unblocked.IsBlocked)
+}
+
+// TestDeleteTaskOwnership **安全审计 T-2**：tester 删自己工单 OK；删他人工单 → ErrForbidden。
+func TestDeleteTaskOwnership(t *testing.T) {
+	gdb := newBoardSvcDB(t)
+	svc := NewTaskService(gdb)
+	tester1ID := userIDByName(t, gdb, "tester1")
+	tester1 := withTesterID(tester1ActorBase(), tester1ID)
+	t1Task := taskByTitle(t, gdb, "电源纹波测试") // tester1 名下
+	t2Task := taskByTitle(t, gdb, "绝缘电阻")     // tester2 名下
+
+	// tester1 删 tester2 工单 → ErrForbidden（最严重路径，先测）
+	err := svc.Delete(context.Background(), tester1, t2Task.ID)
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, service.ErrForbidden),
+		"tester 删他人工单应 ErrForbidden，实际: %v", err)
+
+	// tester2 工单仍在
+	var dbTask model.TestTask
+	require.NoError(t, gdb.First(&dbTask, t2Task.ID).Error, "被拒后他人工单不应被删")
+
+	// tester1 删自己工单 → OK
+	err = svc.Delete(context.Background(), tester1, t1Task.ID)
+	require.NoError(t, err)
+	err = gdb.First(&dbTask, t1Task.ID).Error
+	assert.True(t, errors.Is(err, gorm.ErrRecordNotFound), "自己的工单应被删，err: %v", err)
+}

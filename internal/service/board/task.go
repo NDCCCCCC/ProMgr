@@ -31,6 +31,18 @@ func derefUint(p *uint) uint {
 	return *p
 }
 
+// enforceTaskOwnership 实施数据级 ownership（D-18 + 安全审计 T-2 修复）：
+// admin 旁路；其余 actor 必须是 task 的当前指派人（assignee_id），否则 ErrForbidden。
+//
+// 用于所有 task 写路径（Update / Move / Block / Unblock / Delete），确保 tester 只能改
+// 自己名下的工单——防止越权改写/阻塞/删除他人工单。调用前须已加载 task（取 AssigneeID）。
+func enforceTaskOwnership(a actor.Actor, t *model.TestTask) error {
+	if a.IsAdmin() || a.CanMutate(derefUint(t.AssigneeID)) {
+		return nil
+	}
+	return service.ErrForbidden
+}
+
 // CreateTaskInput 是 Create 的入参。AssigneeID 可为 nil（未指派）。
 type CreateTaskInput struct {
 	ColumnID    uint
@@ -116,8 +128,9 @@ type UpdateTaskInput struct {
 // Update 修改工单字段（不改 column_id/sort_order —— 移动走 MoveTask）。
 //
 // 权限：PermBoardTaskWrite（admin+tester，D-17）。
-// 注意：本路径**不**做数据级 ownership 校验——D-18 仅锁 MoveTask。
-// tester 改任意工单的元数据是被允许的（演示叙事：tester 协同补全信息）。
+// 数据级 ownership（D-18 + 安全审计 T-2）：admin 旁路；tester 只能改自己名下的工单。
+// ownership 按「当前指派人」判定——owner 可改字段（含 reassign 把工单让出），
+// 非 owner 一律 ErrForbidden。
 func (s *TaskService) Update(ctx context.Context, a actor.Actor, taskID uint, in UpdateTaskInput) (*model.TestTask, error) {
 	if !a.HasPerm(model.PermBoardTaskWrite) {
 		return nil, service.ErrForbidden
@@ -128,6 +141,9 @@ func (s *TaskService) Update(ctx context.Context, a actor.Actor, taskID uint, in
 			return nil, service.ErrNotFound
 		}
 		return nil, fmt.Errorf("lookup task: %w", err)
+	}
+	if err := enforceTaskOwnership(a, &t); err != nil {
+		return nil, err
 	}
 	if in.Title != nil {
 		t.Title = *in.Title
@@ -194,10 +210,8 @@ func (s *TaskService) MoveTask(ctx context.Context, a actor.Actor, in MoveTaskIn
 	}
 
 	// D-18：数据级 ownership（tester 只能改自己名下；admin 旁路）
-	if !a.IsAdmin() {
-		if !a.CanMutate(derefUint(t.AssigneeID)) {
-			return nil, service.ErrForbidden
-		}
+	if err := enforceTaskOwnership(a, &t); err != nil {
+		return nil, err
 	}
 
 	// 校验 target column 存在
@@ -330,6 +344,9 @@ func (s *TaskService) BlockTask(ctx context.Context, a actor.Actor, taskID uint,
 		}
 		return nil, fmt.Errorf("lookup task: %w", err)
 	}
+	if err := enforceTaskOwnership(a, &t); err != nil {
+		return nil, err
+	}
 
 	if err := s.DB.WithContext(ctx).
 		Model(&model.TestTask{}).
@@ -364,6 +381,9 @@ func (s *TaskService) UnblockTask(ctx context.Context, a actor.Actor, taskID uin
 		}
 		return nil, fmt.Errorf("lookup task: %w", err)
 	}
+	if err := enforceTaskOwnership(a, &t); err != nil {
+		return nil, err
+	}
 	if err := s.DB.WithContext(ctx).
 		Model(&model.TestTask{}).
 		Where("id = ?", taskID).
@@ -383,17 +403,24 @@ func (s *TaskService) UnblockTask(ctx context.Context, a actor.Actor, taskID uin
 // Delete 删除工单。
 //
 // 权限：PermBoardTaskDelete（admin+tester，D-17）。
+// 数据级 ownership（D-18 + 安全审计 T-2）：admin 旁路；tester 只能删自己名下的工单。
 // 行为：物理删除（BaseModel 不含 DeletedAt，无软删除）。
 func (s *TaskService) Delete(ctx context.Context, a actor.Actor, taskID uint) error {
 	if !a.HasPerm(model.PermBoardTaskDelete) {
 		return service.ErrForbidden
 	}
-	res := s.DB.WithContext(ctx).Delete(&model.TestTask{}, taskID)
-	if res.Error != nil {
-		return fmt.Errorf("delete task: %w", res.Error)
+	var t model.TestTask
+	if err := s.DB.WithContext(ctx).First(&t, taskID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return service.ErrNotFound
+		}
+		return fmt.Errorf("lookup task: %w", err)
 	}
-	if res.RowsAffected == 0 {
-		return service.ErrNotFound
+	if err := enforceTaskOwnership(a, &t); err != nil {
+		return err
+	}
+	if err := s.DB.WithContext(ctx).Delete(&model.TestTask{}, taskID).Error; err != nil {
+		return fmt.Errorf("delete task: %w", err)
 	}
 	return nil
 }
