@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-last_updated: "2026-08-08T08:42:35.307Z"
+last_updated: "2026-08-08T09:23:38.229Z"
 progress:
   total_phases: 8
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 9
-  completed_plans: 8
-  percent: 25
+  completed_plans: 9
+  percent: 38
 ---
 
 # Project State — ProMgr
@@ -26,14 +26,15 @@ progress:
 
 ## Current Position
 
-Phase: 04 (materials) — EXECUTING (Phase 2 closed in parallel)
-Plan: 2 of 3 (04-02 ✓ DONE — Wave 2 supplier/alt/graph + 6 endpoints)
+Phase: 04 (materials) — **CLOSED** ✓✓✓ (3/3 plans done; Phase 2 closed in parallel)
+Plan: 3 of 3 (04-03 ✓ DONE — Wave 3 attachments backend + Material/Attachment frontend + integration smoke)
 
-- **Phase 4**: 04-01 ✓ DONE → 04-02 ✓ DONE → 04-03 (Wave 3: attachments + frontend UI). **MUST run sequentially** (04-02 聚合根宿主依赖 04-01 Material service；04-03 复用 04-01 列方案 + 5 npm 依赖 + 04-02 的 6 BE 端点)
+- **Phase 4**: 04-01 ✓ DONE → 04-02 ✓ DONE → 04-03 ✓ DONE. 全 15 REQ 闭环（ATT-01..07 + MAT-01..08）。可触发 /gsd:complete-milestone 合并主线（web/dist rebuild + DB rename + seed 合并）
+- **Phase 4 04-03 status**: 附件后端（Upload UUID stored_path + 20MiB/MIME 白名单 + state=temp / ConfirmBatchTx ownership 硬条件 / RunGC WHERE 硬编码 state=temp 永不删 confirmed / 6 端点 + /uploads JWT 守卫）+ Material 前端全集（ElTableV2 全列 width:number + DslInput + vuedraggable 列拖拽调序 MAT-02 + 4 Tab 详情含 ECharts 力导向图 50 节点兜底 + 表单 confirm 失败回滚）+ Attachment 4 路预览（image/PDF/xlsx/兜底）+ 串行上传队列；13 新测试全 PASS（service 9 + handler 3 + migrate 1）；vue-tsc 0 err；layering + cross-compile（41 MB）绿；4 偏差（ConfirmBatch WHERE biz_type 修正 / 具体路由 /materials/:id/attachments / NewAPI 6→7+NewRouter 3→4 / token 变量名对齐）
 - **Phase 4 04-01 status**: DSL 引擎（~700 行 lexer/parser/compile）+ Material service ListWithDSL + ColumnScheme user-scoped + 9 RBAC perm + 30 物料 LTB 种子 + 8 handler 端点 + 5 npm 依赖（echarts/vue-pdf-embed/pdfjs-dist/xlsx/vuedraggable）+ vendored pdf worker；后端垂直切片全 PASS（25 新测试 + 活 curl 烟测）；T-04-SC 包合法性 checkpoint 经用户 approved
 - **Phase 4 04-02 status**: supplier（single-primary tx 互斥）+ alt（BFS 环检测 from-dst 拒收 A→B→A + D-08 upstream 反向）+ graph（服务端 BFS 聚合 {nodes,edges} + 50 节点硬上限 ErrGraphTooLarge）三 service + 6 handler 端点（suppliers GET/PUT + alts GET/POST + DELETE /alts/:id + graph GET）+ handler 级 RBAC 矩阵单测；18 新测试全 PASS（service 14 + handler 4）；layering + cross-compile（~39 MB）绿；MAT-06/07/08 backend-ready（前端 Tab + ECharts 在 04-03）
 - **Phase**: 2 (Board) — **CLOSED** ✓✓✓ — 02-01 backend + 02-02 frontend core + 02-03 UI-SPEC visual all done (Wave 1→2→3 sequential honored; 02-03 replaced the scoped CSS 02-02 established)
-- **Progress bar**: [███░░░░░░░] 25% (Phase 2 closed 3/3 + Phase 4 Wave 2 of 3; 2/7 phases + 8/9 plans complete)
+- **Progress bar**: [████░░░░░░] 38% (Phase 1 + Phase 2 Board + Phase 4 Materials closed; 3/8 phases + 9/9 plans complete)
 
 ---
 
@@ -41,11 +42,11 @@ Plan: 2 of 3 (04-02 ✓ DONE — Wave 2 supplier/alt/graph + 6 endpoints)
 
 | Metric | Target | Current |
 |--------|--------|---------|
-| Phases complete | 7 | 2 (Phase 1 + Phase 2 Board closed) |
-| Requirements covered | 86/86 | 86 (in roadmap) |
-| Core loop demoable | end-to-end | board leg closed (Phase 2 3/3 + backend slice + UI-SPEC visual + fonts vendored); material DSL + relations backend ready (Phase 4 04-01 + 04-02) |
-| Cross-compile | CGO_ENABLED=0 linux/amd64 OK | OK (Phase 1 + Phase 2 + Phase 4 04-01/04-02 verified, ~39 MB) |
-| Service-layer unit tests | OK/NG, blocked, reorder, RBAC, DSL | OK (board 31 + material 31 [04-01 17 + 04-02 14] + columnscheme 4 + dsl 6 tests PASS) |
+| Phases complete | 7 | 3 (Phase 1 + Phase 2 Board + Phase 4 Materials closed) |
+| Requirements covered | 86/86 | 86 (in roadmap; Phase 4 ATT-01..07 + MAT-01..08 all complete) |
+| Core loop demoable | end-to-end | board leg closed + material leg end-to-end (DSL list + 4-tab detail + relations graph + attachment upload/preview); main loop still pending Phase 3+ (inspection/NCR/report) |
+| Cross-compile | CGO_ENABLED=0 linux/amd64 OK | OK (Phase 1 + Phase 2 + Phase 4 04-01/04-02/04-03 verified, 41 MB) |
+| Service-layer unit tests | OK/NG, blocked, reorder, RBAC, DSL | OK (board 31 + material 31 + attachment 9 + columnscheme 4 + dsl 6 tests PASS) |
 | Visual spec compliance | 12-pt UI-SPEC ANSI tokens | 7 auto-PASS + 4 visual pending human smoke + 1 partial deferred (COLOR_PRESETS) |
 
 ### Plan execution log
@@ -57,6 +58,7 @@ Plan: 2 of 3 (04-02 ✓ DONE — Wave 2 supplier/alt/graph + 6 endpoints)
 | 02-03 | 24 min | 3 | 16 | Board UI-SPEC visual polish: _tokens.css (18 ANSI + 4 shape + 3 font stack + 5 KPI seg) + base.css + 5 vendored woff2 (IBM Plex Sans/Mono + Noto SC) + 2 @font-face CSS + BoardView + 4 dialog ANSI migration (blocked hatched / WIP pulse / KPI 5-seg gradient); 2 plan defects (woff2 path bug + 4-vs-5 @font-face inconsistency) + 1 Rule-2 (.gitattributes binary marking); vue-tsc 0 / build PASS; 12-pt UI-SPEC acceptance 7 auto-PASS + 4 visual pending human + 1 partial deferred |
 | 04-01 | ~45 min | 3 | 28 | Material baseline: 自研 DSL 引擎（lexer/parser/compile 布尔树）+ Material service ListWithDSL + ColumnScheme user-scoped + 9 RBAC perm + 30 物料 LTB 种子 + 8 handler 端点 + 5 npm 依赖 + vendored pdf worker; 25 新测试 + 活 curl 烟测全 PASS; T-04-SC checkpoint approved; 4 偏差（AST Root 布尔树 / seed 计数 / DSL 测试用真实列 / NewAPI 4→6 参）|
 | 04-02 | ~15 min | 2 | 11 | Material relations: supplier（single-primary tx 互斥）+ alt（BFS 环检测 from-dst 拒收 A→B→A + D-08 upstream）+ graph（服务端 BFS 聚合 + 50 节点硬上限 ErrGraphTooLarge）+ 6 handler 端点 + handler RBAC 矩阵; 18 新测试全 PASS（service 14 + handler 4）; 3 偏差（RED stub 非哨兵 / ownership 测试断 403 / 测试命名）; MAT-06/07/08 backend-ready|
+| 04-03 | ~31 min | 4 | 51 | Attachment + frontend全集 + 集成: 附件后端（Upload UUID+20MiB/MIME / ConfirmBatchTx ownership / RunGC WHERE state=temp 硬编码 / 6 端点 + /uploads JWT T-INFODISC）+ schema delta D-12（state+temp_until）+ Material 前端（ElTableV2 width:number D-19 + DslInput + vuedraggable 列拖拽 MAT-02 + 4 Tab 含 ECharts 50 节点兜底 + 表单 confirm 失败回滚）+ Attachment 4 路预览 + 串行队列; 13 新测试全 PASS; vue-tsc 0 err; layering+cross-build 41MB; 4 偏差（ConfirmBatch WHERE biz_type 修正 / 具体路由 /materials/:id/attachments / NewAPI 6→7+NewRouter 3→4 / token 变量名对齐）; ATT-01..07+MAT-06/07/08 全闭环|
 
 ## Accumulated Context
 
@@ -123,6 +125,17 @@ Plan: 2 of 3 (04-02 ✓ DONE — Wave 2 supplier/alt/graph + 6 endpoints)
 - TDD RED stub 用**非哨兵 errNotImplemented**（非 ErrValidation）：避免 sentinel 巧合让断言 ErrValidation 的测试假 GREEN（TestAddAlt_SelfRejected 触发 TDD fail-fast 修正）
 - MAT-06/07/08 backend-ready **不标 complete**：前端 3 Tab + ECharts 在 04-03，留给 phase verifier 终判
 
+**Phase 4 04-03 新增（附件子系统 + 物料前端全集）：**
+
+- 附件状态机：upload(state=temp) → ConfirmBatchTx(state=confirmed, 绑定 biz) → RunGC(temp+expired 双删)。WHERE 硬编码 `state='temp'` 永不删 confirmed（T-REP）；admin 不豁免 ownership（T-ELEV，confirm/delete/gc 统一 uploaded_by_id==actor.UserID 硬条件）
+- ConfirmBatchTx Rule-1 修正：plan WHERE 含 `biz_type=?`(目标) 但 temp 行 biz_type="" 待绑定 → 匹配零行 ATT-02 不可用。改为 SET biz_type + 保留 ownership 硬条件（真实 T-ELEV 不变量）
+- biz 附件列表用具体路由 `/materials/:id/attachments`（Rule-1 修正 plan generic `/:biz_type/:biz_id/attachments`）：URL "materials"(plural) vs stored `BizTypeMaterial="material"`(singular) 不一致 + gin 静态/param 冲突
+- `/uploads` 路由组挂 middleware.JWT（T-INFODISC）：stored_path 是 UUID 不可猜（深度防御）+ 前端 fetchBlob（带 Bearer 拉 blob + createObjectURL）绕 `<img src>` 的 401
+- 前端串行上传队列（D-17）：el-upload :http-request override → store.addFiles → nextUpload 递归（禁并发，SQLite WAL 单 writer 天然兜底）；axios onUploadProgress 驱动进度条
+- 表单 submit 链 PITFALLS §5：建主单 → confirm 附件 → 失败回滚 DELETE 主单（仅 create 模式）；toast「附件关联失败，已撤销物料创建」
+- 列拖拽调序在「列配置编辑器」内（vuedraggable 包裹列条目 onEnd→markDirty），非拖 el-table-v2 表头（columns prop 数组顺序决定）；Default 列方案 fallback（Q5：无方案时虚拟全列可见，不写 DB，不白屏）
+- 前端用既有 _tokens.css ANSI/copper 变量名（--copper-500/--ansi-*-700），非 plan UI-SPEC 草述的 --brand-copper-text/--steel-*（后者不存在）；与 02-03 视觉语言一致
+
 ### Domain terms (must remain correct)
 
 8D · 5M1E · 5Why · WIP · EVT/DVT/PVT/MP · AVL · NRND · **LTB** · EOL · NCR · ICA · PCA · SIP · USL/LSL · Pareto · FMEA · 控制计划 · 让步接收
@@ -168,7 +181,7 @@ Docker/K8s · 真实 ERP/MES · MySQL 生产部署 · 移动端 · 多租户 · 
 - [x] Phase 2 02-03: UI-SPEC visual polish (ANSI Z535 + IBM Plex + Noto SC + KPI 5-seg + blocked hatched + WIP pulse) — Phase 2 (Board) closed; 7/12 UI-SPEC auto-PASS + 4 visual pending human smoke + 1 partial deferred (COLOR_PRESETS)
 - [x] Phase 4 04-01: Material baseline (DSL engine + service + columnScheme + RBAC + 30 seed + 8 endpoint + 5 npm deps) — T-04-SC checkpoint approved; 25 new tests PASS
 - [x] Phase 4 04-02: supplier/alt/graph relations (single-primary tx + BFS cycle from-dst + 50-node graph cap + 6 endpoints) — 18 new tests PASS; MAT-06/07/08 backend-ready
-- [ ] Phase 4 04-03: attachments + frontend UI（复用 04-01 列方案 + 5 npm 依赖 + 04-02 的 6 BE 端点）
+- [x] Phase 4 04-03: attachments + frontend UI（附件后端 6 端点 + /uploads JWT + schema delta D-12 + Material 前端全集 ElTableV2 + 4 Tab + ECharts + 4 路预览 + 串行队列）— 13 新测试全 PASS; vue-tsc 0 err; 41MB cross-build; Phase 4 CLOSED
 
 ### Blockers
 
@@ -178,12 +191,11 @@ None.
 
 ## Session Continuity
 
-- **Last action (Phase 4)**: 04-02 committed (3 task commits 7eef0b1 RED / 7b13beb GREEN / 2b11aee handler+RBAC) — material relations backend live; supplier（single-primary tx）+ alt（BFS cycle from-dst）+ graph（50-node cap）三 service + 6 handler 端点 + handler RBAC 矩阵; 18 新测试全 PASS; layering + cross-compile 绿; MAT-06/07/08 backend-ready
-- **Next action (Phase 4)**: `/gsd:execute-phase 4 --plan 03` (Wave 3: attachments + frontend UI — 供应商/替代料/图谱 3 Tab + ECharts force-graph 消费 04-02 的 6 BE 端点 + 复用 04-01 列方案/5 npm 依赖)
-- **Resume point**: Read `D:\code\ClaudeCode\ProMgr\.planning\phases\04-materials\04-03-PLAN.md` to start Wave 3
+- **Last action (Phase 4)**: 04-03 committed (4 task commits e84de65 RED / 9466a96 GREEN backend / c4ed17d Material frontend / fa946a5 attachment frontend+wiring) — attachment backend + Material/Attachment frontend全集 + integration smoke live; Phase 4 (Materials) CLOSED; 13 新测试 + vue-tsc 0 err + 41MB cross-build; ATT-01..07 + MAT-06/07/08 全闭环
+- **Next action**: `/gsd:verify-work 4` for Phase 4 end-to-end smoke (material list/DSL/detail 4-tab/graph/attachment upload+preview), then `/gsd:plan-phase 5` or `/gsd:complete-milestone` (web/dist rebuild + DB rename promgr_phase4.db→promgr.db + seed 合并)
+- **Resume point**: Phase 4 完成；下一步由 orchestrator 触发 code-review + regression + schema-drift gates，再 spawn phase verifier
 - **Last action (Phase 2, parallel)**: 02-03 committed (3 task commits 6268b85 / ecbedf0 / 33e31ce) — board UI-SPEC visual polish live; _tokens.css + base.css + 5 vendored woff2 + BoardView + 4 dialog ANSI migration; Phase 2 (Board) CLOSED
-- **Next action (Phase 2)**: Phase 2 closed; suggest `/gsd:verify-work 2` for end-to-end visual smoke (admin/tester/viewer × 6 scenarios marked ⚠ pending human in 02-03-SUMMARY), then `/gsd:plan-phase 3` (Inspection — dynamic form with USL/LSL OK/NG auto-judge)
-- **Phase 4 status**: 04-01 done + 04-02 done (Wave 1+2 backend); 04-03 remaining (frontend + attachments, MUST run after 04-02)
+- **Phase 4 status**: 04-01 + 04-02 + 04-03 all done; Phase 4 (Materials) CLOSED — material leg end-to-end runnable (DSL list + detail 4-tab + relations graph + attachment upload/confirm/preview)
 - **Phase 1 status**: 3 plans executed; Phase 1 closed; foundation ready
 - **Phase 2 status**: 02-01 + 02-02 + 02-03 all done; Phase 2 (Board) CLOSED — kanban leg of core demo loop is end-to-end runnable
-- **Parallel note**: Phase 2 closure happened during Phase 4 04-01/04-02 interstitial; STATE.md retains both phase states; 04-02 全程 pathspec-scoped 提交，未触 Phase 2 文件
+- **Parallel note**: Phase 2 UAT commit (c38bad0) landed interstitially during 04-03 execution; 04-03 全程 pathspec-scoped 提交，未触 Phase 2 文件

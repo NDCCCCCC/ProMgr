@@ -65,13 +65,13 @@
 
 ### 附件 (ATT)
 
-- [ ] **ATT-01**: 用户可为工单/检验项/异常单上传多个附件，显示上传进度
-- [ ] **ATT-02**: 附件上传后处于临时态，表单提交成功才转为确认态
-- [ ] **ATT-03**: 超过 24 小时仍为临时态的附件，其数据库记录与物理文件被自动清理
-- [ ] **ATT-04**: 用户可在线预览图片（缩放/旋转）
-- [ ] **ATT-05**: 用户可在线分页预览 PDF
-- [ ] **ATT-06**: 用户可在线以只读表格查看 Excel/CSV
-- [ ] **ATT-07**: 其他格式提供下载兜底
+- [x] **ATT-01**: 用户可为工单/检验项/异常单上传多个附件，显示上传进度
+- [x] **ATT-02**: 附件上传后处于临时态，表单提交成功才转为确认态
+- [x] **ATT-03**: 超过 24 小时仍为临时态的附件，其数据库记录与物理文件被自动清理
+- [x] **ATT-04**: 用户可在线预览图片（缩放/旋转）
+- [x] **ATT-05**: 用户可在线分页预览 PDF
+- [x] **ATT-06**: 用户可在线以只读表格查看 Excel/CSV
+- [x] **ATT-07**: 其他格式提供下载兜底
 
 ### 物料优选库 (MAT)
 
@@ -80,9 +80,9 @@
 - [x] **MAT-03**: 用户可保存列方案并命名复用，下次进入自动应用
 - [x] **MAT-04**: 用户可用表达式搜索（如 `阻值<10 and 封装=0603 and 生命周期!=EOL`），语法错误时给出可读提示
 - [x] **MAT-05**: 物料含 AVL 状态（AVL内/待认证/不合格）与生命周期状态（量产/NRND/**LTB**/EOL），均可参与筛选
-- [ ] **MAT-06**: 用户可查看物料的供应商列表（含价格/货期/是否主供）
-- [ ] **MAT-07**: 用户可查看并维护物料的替代料关系（完全替代/条件替代）
-- [ ] **MAT-08**: 用户可查看以物料为中心的关系图谱，节点按 AVL/生命周期着色，可点击下钻
+- [x] **MAT-06**: 用户可查看物料的供应商列表（含价格/货期/是否主供）
+- [x] **MAT-07**: 用户可查看并维护物料的替代料关系（完全替代/条件替代）
+- [x] **MAT-08**: 用户可查看以物料为中心的关系图谱，节点按 AVL/生命周期着色，可点击下钻
 
 > **MAT-05 说明**：设计文档原为三态，研究发现缺 **LTB（Last Time Buy，最后一次采购）**。LTB 是 EOL 前的关键采购决策窗口，制造业选型场景不可省。种子数据需覆盖 EOL/LTB 以便演示筛选。
 
@@ -229,21 +229,21 @@
 | INSP-05 | Phase 3 | Pending |
 | INSP-06 | Phase 3 | Pending |
 | INSP-07 | Phase 3 | Pending |
-| ATT-01 | Phase 4 | Pending |
-| ATT-02 | Phase 4 | Pending |
-| ATT-03 | Phase 4 | Pending |
-| ATT-04 | Phase 4 | Pending |
-| ATT-05 | Phase 4 | Pending |
-| ATT-06 | Phase 4 | Pending |
-| ATT-07 | Phase 4 | Pending |
+| ATT-01 | Phase 4 | Complete |
+| ATT-02 | Phase 4 | Complete |
+| ATT-03 | Phase 4 | Complete |
+| ATT-04 | Phase 4 | Complete |
+| ATT-05 | Phase 4 | Complete |
+| ATT-06 | Phase 4 | Complete |
+| ATT-07 | Phase 4 | Complete |
 | MAT-01 | Phase 4 | Complete |
 | MAT-02 | Phase 4 | Complete |
 | MAT-03 | Phase 4 | Complete |
 | MAT-04 | Phase 4 | Complete |
 | MAT-05 | Phase 4 | Complete |
-| MAT-06 | Phase 4 | Pending |
-| MAT-07 | Phase 4 | Pending |
-| MAT-08 | Phase 4 | Pending |
+| MAT-06 | Phase 4 | Complete |
+| MAT-07 | Phase 4 | Complete |
+| MAT-08 | Phase 4 | Complete |
 | NCR-01 | Phase 5 | Pending |
 | NCR-02 | Phase 5 | Pending |
 | NCR-03 | Phase 5 | Pending |

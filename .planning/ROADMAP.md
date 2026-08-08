@@ -12,7 +12,7 @@
 - [x] **Phase 1: Foundation** — 地基与权限 (D1–D2)：schema + embed + GORM/SQLite + JWT/RBAC 双端 + Product/Batch CRUD + Swagger (completed 2026-08-08)
 - [x] **Phase 2: Board** — 试制看板 (D3–D4)：列 CRUD + 双层拖拽 + 乐观更新 + `is_blocked` + WIP 告警 + 删列迁移 (planned 2026-08-08; 3 plans, plan-checker PASS) (completed 2026-08-08)
 - [ ] **Phase 3: Test** — 检验数据 (D5)：TestParam 字典 + 动态表单 + 自动 OK/NG + 主+子+附件单事务
-- [ ] **Phase 4: Materials** — 物料优选库 (D6–D9)：附件生命周期 + Material CRUD (含 LTB 种子) + ElTableV2 虚拟滚动 + DSL 筛选 + ECharts 关系图谱
+- [x] **Phase 4: Materials** — 物料优选库 (D6–D9)：附件生命周期 + Material CRUD (含 LTB 种子) + ElTableV2 虚拟滚动 + DSL 筛选 + ECharts 关系图谱 (completed 2026-08-08)
 - [ ] **Phase 5: NCR/8D** — 异常单与 8D (D10–D11)：NCR 状态机 (含 Pending Disposition) + 鱼骨图 SVG + 5M1E 三级下钻 + 5Why
 - [ ] **Phase 6: Report/Sched** — 报告与调度 (D12–D14)：html/template + PDF/Excel + cron DB-scan 调度 + SSE 批量导入 + Mock ERP/MES
 - [ ] **Phase 7: Dashboard** — 报表与工程化 (D15–D16)：帕累托双轴 + NG 趋势 + 5M1E 分布 + 问题库 + service 单测 + 交叉编译 + README
@@ -161,7 +161,7 @@
 | 1. Foundation | 3/3 | Complete    | 2026-08-08 |
 | 2. Board | 3/3 | Complete   | 2026-08-08 |
 | 3. Test | 0/0 | Not started | - |
-| 4. Materials | 2/3 | In Progress|  |
+| 4. Materials | 3/3 | Complete   | 2026-08-08 |
 | 5. NCR/8D | 0/0 | Not started | - |
 | 6. Report/Sched | 0/0 | Not started | - |
 | 7. Dashboard | 0/0 | Not started | - |
