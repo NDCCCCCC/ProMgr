@@ -8,7 +8,8 @@
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:wr02": "node --experimental-strip-types --test src/views/MaterialFormView.rollback.test.ts",
-    "test:fishbone": "node --experimental-strip-types --test src/components/ncr/fishbone-layout.test.ts"
+    "test:fishbone": "node --experimental-strip-types --test src/components/ncr/fishbone-layout.test.ts",
+    "test:dsteps": "node --experimental-strip-types --test src/components/ncr/_dstep-helpers.test.ts"
   },
   "dependencies": {
     "axios": "^1.7.0",
