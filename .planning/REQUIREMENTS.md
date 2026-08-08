@@ -44,11 +44,11 @@
 - [x] **BOARD-02**: admin 可增删改看板列（名称/颜色/完成态标记/WIP 上限）
 - [x] **BOARD-03**: 用户可横向拖拽列头调整列顺序，刷新后顺序保持
 - [x] **BOARD-04**: 用户可拖拽卡片跨列移动与列内排序，刷新后位置保持
-- [ ] **BOARD-05**: 拖拽松手即刻更新界面（零等待）；请求失败时自动回滚到拖拽前状态并提示错误
+- [x] **BOARD-05**: 拖拽松手即刻更新界面（零等待）；请求失败时自动回滚到拖拽前状态并提示错误
 - [x] **BOARD-06**: 用户可将工单标记为阻塞并选择原因（设备借出/校准/等待样品/物料/供应商/客户）
-- [ ] **BOARD-07**: 阻塞卡片有醒目视觉标识且**禁止拖动**，须先解除阻塞
+- [x] **BOARD-07**: 阻塞卡片有醒目视觉标识且**禁止拖动**，须先解除阻塞
 - [x] **BOARD-08**: 后端拒绝任何移动阻塞工单的 API 请求（绕过前端也不行）
-- [ ] **BOARD-09**: 某列卡片数超过 WIP 上限时，列头显示告警样式
+- [x] **BOARD-09**: 某列卡片数超过 WIP 上限时，列头显示告警样式
 - [x] **BOARD-10**: 删除非空列时，用户必须先选择卡片迁移目标列，迁移与删除在同一事务内完成
 - [x] **BOARD-11**: viewer 不能拖拽；tester 仅能拖拽自己名下卡片
 - [x] **BOARD-12**: 用户可创建/编辑工单（标题/机型/优先级/指派人）
@@ -214,11 +214,11 @@
 | BOARD-02 | Phase 2 | Complete |
 | BOARD-03 | Phase 2 | Complete |
 | BOARD-04 | Phase 2 | Complete |
-| BOARD-05 | Phase 2 | Pending |
+| BOARD-05 | Phase 2 | Complete |
 | BOARD-06 | Phase 2 | Complete |
-| BOARD-07 | Phase 2 | Pending |
+| BOARD-07 | Phase 2 | Complete |
 | BOARD-08 | Phase 2 | Complete |
-| BOARD-09 | Phase 2 | Pending |
+| BOARD-09 | Phase 2 | Complete |
 | BOARD-10 | Phase 2 | Complete |
 | BOARD-11 | Phase 2 | Complete |
 | BOARD-12 | Phase 2 | Complete |

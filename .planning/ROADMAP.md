@@ -53,7 +53,7 @@
 **Plans**: 3 plans (planned 2026-08-08, plan-checker PASS after revision iter 1)
 **Plan list**:
 - [x] 02-01-PLAN.md — 后端切片：service 层 GetBoard/CreateColumn/UpdateColumn/DeleteWithMigrate/ReorderColumns/CreateTask/UpdateTask/MoveTask/BlockTask/UnblockTask + handler 11 endpoint + RBAC 矩阵 + ErrBlocked 信封 + service 单测（Wave 1，autonomous）
-- [ ] 02-02-PLAN.md — 前端核心：Pinia store snapshot/opID + vuedraggable@4.1.0 + sortablejs@1.15.7 双层拖拽 + 4 dialog（创建/编辑/阻塞/删列迁移）+ BatchDetailView 3 tabs（Wave 2，autonomous）
+- [x] 02-02-PLAN.md — 前端核心：Pinia store snapshot/opID + vuedraggable@4.1.0 + sortablejs@1.15.7 双层拖拽 + 4 dialog（创建/编辑/阻塞/删列迁移）+ BatchDetailView 3 tabs（Wave 2，autonomous）— DONE 2026-08-08; vue-tsc 0 err + build PASS; 4 Rule-1 auto-fix（reorder {items} wrap / Task wire-format types / begin-commit move pattern / onTaskDrop DOM targetCol）
 - [ ] 02-03-PLAN.md — UI-SPEC 视觉收敛：HMI dashboard 美学 + copper/parchment/ANSI Z535 调色板 + IBM Plex Sans/Mono + Noto Sans SC 字体 vendoring + 阻塞卡 hatched + KPI 5 段（Wave 3，autonomous）
 **Cross-cutting constraints**:
 - 02-02 + 02-03 共享 5 个 .vue 文件（BoardView.vue + 4 dialog）的 `<style scoped>`，必须 02-01 → 02-02 → 02-03 顺序执行，不可并行
@@ -159,7 +159,7 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 3/3 | Complete    | 2026-08-08 |
-| 2. Board | 1/3 | In Progress|  |
+| 2. Board | 2/3 | In Progress|  |
 | 3. Test | 0/0 | Not started | - |
 | 4. Materials | 0/0 | Not started | - |
 | 5. NCR/8D | 0/0 | Not started | - |

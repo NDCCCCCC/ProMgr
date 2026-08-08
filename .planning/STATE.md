@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-last_updated: "2026-08-08T07:24:09.865Z"
+last_updated: "2026-08-08T07:47:00.000Z"
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 9
-  completed_plans: 4
-  percent: 13
+  completed_plans: 5
+  percent: 16
 ---
 
 # Project State — ProMgr
@@ -26,8 +26,8 @@ progress:
 
 ## Current Position
 
-Phase: 02 (board) — EXECUTING
-Plan: 2 of 3 (02-01 COMPLETE, next: 02-02)
+Phase: 04 (materials) — EXECUTING
+Plan: 1 of 3
 
 - **Phase**: 2 (Board) — Wave 1 backend slice **DONE** (02-01)
 - **Plan**: 02-01 ✓ → 02-02 (Wave 2, frontend core) → 02-03 (Wave 3, UI-SPEC visual) — **MUST run sequentially**, 02-03 replaces scoped CSS that 02-02 establishes
@@ -51,6 +51,7 @@ Plan: 2 of 3 (02-01 COMPLETE, next: 02-02)
 | Phase/Plan | Duration | Tasks | Files | Notes |
 |------------|----------|-------|-------|-------|
 | 02-01 | 18 min | 3 | 20 | Board backend slice: 11 endpoint + 6 perm + D-13/16/18 + 删列事务 + 空列快速路径 |
+| 02-02 | 12 min | 3 | 9 | Board frontend core: Pinia store (snapshot/opCounter) + 双层 vuedraggable + 4 dialog + BatchDetailView 3 tabs; vue-tsc 0 err + build PASS; 4 Rule-1 auto-fix (reorder {items} wrap, Task wire-format types, begin/commit move pattern, onTaskDrop DOM targetCol) |
 
 ## Accumulated Context
 
@@ -80,6 +81,14 @@ Plan: 2 of 3 (02-01 COMPLETE, next: 02-02)
 - `renumberColumn` 用 contiguous renumber（10/20/30...）而非 10-based gap + 中位数插值 — 简单可测，期望基数 <50 张/列下 O(n) 写穿足够
 - Phase 2 新增 6 perm 用合并语义：`column:create+update` → `board:column:write`；`task:create+update` → `board:task:write`（减少 perm 矩阵复杂度）
 - Gin 路由 param-name 一致性：同前缀子组必须用同一 param name（既有 `batches/:id/detail` 决定新 routes 也用 `:id`）
+
+**Phase 2 02-02 新增（前端）：**
+
+- vuedraggable `:list`/`v-model` 直接 mutate store 数组（零延迟乐观更新）；store 用 begin/commit 模式在 `@start` 拍 pre-drag snapshot、`@end` 修正字段 + PATCH + 失败回滚（避免数组双移 + opCounter 防串行竞态）
+- `onTaskDrop` 用 `evt.to.dataset.columnId` 派生目标列（PITFALLS #7：`@end` 在源列 Sortable 触发，闭包 col.id 是源列）
+- 阻塞卡双重防御：SortableJS `:filter="'.card--blocked'"` + `:prevent-on-filter="true"` + 模板 `@mousedown/@touchstart` stop+prevent（PITFALLS #5）
+- 业务错误信封由 axios 拦截器统一弹 toast（store catch 不重复弹 ElMessage）
+- 02-02 视觉用最小 scoped CSS（grayscale(0.6) opacity(0.85)）；02-03 用 _tokens.css ANSI 颜色 + IBM Plex 替换
 
 ### Domain terms (must remain correct)
 
@@ -122,7 +131,7 @@ Docker/K8s · 真实 ERP/MES · MySQL 生产部署 · 移动端 · 多租户 · 
 - [x] Phase 1 smoke: `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build` must pass on D1
 - [x] Complete human verification checkpoints for embed/SPA/RBAC/Product/Batch UI
 - [x] Phase 2 02-01: Board backend slice (11 endpoint + 6 perm + 31 service test + 5 handler test)
-- [ ] Phase 2 02-02: Frontend Board core (Pinia store + vuedraggable + 4 modal)
+- [x] Phase 2 02-02: Frontend Board core (Pinia store + vuedraggable + 4 modal) — vue-tsc 0 err + npm run build PASS; 4 Rule-1 auto-fix
 - [ ] Phase 2 02-03: UI-SPEC visual polish (block visual + WIP soft warning)
 
 ### Blockers
@@ -133,8 +142,9 @@ None.
 
 ## Session Continuity
 
-- **Last action**: 02-01 committed (3 task commits 6c580e3 / 998258b / a22680e) — board backend slice live; 31 service 单测 + 5 handler 集成测试 PASS; layering + cross-compile PASS
-- **Next action**: `/gsd:execute-phase 2 --plan 02` (Wave 2: frontend core)
-- **Resume point**: Read `D:\code\ClaudeCode\ProMgr\.planning\phases\02-board\02-02-PLAN.md` to start Wave 2; backend API 合约见 02-CONTEXT.md D-19/D-20
+- **Last action**: 02-02 committed (3 task commits ecf1411 / dfcc301 / 37f868d) — board frontend core live; Pinia store + 双层 vuedraggable + 4 dialog + BatchDetailView 3 tabs; vue-tsc 0 errors + npm run build PASS
+- **Next action**: `/gsd:execute-phase 2 --plan 03` (Wave 3: UI-SPEC visual polish — replaces 02-02 scoped CSS with ANSI tokens + IBM Plex)
+- **Resume point**: Read `D:\code\ClaudeCode\ProMgr\.planning\phases\02-board\02-03-PLAN.md` to start Wave 3; 02-02 establishes the scoped CSS baseline 02-03 swaps out
 - **Phase 1 status**: 3 plans executed; Phase 1 closed; foundation ready
-- **Phase 2 status**: 02-01 done; 02-02/02-03 remaining (frontend, MUST run sequentially)
+- **Phase 2 status**: 02-01 done (backend) + 02-02 done (frontend core); 02-03 remaining (UI-SPEC visual, MUST run after 02-02 — replaces scoped CSS)
+- **Concurrent note**: Phase 04 (materials) 04-01 is executing in parallel; STATE.md `Current Position` reflects 04 — do not clobber
