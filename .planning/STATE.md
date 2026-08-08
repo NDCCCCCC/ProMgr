@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-last_updated: "2026-08-08T14:27:34.917Z"
+last_updated: "2026-08-08T22:41:02.170Z"
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 16
-  completed_plans: 10
+  completed_plans: 11
   percent: 38
 ---
 
@@ -26,8 +26,17 @@ progress:
 
 ## Current Position
 
-Phase: 03 (test) — EXECUTING
-Plan: 2 of 4
+Phase: 03 (test) — EXECUTING (PAUSED — quota abort on 03-02)
+Plan: 3 of 4 (03-01 ✓, 03-02 ⚠ quota-aborted mid-Task 2 — resume after plan top-up)
+
+**Quota abort ledger — Phase 03 03-02:**
+
+- Last action of executor before 429: writing production code under `internal/service/testrecord/` after committing RED tests `b31bd8f test(03-02): add failing tests for TestRecord service`
+- On disk (uncommitted, must NOT be lost): 11 files in `internal/service/testrecord/` — `errors.go`, `service.go`, `judge.go`, `aggregate.go`, `submit.go`, `update.go`, `list.go`, `ncr_handoff.go`, plus 6 `*_test.go`
+- `go build ./...` exits 0 — partial implementation is syntactically sound
+- No SUMMARY.md written; 03-02 plan tasks: 1/3 complete (RED tests committed); 2/3 partial impl on disk; 3/3 endpoints/DI not started
+- User chose: wait for plan top-up → re-dispatch 03-02; new agent reads b31bd8f + existing on-disk files, finishes Task 2 (impl) and Task 3 (endpoints/DI), writes SUMMARY.md
+- Pre-existing dirty tree preserved (NOT touched by executor): `.planning/config.json`, `web/dist/index.html`, `.claude/worktrees/agent-*` (deleted entries), untracked `server` binary (41 MB; not in `.gitignore` — pre-existing hazard), `.planning/phases/04-*/*`, `.planning/phases/05-*/*`
 
 - **Phase 4**: 04-01 ✓ DONE → 04-02 ✓ DONE → 04-03 ✓ DONE. 全 15 REQ 闭环（ATT-01..07 + MAT-01..08）。可触发 /gsd:complete-milestone 合并主线（web/dist rebuild + DB rename + seed 合并）
 - **Phase 4 04-03 status**: 附件后端（Upload UUID stored_path + 20MiB/MIME 白名单 + state=temp / ConfirmBatchTx ownership 硬条件 / RunGC WHERE 硬编码 state=temp 永不删 confirmed / 6 端点 + /uploads JWT 守卫）+ Material 前端全集（ElTableV2 全列 width:number + DslInput + vuedraggable 列拖拽调序 MAT-02 + 4 Tab 详情含 ECharts 力导向图 50 节点兜底 + 表单 confirm 失败回滚）+ Attachment 4 路预览（image/PDF/xlsx/兜底）+ 串行上传队列；13 新测试全 PASS（service 9 + handler 3 + migrate 1）；vue-tsc 0 err；layering + cross-compile（41 MB）绿；4 偏差（ConfirmBatch WHERE biz_type 修正 / 具体路由 /materials/:id/attachments / NewAPI 6→7+NewRouter 3→4 / token 变量名对齐）
@@ -48,7 +57,9 @@ Plan: 2 of 4
 | Cross-compile | CGO_ENABLED=0 linux/amd64 OK | OK (Phase 1 + Phase 2 + Phase 4 04-01/04-02/04-03 verified, 41 MB) |
 | Service-layer unit tests | OK/NG, blocked, reorder, RBAC, DSL | OK (board 31 + material 31 + attachment 9 + columnscheme 4 + dsl 6 tests PASS) |
 | Visual spec compliance | 12-pt UI-SPEC ANSI tokens | 7 auto-PASS + 4 visual pending human smoke + 1 partial deferred (COLOR_PRESETS) |
-| Phase 03 P01 | 25m | 3 tasks | 16 files |
+| Phase 03 P01 | 25m | 3 tasks | 16 files | DONE |
+| Phase 03 P02 | quota-aborted | partial 2/3 | uncommitted 11 files | resume after plan top-up; b31bd8f RED landed |
+| Phase 03 P02 | ~40min | 3 tasks | 17 files |
 
 ### Plan execution log
 
@@ -205,3 +216,7 @@ None.
 
 - [Phase ?]: Independent dict_test_categories table separated from dict_defect_categories (INSP-01) — Inspection vocabulary and NCR defect vocabulary serve different reporting domains and have different owners. Sharing one table forces them to evolve together.
 - [Phase ?]: TestRecord.LockedAt *time.Time column added in Phase 3 03-01 (forward-declared before Plan 02 actually writes to it) — glebarez/sqlite ADD COLUMN is verified Phase 4 04-03-compatible. Adding the column now means Plan 02 only needs to write code, not change schema.
+- [Phase 03]: Server-authoritative judgement in JudgeItem/AggregateResult — client result field cannot override service-recomputed value; closes T-03-04 tampering path
+- [Phase 03]: attachment.ConfirmBatchTx signature extended with tx *gorm.DB parameter — required to share outer SubmitRecordTx connection; nil path remains for standalone HandleConfirmAttachments; closes SQLite WAL single-writer deadlock
+- [Phase 03]: BuildNcrHandoffURL exposes 11 snake_case fields with from=test_record — Phase 5 NCR creation page consumes via router.push; no NCR row insert at handoff time (D-13/D-14/D-16 stable contract)
+- [Phase 03]: LockedAt != nil is the v1 hard lock on TestRecord — admin not exempt — D-12 invariant; correction path is reverse-record in v2 (audit-trail), not unlock
