@@ -60,9 +60,15 @@ func seedBatchTask(t *testing.T, gdb *gorm.DB) (uint, uint, uint) {
 }
 
 // testerIDAssignee 返 admin 的 UserID（默认归属给 admin，避免在 ownership 测试里手填）。
+// 若 admin 尚未 seed（如 TestSubmitRecordTx_RBACEnforced 不依赖 admin actor），自动建一个 admin，
+// 保证 seedBatchTask 对 admin 的隐式依赖不爆炸。
 func testerIDAssignee(t *testing.T, gdb *gorm.DB) uint {
 	var u model.User
-	require.NoError(t, gdb.Where("username = ?", "admin").First(&u).Error)
+	if err := gdb.Where("username = ?", "admin").First(&u).Error; err != nil {
+		admin := model.User{Username: "admin", PasswordHash: "x", DisplayName: "admin", Role: model.RoleAdmin, Status: model.UserStatusActive}
+		require.NoError(t, gdb.Create(&admin).Error)
+		return admin.ID
+	}
 	return u.ID
 }
 
@@ -156,7 +162,7 @@ func TestSubmitRecordTx_OK(t *testing.T) {
 	var attAfter model.Attachment
 	require.NoError(t, gdb.First(&attAfter, att.ID).Error)
 	assert.Equal(t, "confirmed", attAfter.State)
-	assert.Equal(t, string(model.BizTypeTestRecord), attAfter.BizType)
+	assert.Equal(t, model.BizTypeTestRecord, attAfter.BizType)
 	assert.Equal(t, uint(out.RecordID), attAfter.BizID)
 
 	// 物理文件仍保留

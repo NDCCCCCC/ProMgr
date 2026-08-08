@@ -1,18 +1,21 @@
 package testrecord
 
-// 03-02 service.go — TestRecord service 聚合根 + SubmitRecordTx / ListByTask / ListByBatch /
-// GetDetail / UpdateTestRecord / BuildNcrHandoffURL 的 stub 实现。
+// 03-02 service.go — TestRecord service 聚合根 + 入参/出参 类型。
 //
-// GREEN 阶段在 Task 2 用真实实现替换。
+// 实际实现分布在各文件：
+//   - judge.go:    JudgeItem 函数（D-05/D-06/D-07）
+//   - aggregate.go: AggregateResult 函数（D-08）
+//   - submit.go:   SubmitRecordTx（D-09/D-10/D-11 + lock）
+//   - update.go:   UpdateTestRecord（D-12 锁拦截）
+//   - list.go:     ListByTask / ListByBatch / GetDetail（D-17）
+//   - ncr_handoff.go: BuildNcrHandoffURL（D-13/D-14/D-16）
 
 import (
-	"context"
 	"time"
 
 	"gorm.io/gorm"
 
 	"github.com/CPIC/promgr/internal/model"
-	"github.com/CPIC/promgr/internal/service/actor"
 	"github.com/CPIC/promgr/internal/service/attachment"
 )
 
@@ -62,41 +65,10 @@ type SubmitRecordOutput struct {
 	LockedAt     *time.Time
 }
 
-// SubmitRecordTx 单事务：record + items + confirm attachments + lock。
-//
-// 单事务顺序（D-09）：
-//  1. INSERT test_records → record.ID
-//  2. INSERT test_record_items（含 SnapshotUSL/LSL 快照）
-//  3. attachment.ConfirmBatchTx(ctx, tx, "test_record", record.ID, ids) 共享 tx
-//  4. 聚合 record.Result
-//  5. UPDATE test_records SET locked_at=now, result=...
-//
-// 失败回滚（D-10）：DB 整体回滚；附件物理文件**不删**（由 cron GC 24h 后清）。
-func (s *Service) SubmitRecordTx(ctx context.Context, a actor.Actor, in SubmitRecordInput) (*SubmitRecordOutput, error) {
-	return nil, errNotImplemented
-}
-
 // UpdateTestRecordInput 是 Update 的入参。指针区分零值。
 type UpdateTestRecordInput struct {
 	Remark   *string
 	SampleNo *string
-}
-
-// UpdateTestRecord 修改未锁定的 record。
-//
-// D-12：record.LockedAt != nil → 一律 ErrRecordLocked（admin 不豁免）。
-func (s *Service) UpdateTestRecord(ctx context.Context, a actor.Actor, recordID uint, in UpdateTestRecordInput) (*model.TestRecord, error) {
-	return nil, errNotImplemented
-}
-
-// ListByTask 返某 task 下所有 record，按 TestedAt DESC。
-func (s *Service) ListByTask(ctx context.Context, a actor.Actor, taskID uint) ([]model.TestRecord, error) {
-	return nil, errNotImplemented
-}
-
-// ListByBatch 返某 batch 下所有 record，按 TestedAt DESC。
-func (s *Service) ListByBatch(ctx context.Context, a actor.Actor, batchID uint) ([]model.TestRecord, error) {
-	return nil, errNotImplemented
 }
 
 // TestRecordDetail 是 GetDetail 的聚合返回。
@@ -104,19 +76,4 @@ type TestRecordDetail struct {
 	Record      model.TestRecord
 	Items       []model.TestRecordItem
 	Attachments []model.Attachment
-}
-
-// GetDetail 返 record + items + confirmed attachments。
-func (s *Service) GetDetail(ctx context.Context, a actor.Actor, recordID uint) (*TestRecordDetail, error) {
-	return nil, errNotImplemented
-}
-
-// BuildNcrHandoffURL 生成 NCR 跳转 URL 的 11 字段 query（from=test_record）。
-//
-// D-13/D-14/D-16：
-//   - 仅 NG item 触发（OK item 返 ErrValidation）
-//   - 不创建 NCR 行
-//   - Phase 5 NCR 创建页识别 from=test_record 后展开 banner
-func (s *Service) BuildNcrHandoffURL(ctx context.Context, a actor.Actor, itemID uint) (map[string]string, error) {
-	return nil, errNotImplemented
 }

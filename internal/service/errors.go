@@ -35,7 +35,22 @@ const (
 	CodeRecordLocked         = 10050
 	CodeTestParamCodeConflict = 10051
 	CodeTestParamNotFound     = 10052
+	// Phase 3 03-02 append（D-27：仅 append，不动 10050-10052）
 	CodeTestRecordNotFound    = 10053
+
+	// Phase 5 NCR / 8D. Phase 3 already occupied 10050-10053, so these
+	// append from the next unused code to preserve all existing assignments.
+	CodeNcrNotFound             = 10054
+	CodeNcrInvalidStatus        = 10055
+	CodeNcrTeamEmpty            = 10056
+	CodeNcrNoLeader             = 10057
+	CodeNcrNoRootCause          = 10058
+	CodeNcrNoWhy5               = 10059
+	CodeNcrIcaMissingSegment    = 10060
+	CodeNcrNoVerificationRecord = 10061
+	CodeNcrFishboneTooLarge     = 10062
+	CodeNcrAlreadySigned        = 10063
+	CodeNcrCauseHasChildren     = 10064
 )
 
 // 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
@@ -64,6 +79,19 @@ var (
 	ErrTestParamCodeConflict = BusinessError{Code: CodeTestParamCodeConflict, Msg: "检验项编码已存在"}
 	ErrTestParamNotFound     = BusinessError{Code: CodeTestParamNotFound, Msg: "检验项不存在"}
 	ErrTestRecordNotFound    = BusinessError{Code: CodeTestRecordNotFound, Msg: "检验记录不存在"}
+
+	// Phase 5 NCR / 8D sentinels (append-only).
+	ErrNcrNotFound             = BusinessError{Code: CodeNcrNotFound, Msg: "异常单不存在"}
+	ErrNcrInvalidStatus        = BusinessError{Code: CodeNcrInvalidStatus, Msg: "状态机非法跳转"}
+	ErrNcrTeamEmpty            = BusinessError{Code: CodeNcrTeamEmpty, Msg: "D1 必填：至少 1 个小组成员"}
+	ErrNcrNoLeader             = BusinessError{Code: CodeNcrNoLeader, Msg: "D1 必填：至少 1 个组长"}
+	ErrNcrNoRootCause          = BusinessError{Code: CodeNcrNoRootCause, Msg: "D4 必填：至少 1 个根本原因"}
+	ErrNcrNoWhy5               = BusinessError{Code: CodeNcrNoWhy5, Msg: "D4 必填：至少 1 个 5Why 追问"}
+	ErrNcrIcaMissingSegment    = BusinessError{Code: CodeNcrIcaMissingSegment, Msg: "D3 必填：三段影响（库存/在制/已出货）每段至少 1 行"}
+	ErrNcrNoVerificationRecord = BusinessError{Code: CodeNcrNoVerificationRecord, Msg: "D6 必填：效果验证关联检验记录"}
+	ErrNcrFishboneTooLarge     = BusinessError{Code: CodeNcrFishboneTooLarge, Msg: "鱼骨图节点超过 50 上限"}
+	ErrNcrAlreadySigned        = BusinessError{Code: CodeNcrAlreadySigned, Msg: "处置会签已签核，不可重复签"}
+	ErrNcrCauseHasChildren     = BusinessError{Code: CodeNcrCauseHasChildren, Msg: "该原因下仍有子原因，请先删除子原因"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。

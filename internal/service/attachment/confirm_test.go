@@ -31,7 +31,7 @@ func TestConfirmBatch_SingleTx(t *testing.T) {
 		ids = append(ids, att.ID)
 	}
 
-	require.NoError(t, svc.ConfirmBatchTx(ctx, admin, model.BizTypeMaterial, 42, ids))
+	require.NoError(t, svc.ConfirmBatchTx(ctx, nil, admin, model.BizTypeMaterial, 42, ids))
 
 	// 3 行均 state=confirmed + biz_id=42 + uploaded_by_id 未变
 	for _, id := range ids {
@@ -60,7 +60,7 @@ func TestConfirmBatch_OwnershipCheck(t *testing.T) {
 	require.NoError(t, err)
 
 	// tester 尝试 confirm admin 上传的附件（ownership mismatch）
-	err = svc.ConfirmBatchTx(ctx, tester, model.BizTypeMaterial, 99, []uint{att.ID})
+	err = svc.ConfirmBatchTx(ctx, nil, tester, model.BizTypeMaterial, 99, []uint{att.ID})
 	assert.NoError(t, err, "部分成功不报错（slog.Warn）；非 owner 行 RowsAffected==0")
 
 	// 行仍 temp + biz_id=0（未被 confirm）
