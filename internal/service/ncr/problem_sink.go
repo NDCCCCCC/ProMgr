@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -87,12 +88,11 @@ func (s *Service) sinkToLibraryInTx(ctx context.Context, tx *gorm.DB, ncrID uint
 		return nil, service.ErrNcrNoRootCause
 	}
 
-	var icaCount int64
-	if err := tx.Model(&model.NcrIcaScope{}).Where("ncr_id = ?", ncrID).Count(&icaCount).Error; err != nil {
-		return nil, fmt.Errorf("count ica scopes: %w", err)
-	}
-	if icaCount == 0 {
-		return nil, service.Validation(map[string]string{"ica_scopes": "D3 三段影响未填写"})
+	// Align sink precondition with D3 (Phase 5 code-review WR-02): the three
+	// required ICA segments (stock/wip/shipped) must each have >=1 row — not just
+	// "any ica scope exists". validateD3 already encodes this exact rule.
+	if err := validateD3(ctx, tx, &ncr); err != nil {
+		return nil, err
 	}
 
 	summaries := make([]RootCauseSummary, 0, len(rootCauses))
@@ -120,6 +120,17 @@ func (s *Service) sinkToLibraryInTx(ctx context.Context, tx *gorm.DB, ncrID uint
 		PCASummary:     pcaSummary,
 	}
 	if err := tx.Create(&entry).Error; err != nil {
+		// WR-02 race-safe idempotency: a concurrent sink may have inserted the
+		// row between our idempotency SELECT and this INSERT (the SELECT and
+		// INSERT are both in-tx now, but under MySQL/REPEATABLE READ a second
+		// writer can still win the unique index). Re-query and return the winner
+		// instead of surfacing a UNIQUE violation to the caller.
+		if errors.Is(err, gorm.ErrDuplicatedKey) || strings.Contains(err.Error(), "UNIQUE") {
+			var again model.ProblemLibrary
+			if qErr := tx.WithContext(ctx).Where("ncr_id = ?", ncrID).First(&again).Error; qErr == nil {
+				return &again, nil
+			}
+		}
 		return nil, fmt.Errorf("insert problem_library: %w", err)
 	}
 	return &entry, nil
