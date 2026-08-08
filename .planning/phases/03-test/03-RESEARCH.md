@@ -769,15 +769,15 @@ const attachmentIds = computed(() =>
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-> **All open questions are tactical choices within Claude's Discretion, not blockers.** They can be resolved during planning/execution.
+> **All open questions resolved by planner per CONTEXT.md §Claude's Discretion.** Per Dimension 11 convention, each carries an inline `RESOLVED:` marker.
 
-1. **locked_at 列 vs status 字段**：D-12 推荐 `LockedAt *time.Time`，但同时提「或 status 字段」。推荐 `LockedAt`（与 `record.LockedAt` 命名一致；glebarez/sqlite ADD COLUMN 已验证）。建议 planner 直接采纳 D-12 推荐方案。
-2. **ParamType=number 改 text 时清空 value**：UX 细节（Claude's Discretion）。建议在 `onParamChange` 时根据新 param_type 清空另一字段（number→text 清 value_num；text→number 清 value_text）。
-3. **attachment_id 集合存储位置**：建议放 `testRecordStore` 而非 form model（store 在 unmount 仍存活，便于提交失败回滚复用）。
-4. **Submit 失败前端回滚**：建议保留用户已输入 items（不重置表单），仅弹错误 toast；用户可调整后重提（D-11 暗示「失败即 rollback 后重传」）。
-5. **ProductDetailView 是否新建独立路由**（D-18 提及）vs 仅在 BatchDetailView 增加「产品检验项」入口？推荐**新建独立路由** `/products/:id/detail`（4-Tab 信息架构与 MaterialDetailView 一致；BatchDetailView 不应承担产品级字典管理）。
+1. **locked_at 列 vs status 字段** — **RESOLVED**: `LockedAt *time.Time`（D-12 推荐方案）；glebarez/sqlite ADD COLUMN 已 Phase 4 验证。
+2. **ParamType=number 改 text 时清空 value** — **RESOLVED**: `onParamChange` 根据新 param_type 清空另一字段（number→text 清 value_num；text→number 清 value_text）；前端 UX 细节，store 层不加默认值。
+3. **attachment_id 集合存储位置** — **RESOLVED**: 放 `testRecordStore.attachmentIDs[]`，不存 form model（unmount 后仍可复用，D-11「失败后重传」语义）。
+4. **Submit 失败前端回滚** — **RESOLVED**: 保留用户已输入 items（不重置表单），仅弹错误 toast；用户可调整后重提（沿用 D-11）。
+5. **ProductDetailView 是否新建独立路由**（D-18 提及）— **RESOLVED**: 新建独立路由 `/products/:id/detail`（4-Tab 信息架构与 MaterialDetailView 一致；BatchDetailView 不承担产品级字典管理）。
 
 ---
 
