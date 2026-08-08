@@ -1,0 +1,30 @@
+# 构建产物
+/promgr
+/promgr.exe
+/dist/
+web/dist/
+web/node_modules/
+
+# 数据与上传
+*.db
+*.db-shm
+*.db-wal
+/uploads/
+
+# 依赖
+node_modules/
+
+# 环境与密钥
+.env
+.env.local
+config.local.yaml
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
