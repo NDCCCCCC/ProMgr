@@ -26,7 +26,15 @@
 
 <!-- Shipped and confirmed valuable. -->
 
-(None yet — ship to validate)
+**Phase 4 — Materials (2026-08-08)**
+- 多附件上传（多态关联 `biz_type + biz_id`）— ATT-01
+- 孤儿治理：temp → confirmed 状态机 + 定时清理超期临时文件 — ATT-02, ATT-03
+- 文件预览：图片灯箱 / PDF 分页 / Excel 只读表格 / 其他下载兜底 — ATT-04, ATT-05, ATT-06, ATT-07
+- 物料表虚拟滚动（20+ 参数列，`el-table-v2` 全列 `width:number`）— MAT-01
+- 列自由显隐 + 拖拽调序（`vuedraggable@4.1.0`）+ 列方案 user-scoped 保存复用 — MAT-02, MAT-03
+- 表达式筛选 DSL：`阻值<10 and 封装=0603 and 生命周期!=EOL`，行号错误 + top-3 字段提示 — MAT-04
+- AVL / 生命周期（量产 / NRND / **LTB** / EOL）参与筛选 — MAT-05
+- 物料-供应商-替代料 ECharts 力导向图谱（50 节点硬上限 + `el-empty` 兜底）— MAT-06, MAT-07, MAT-08
 
 ### Active
 
@@ -57,16 +65,10 @@
 - [ ] NG 行一键携带上下文生成异常单
 
 **附件**
-- [ ] 多附件上传（多态关联 `biz_type + biz_id`）
-- [ ] 孤儿治理：temp → confirmed 状态机 + 定时清理超期临时文件
-- [ ] 文件预览：图片灯箱 / PDF 分页 / Excel 只读表格 / 其他下载兜底
+- （已验证 — Phase 4）
 
 **物料优选库**
-- [ ] 物料表虚拟滚动（20+ 参数列）
-- [ ] 列自由显隐 + 拖拽调序 + **列方案保存复用**
-- [ ] 表达式筛选 DSL：`阻值<10 and 封装=0603 and 生命周期!=EOL`
-- [ ] AVL / 生命周期(NRND/EOL) / 替代料 字段参与筛选
-- [ ] 物料-供应商-替代料 ECharts 力导向图谱
+- （已验证 — Phase 4）
 
 **异常单 NCR / 8D**
 - [ ] NCR 主体 + 编号生成 + 状态机
@@ -147,6 +149,12 @@
 | 附件孤儿生命周期治理（temp→confirmed + 定时清理） | 体现"做过产品"而非"做过功能" | — Pending |
 | 鱼骨图**手写 SVG** 而非套 ECharts | ECharts 无鱼骨图，硬用 graph/tree 拟合不伦不类。鱼骨图拓扑固定（一主脊 + 六 60° 斜刺），坐标可解析计算，手写更可控且包体积更小 —— 有判断力地**不用**库 | — Pending |
 | 行业语言贯穿（WIP/帕累托/5M1E/8D/AVL/EOL） | 制造业评审者秒懂，建立专业信任 | — Pending |
+| 自研 ~700 行 AST DSL 引擎（lexer/parser/compile-to-GORM，含布尔树 + 行号错误 + top-3 字段提示） | 控制力 + 安全面 + 演示纵深；列名白名单 + 全参数化阻止注入；OR/AND 布尔树避免 plan 的扁平 Clauses 把 `or` 静默 AND 化 | ✓ Phase 4（`internal/service/material/dsl/`）|
+| Attachment `gc.go` WHERE **硬编码** `state = "temp"` 永不删 confirmed | 不变量写在代码里而非规约；附 24h TTL cron | ✓ Phase 4（`internal/service/attachment/gc.go`）|
+| `/uploads` JWT 守卫（T-INFODISC）嵌入路由链 | 制造业内网下载文件也是受控操作；下载不绕过登录 | ✓ Phase 4（`internal/handler/router.go`）|
+| ECharts 关系图谱 50 节点**硬上限** → `el-empty` 兜底（D-24） | 节点爆炸时静默截断是数据丢失；显式返 `ErrGraphTooLarge` + 前端空态 | ✓ Phase 4（`internal/service/material/graph.go` + `MaterialRelationshipGraph.vue`）|
+| 供应商 single-primary 互斥在**事务内**清旧置新 | 应用层先清后设的窗口会双主；DB 层一次 UPDATE 保证引用完整性 | ✓ Phase 4（`internal/service/material/supplier.go`）|
+| 替代料 BFS **环检测**拒收 A→B→A（写入前） | 防止关系成环导致图谱 BFS 无限；测试在 RED 阶段就锁定 | ✓ Phase 4（`internal/service/material/alt.go`）|
 
 ## Evolution
 
@@ -166,4 +174,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-08-08 after initialization*
+*Last updated: 2026-08-08 after Phase 4 completion (Materials — ATT-01..07 + MAT-01..08 all validated, 15/15 verifier PASSED)*
