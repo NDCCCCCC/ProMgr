@@ -100,11 +100,11 @@ Phase 2 交付 ProMgr 的「试制批次看板」——即核心质量闭环的�
 **主线叙事证据链（演示用）**：admin 登录 → 进产品 `PRJ001` → 进 EVT 批次 → 切到「看板」tab → 拖一张「待测」卡到「测试中」→ 显式阻挡一张「物料」卡（modal 选「物料」）→ 拖「物料」卡到「测试中」被前端禁 + 后端即便绕过也返 `BLOCKED`。演示完整 RBAC + 阻塞语义。
 
 **核心风险（必须盯死）**：
-1. **Vue 3 拖拽状态不一致（PITFALLS.md #7）** —— `@end` 事件派生 source/target column 与 ID 而非 saved indexes；`:move` 守卫仅做 `is_blocked`/RBAC 同步拦截；snapshot 按值快照**受影响的两列**而非全局 store。
-2. **乐观更新回滚丢失较新拖动** —— 若两次 drop 串行 PATCH，第一个失败回滚会抹掉第二个成功落定的状态。**对策**：客户端 operation ID 单调递增；失败回滚前检查 opID 是否仍 current。
-3. **阻塞态前端可绕过 → 后端必须兜底** —— D-16 `ErrBlocked` 检查必须无条件 service 层执行；测试覆盖「绕过前端直调 PATCH」路径。
-4. **删列迁移事务边界** —— `UPDATE tasks` 与 `DELETE column` 必须同事务；失败回滚保留原列与原任务 `column_id`（外键 `OnDelete:RESTRICT` 保证误删直接 DB 报错，由 service 提前拦截）。
-5. **viewer 不能拖 → 路径级兜底 + 视觉无 handle** —— D-17 viewer 在 `board:task:move` 路径层 403；前端 `:disabled` + 不渲染 handle。
+1. **[RESOLVED]** **Vue 3 拖拽状态不一致（PITFALLS.md #7）** —— `@end` 事件派生 source/target column 与 ID 而非 saved indexes；`:move` 守卫仅做 `is_blocked`/RBAC 同步拦截；snapshot 按值快照**受影响的两列**而非全局 store。
+2. **[RESOLVED]** **乐观更新回滚丢失较新拖动** —— 若两次 drop 串行 PATCH，第一个失败回滚会抹掉第二个成功落定的状态。**对策**：客户端 operation ID 单调递增；失败回滚前检查 opID 是否仍 current。
+3. **[RESOLVED]** **阻塞态前端可绕过 → 后端必须兜底** —— D-16 `ErrBlocked` 检查必须无条件 service 层执行；测试覆盖「绕过前端直调 PATCH」路径。
+4. **[RESOLVED]** **删列迁移事务边界** —— `UPDATE tasks` 与 `DELETE column` 必须同事务；失败回滚保留原列与原任务 `column_id`（外键 `OnDelete:RESTRICT` 保证误删直接 DB 报错，由 service 提前拦截）。
+5. **[RESOLVED]** **viewer 不能拖 → 路径级兜底 + 视觉无 handle** —— D-17 viewer 在 `board:task:move` 路径层 403；前端 `:disabled` + 不渲染 handle。
 
 **主要建议**：
 - 后端补 4 个权限码：`board:column:read/write/delete`（admin）、`board:task:read/write/move`（admin+tester）、`board:read`（全员）；通过 `model.RolePermissionMatrix` 扩 seed。
@@ -1497,42 +1497,45 @@ onMounted(load)
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **列重排 PATCH 形态：array 全量 vs 中心化 swap**
+> All 7 open questions resolved in Phase 2 plans (02-01, 02-02, 02-03). The recommendations below have been adopted — see per-question RESOLVED markers.
+
+
+1. **[RESOLVED]** **列重排 PATCH 形态：array 全量 vs 中心化 swap**
    - What we know: D-19 已锁 `PATCH /columns/reorder` 接收 `[{column_id, sort_order}, ...]` 全量 array；D-23 暗示 10-based gap
    - What's unclear: 若 batch 仅 4 列，全量 array 简单；扩到 8+ 列性能如何
-   - Recommendation: **全量 array**（O(n) 写穿；简单可测；扩到 8 列仍秒级响应）
+   - Recommendation: **全量 array**（O(n) 写穿；简单可测；扩到 8 列仍秒级响应）— 采纳于 02-01 Task 1 column.go ReorderColumns
 
-2. **跨列拖拽 single PATCH vs 双 endpoint**
+2. **[RESOLVED]** **跨列拖拽 single PATCH vs 双 endpoint**
    - What we know: D-19 已锁 `PATCH /tasks/:id/move` single endpoint
    - What's unclear: 单 PATCH 包含 column_id + sort_order；是否需要单独的 `reorderColumn` 给 tester 一次性调多张？
-   - Recommendation: **single PATCH**（每次拖一张即触发一次；多张连续拖即多次 PATCH；opID 串行化）
+   - Recommendation: **single PATCH**（每次拖一张即触发一次；多张连续拖即多次 PATCH；opID 串行化）— 采纳于 02-01 Task 1 task.go MoveTask + 02-02 Task 1 stores/board.ts moveTask
 
-3. **阻塞原因 D-06「其他」+ block_note 是否真的强制非空**
+3. **[RESOLVED]** **阻塞原因 D-06「其他」+ block_note 是否真的强制非空**
    - What we know: D-06 锁「提交时强制非空」
    - What's unclear: 强制是前端 `<el-form>` `:rules` 校验 + 后端 `service.Validation` 双重？
-   - Recommendation: **双重**（前端 el-form `required` + 后端 `if reason==other && note=="" return Validation`）；service 单测覆盖
+   - Recommendation: **双重**（前端 el-form `required` + 后端 `if reason==other && note=="" return Validation`）；service 单测覆盖 — 采纳于 02-01 Task 1 task.go BlockTask（IsValidBlockReason + reason==other 注记校验）+ 02-02 Task 2 BoardTaskBlockDialog form rules
 
-4. **删空列（D-09 仅删非空列有迁移语义）走何路径**
+4. **[RESOLVED]** **删空列（D-09 仅删非空列有迁移语义）走何路径**
    - What we know: D-09 强调「删非空列走迁移 + 事务」；D-19 `DELETE /columns/:id` 不区分空/非空
    - What's unclear: 删空列是否同样需要 `migrate_to_column_id`（UI 可在列空时直接走 delete 跳过 modal）
-   - Recommendation: **后端接受 migrate_to_column_id=0 表示删空列**（service 跳过 UPDATE 直接 DELETE）；前端列空时 modal 自动隐藏目标列下拉
+   - Recommendation: **后端接受 migrate_to_column_id=0 表示删空列**（service 跳过 UPDATE 直接 DELETE）；前端列空时 modal 自动隐藏目标列下拉 — 采纳于 02-01 Task 1 column.go DeleteWithMigrate（taskCount==0 || migrateToColumnID==0 guard，跳过 dst lookup 直接 DELETE）+ 02-02 Task 2 BoardColumnDeleteDialog 空列分支（发送 body {migrate_to_column_id:0}）
 
-5. **createColumn 的 sort_order 默认值**
+5. **[RESOLVED]** **createColumn 的 sort_order 默认值**
    - What we know: D-23 锁 sort_order 10-based gap
    - What's unclear: 新建列时 sort_order 默认 = 当前 batch max + 10？还是固定 = 当前列数+1？
-   - Recommendation: **service 内查 batch max sort_order + 10**（与 reorder 逻辑一致）
+   - Recommendation: **service 内查 batch max sort_order + 10**（与 reorder 逻辑一致）— 采纳于 02-01 Task 1 column.go CreateColumn
 
-6. **createTask 的 sort_order 默认值**
+6. **[RESOLVED]** **createTask 的 sort_order 默认值**
    - What we know: 新建 task 进入指定 column
    - What's unclear: 追加到列末尾 vs 插到列开头
-   - Recommendation: **追加到列末尾**（service 查 column max sort_order + 10）
+   - Recommendation: **追加到列末尾**（service 查 column max sort_order + 10）— 采纳于 02-01 Task 1 task.go CreateTask
 
-7. **Phase 1 留下的 task_test.go 缺失**
+7. **[RESOLVED]** **Phase 1 留下的 task_test.go 缺失**
    - What we know: Phase 1 测试覆盖 product/batch；task service 是 Phase 2 新写
    - What's unclear: task_test.go 与 board_test.go 是否独立文件
-   - Recommendation: **拆 3 个测试文件**：`column_test.go`（column CRUD + reorder + migrate-transaction）、`task_test.go`（move + block + idempotent + ownership）、`board_test.go`（GetBoard 聚合 + RBAC 矩阵）
+   - Recommendation: **拆 3 个测试文件**：`column_test.go`（column CRUD + reorder + migrate-transaction）、`task_test.go`（move + block + idempotent + ownership）、`board_test.go`（GetBoard 聚合 + RBAC 矩阵） — 采纳于 02-01 Task 2 三文件拆分
 
 ---
 
