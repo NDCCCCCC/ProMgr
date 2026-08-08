@@ -133,7 +133,29 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API) *gin.Engine {
 			materials.DELETE("/:id",
 				middleware.RequirePerm(model.PermMaterialDelete),
 				api.HandleDeleteMaterial)
+			// 04-02 物料关系子路由（D-27 append-only，不动上方 5 路由）
+			materials.GET("/:id/suppliers",
+				middleware.RequirePerm(model.PermMaterialRead),
+				api.HandleListMaterialSuppliers)
+			materials.PUT("/:id/suppliers/:sid",
+				middleware.RequirePerm(model.PermMaterialSupplierWrite),
+				api.HandleUpdateMaterialSupplier)
+			materials.GET("/:id/alts",
+				middleware.RequirePerm(model.PermMaterialRead),
+				api.HandleListMaterialAlts)
+			materials.POST("/:id/alts",
+				middleware.RequirePerm(model.PermMaterialAltWrite),
+				api.HandleAddMaterialAlt)
+			materials.GET("/:id/graph",
+				middleware.RequirePerm(model.PermMaterialRead),
+				api.HandleMaterialGraph)
 		}
+
+		// 04-02 独立路由：DELETE /alts/:id（无物料上下文；admin only，PermMaterialDelete）
+		v1.DELETE("/alts/:id",
+			middleware.JWT(authSvc),
+			middleware.RequirePerm(model.PermMaterialDelete),
+			api.HandleDeleteMaterialAlt)
 
 		// —— Column Schemes（Phase 4 MAT-02/03；3 endpoints；path-level 仅 JWT，
 		//    service 层校 scheme.UserID == actor.UserID ownership，admin 不豁免 D-22）——
