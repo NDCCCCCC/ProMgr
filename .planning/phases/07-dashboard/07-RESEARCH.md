@@ -1053,7 +1053,7 @@ For completeness, what does change:
 | # | Test | What it asserts |
 |---|------|-----------------|
 | 1 | `TestPareto_EmptySet` | No NCRs in DB → `[]ParetoPoint{}` (no nil panic) |
-| 2 | `TestPareto_SingleClass_Cum100` | 1 class with 5 NCRs → `cum_pct=100`, `cum_fill_eighty=false` (already past 80) |
+| 2 | `TestPareto_SingleClass_Cum100` | 1 class with 5 NCRs → `cum_pct=100`, `cum_fill_eighty=true` (single class is the sole >80 row) |
 | 3 | `TestPareto_MultiClass_EightyFill` | 3 classes 5/3/2 → cum 50/80/100; class 3 (cum=100) marked `cum_fill_eighty=true` |
 | 4 | `TestFiveMOneE_OnlyIsRoot` | Seed 3 causes (2 is_root=true, 1 false) → 2 buckets (3rd class absent) with count=0 for absent ones |
 | 5 | `TestNGTrend_EmptyBatch_ZeroPerDay` | Seed 0 records → returns empty `[]TrendPoint{}` (does not panic) |
@@ -1502,13 +1502,13 @@ make build              # 5~10 分钟：web-build → embed → cross-build linu
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Mermaid renderer availability on target readers' viewers.** GitHub renders, but PDF export / some IDEs do not. Recommendation: include ASCII fallback in README comment + (Phase 6 may add `docs/architecture.png` export).
-2. **Should the analytics service expose a separate `/api/v1/library/search` endpoint or fold into `/api/v1/analytics/library`?** CONTEXT.md D-08 says `library.go` lives in `internal/service/analytics/`. URL grouping is planner's discretion; recommendation: keep `library.go` under `analytics/` service subpackage but expose at `/api/v1/library/search` (more RESTful resource-oriented naming — library is a first-class resource, not a chart).
-3. **Should 5M1E chart default to pie or bar?** CONTEXT.md Claude's Discretion lists "饼图 vs 横条柱". Recommendation: pie chart (more visually distinct from bar+line Pareto and bar Stage; covers more semantically as a "share" view).
-4. **Should `analyzeStore` cache previous filter results for snappy UI?** Recommendation: no caching for v1 (4 chart queries each ≤ 50ms on in-memory SQLite); add LRU only if Phase 6 reports slow dashboard.
-5. **Should `make verify` also run `swag init` and re-generate OpenAPI?** Recommendation: no (swagger is dev-time only; `make verify` focuses on CI gates).
+1. **Mermaid renderer availability on target readers' viewers.** GitHub renders, but PDF export / some IDEs do not. RESOLVED: Recommendation: include ASCII fallback in README comment + (Phase 6 may add `docs/architecture.png` export).
+2. **Should the analytics service expose a separate `/api/v1/library/search` endpoint or fold into `/api/v1/analytics/library`?** CONTEXT.md D-08 says `library.go` lives in `internal/service/analytics/`. URL grouping is planner's discretion; RESOLVED: recommendation: keep `library.go` under `analytics/` service subpackage but expose at `/api/v1/library/search` (more RESTful resource-oriented naming — library is a first-class resource, not a chart).
+3. **Should 5M1E chart default to pie or bar?** CONTEXT.md Claude's Discretion lists "饼图 vs 横条柱". RESOLVED: Recommendation: pie chart (more visually distinct from bar+line Pareto and bar Stage; covers more semantically as a "share" view).
+4. **Should `analyzeStore` cache previous filter results for snappy UI?** RESOLVED: Recommendation: no caching for v1 (4 chart queries each ≤ 50ms on in-memory SQLite); add LRU only if Phase 6 reports slow dashboard.
+5. **Should `make verify` also run `swag init` and re-generate OpenAPI?** RESOLVED: Recommendation: no (swagger is dev-time only; `make verify` focuses on CI gates).
 
 ---
 
