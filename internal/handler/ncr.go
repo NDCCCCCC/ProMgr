@@ -263,10 +263,15 @@ func parseUint64Param(c *gin.Context, name string) (uint, bool) {
 // @Success    200  {object}  Envelope
 // @Router     /ncrs [get]
 func (h *API) HandleListNcrs(c *gin.Context) {
+	// 前端（NcrListView / Phase 7 帕累托下钻）发送 defect_code；保留 defect 作为向后兼容。
+	defect := c.Query("defect_code")
+	if defect == "" {
+		defect = c.Query("defect")
+	}
 	filter := ncr.ListFilter{
 		Status:     c.Query("status"),
 		Severity:   c.Query("severity"),
-		DefectCode: c.Query("defect"),
+		DefectCode: defect,
 	}
 	if o := c.Query("owner"); o != "" {
 		v, err := strconv.ParseUint(o, 10, 64)
