@@ -5,12 +5,37 @@
 // 主题消费 _tokens.css 的 ANSI 安全色 + copper accent（与 02-03 视觉语言一致）。
 import * as echarts from 'echarts/core'
 import { BarChart, GraphChart, LineChart, PieChart } from 'echarts/charts'
-import { TitleComponent, TooltipComponent, LegendComponent, ToolboxComponent } from 'echarts/components'
+import {
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  ToolboxComponent,
+  GridComponent,
+  MarkLineComponent,
+} from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 
 // Phase 7 dashboard append: Bar/Line/Pie 用于 analytics 4 图（Pareto bar+line / Trend line / FiveM1E pie / Stage bar）；
 // GraphChart 保留（物料关系图 04-03 用）。D-27：仅 append，不删既有 use 项。
-echarts.use([BarChart, GraphChart, LineChart, PieChart, TitleComponent, TooltipComponent, LegendComponent, ToolboxComponent, CanvasRenderer])
+//
+// GridComponent / MarkLineComponent（Phase 7 07-REVIEW CR-02 fix）：
+//   - GridComponent 是任何含 grid/xAxis/yAxis 的 cartesian 图（Pareto/Trend/Stage）的硬依赖；
+//     ECharts 5 tree-shake 入口要求每个 option 引用到的组件都被显式 use()，否则 series 不渲染。
+//   - MarkLineComponent 是 ParetoChart 80% 参考线（markLine）的硬依赖；缺失则该 D-04 视觉锚点静默消失。
+//   - FiveM1EChart（pie）不需要 grid，但保留也无副作用（仅增 ~2KB bundle）。
+echarts.use([
+  BarChart,
+  GraphChart,
+  LineChart,
+  PieChart,
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  ToolboxComponent,
+  GridComponent,
+  MarkLineComponent,
+  CanvasRenderer,
+])
 
 let registered = false
 
