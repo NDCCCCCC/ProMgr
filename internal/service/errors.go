@@ -61,6 +61,12 @@ const (
 	CodeScheduleCronSpecInvalid = 10072 // cron 表达式非法或粒度过细（T-06-01c mitigation）
 	CodeScheduleJobDisabled     = 10073 // 任务已禁用，无法手动触发（double-end 校验）
 	CodeScheduleLogNotFound     = 10074 // 调度日志不存在
+
+	// Phase 7 仪表盘 / 问题库（D-27 append-only）。
+	// 注：原 plan 写 10070/10071，但 06-01a 已落地占用 10070-10074；此处改用 10075/10076
+	// 避免冲突（Rule 1 自动修正：plan 写于 06-01a 之前，引用了过时的「下一空闲码」假设）。
+	CodeAnalyticsEmpty      = 10075 // 仪表盘聚合无数据（业务错误信封，HTTP 200 + code=10075）
+	CodeLibrarySearchFailed = 10076 // 问题库检索失败（LIKE 语法错或 DB 异常）
 )
 
 // 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
@@ -113,6 +119,10 @@ var (
 	ErrScheduleCronSpecInvalid = BusinessError{Code: CodeScheduleCronSpecInvalid, Msg: "cron 表达式非法"}
 	ErrScheduleJobDisabled     = BusinessError{Code: CodeScheduleJobDisabled, Msg: "任务已禁用，无法手动触发"}
 	ErrScheduleLogNotFound     = BusinessError{Code: CodeScheduleLogNotFound, Msg: "调度日志不存在"}
+
+	// Phase 7 仪表盘 / 问题库哨兵（D-27 append-only；与上方 const 段对齐）。
+	ErrAnalyticsEmpty      = BusinessError{Code: CodeAnalyticsEmpty, Msg: "仪表盘无数据"}
+	ErrLibrarySearchFailed = BusinessError{Code: CodeLibrarySearchFailed, Msg: "问题库检索失败"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。
