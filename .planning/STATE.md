@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
-last_updated: 2026-08-09T00:52:29.390Z
+last_updated: 2026-08-09T08:30:00.000Z
 progress:
-  total_phases: 8
+  total_phases: 7
   completed_phases: 5
   total_plans: 16
   completed_plans: 16
-  percent: 63
-stopped_at: Phase 03 complete (4/4) — ready to discuss Phase 04
+  percent: 71
+stopped_at: Phase 5 (NCR/8D) complete + code-reviewed + golang-pro hardened — ready to plan Phase 6 (Report/Sched)
 ---
 
 # Project State — ProMgr
@@ -27,10 +27,10 @@ stopped_at: Phase 03 complete (4/4) — ready to discuss Phase 04
 
 ## Current Position
 
-Phase: 04
-Plan: Not started
+Phase: 05 (NCR/8D) — **COMPLETE** ✅ (verified 2026-08-09 + code-reviewed + golang-pro hardened)
+Plan: 3/3 done. Next: `/gsd:plan-phase 6` (Report/Sched) 或 `/gsd:plan-phase 7` (Dashboard)。
 
-**Phase 5 verdict**: PASS — 4/4 Success Criteria verified; 14/14 NCR REQ covered. 质量闭环脊柱端到端可演示：admin 登录 → NG 检验项 → 一键创建 NCR → D1-D8 逐步推进 → 处置会签 → D8 沉淀问题库。Next: Phase 6 (Report/Sched) 或 Phase 7 (Dashboard)，或 `/gsd:code-review 5` 做 code review。
+**Phase 5 verdict**: PASS — 4/4 Success Criteria verified; 14/14 NCR REQ covered. 质量闭环脊柱端到端可演示：admin 登录 → NG 检验项 → 一键创建 NCR → D1-D8 逐步推进 → 处置会签 → D8 沉淀问题库。
 
 **Phase 5 05-03 status**: D1-D8 表单集 + 集成（Wave 3 已交付 49f4d46 D1-D5 + NcrStepper + NcrCauseDialog / b0368c5 D6-D8 + ApproveDialog + NcrStatusMachine + _dstep-helpers node --test 15 cases / bbbd156 NcrDetailView 动态加载 + NCR 附件复用 Phase 4）。8 DStepForm 子组件 + NcrStepper 垂直 stepper + NcrCauseDialog 三级下钻 + ApproveDialog 6 disposition 选 1 + NcrStatusMachine 6 态条 + audit log；NcrDetailView `<component :is="formMap[currentDStep]">` 动态加载 + 附件 Tab（AttachmentUploader biz_type=ncr + ncrApi.listAttachments Fix 3.1 + AttachmentPreviewer 4 路预览复用 Phase 4）；_dstep-helpers.ts 纯函数（serializePrevent/parsePrevent/validatePreventRow/filterTestRecords/validateIcaScope/checkD3ThreeSegments）+ node --test 15 cases PASS；vue-tsc 0 err；npm run build PASS；0 新依赖；3 偏差（D7 JSON markers 在 helpers 非 form / AttachmentPreviewer :visible 非 v-model / watch 显式 getter）。
 
