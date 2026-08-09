@@ -253,9 +253,10 @@ func TestGenerateForBatch(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	// 2. 找一个 seeded completed batch
+	// 2. 找一个 seeded batch（任意 status —— GenerateForBatch 不要求 completed；
+	//    「completed」过滤是 06-01a auto_report 调度任务的逻辑，本测试只关心生成路径）
 	var batch model.Batch
-	require.NoError(t, gdb.Where("status = ?", model.BatchStatusCompleted).First(&batch).Error)
+	require.NoError(t, gdb.First(&batch).Error)
 
 	// 3. 调用 GenerateForBatch
 	instanceID, err := svc.GenerateForBatch(ctx, admin, batch.ID, tpl.ID)
@@ -294,7 +295,7 @@ func TestReportGeneratorImpl(t *testing.T) {
 	require.NoError(t, err)
 
 	var batch model.Batch
-	require.NoError(t, gdb.Where("status = ?", model.BatchStatusCompleted).First(&batch).Error)
+	require.NoError(t, gdb.First(&batch).Error)
 
 	instanceID, err := adapter.GenerateForBatch(ctx, admin, batch.ID, tpl.ID)
 	require.NoError(t, err)

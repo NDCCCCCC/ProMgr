@@ -17,6 +17,7 @@
 package report
 
 import (
+	"bytes"
 	"fmt"
 	"sync"
 
@@ -53,13 +54,151 @@ func loadNotoSansSC() ([]byte, error) {
 
 // RenderPDF 把 ReportData 渲染为 A4 PDF 字节流。
 //
-// 06-02a RED 阶段：本函数返 (nil, ErrPdfFontMissing) —— 让 RenderPDF 测试 RED。
-// 06-02a GREEN 阶段：实装真实的 fpdf 渲染（AddUTF8FontFromBytes + cell drawing）。
+// 5 段布局（与 HTML/Excel 对齐）：
+//  1. 公司抬头（20pt 居中粗体）
+//  2. 产品 + 批次信息（11pt 两行）
+//  3. 检验项表格（10pt 表头 + 数据行；表头 bold gray fill）
+//  4. 结论（11pt bold 标签 + MultiCell 10pt 内容）
+//  5. 签字栏（测试 / 审核 / 批准，10pt，三列均分）
+//
+// 页边距：默认 10mm（fpdf 默认）；A4 = 210×297mm。
+// 页中断：每个数据行后检查 GetY() > 280，超则 AddPage（保护 footer 不溢出）。
+// 页数上限：超过 50 页返 ErrRenderFailed（防 DoS）。
 func RenderPDF(data ReportData) ([]byte, error) {
-	_ = data
-	return nil, fmt.Errorf("render pdf: %w", ErrPdfFontMissing)
-}
+	// T-06-02-4 DoS mitigation
+	if len(data.InspectionItems) > MaxInspectionItems {
+		return nil, fmt.Errorf("render pdf: inspection items %d > cap %d: %w",
+			len(data.InspectionItems), MaxInspectionItems, ErrRenderFailed)
+	}
 
-// Compile-time assertion：保证 fpdf 依赖被本文件引入（防止未来重构把 import 删了
-// 却没发现 RenderPDF 走错了路径）。
-var _ = fpdf.New
+	// 字体加载（一次性，进程级缓存）
+	ttf, err := loadNotoSansSC()
+	if err != nil {
+		return nil, fmt.Errorf("render pdf: load noto sans sc: %w: %v", ErrPdfFontMissing, err)
+	}
+
+	pdf := fpdf.New("P", "mm", "A4", "")
+	pdf.SetMargins(10, 10, 10)
+	pdf.SetAutoPageBreak(true, 15)
+
+	// 注册 Noto Sans SC TTF 字体（必填，否则中文 glyph 渲染为空白）
+	// 同一份 Regular TTF 注册为 ""（regular）和 "B"（bold）—— fpdf 会用 synthetic bold
+	// （描边加粗）渲染，无需额外 Bold TTF 字体。CJK 字体大部分场景都用 synthetic bold，
+	// 因为 Noto Sans SC Bold 是另一个独立 TTF 文件（10 MB × 2 = 20 MB，本 MVP 不值得）。
+	pdf.AddUTF8FontFromBytes("noto", "", ttf)
+	pdf.AddUTF8FontFromBytes("noto", "B", ttf)
+	pdf.SetFont("noto", "", 12)
+
+	if pdf.Error() != nil {
+		return nil, fmt.Errorf("render pdf: setup font: %w: %v", ErrPdfFontMissing, pdf.Error())
+	}
+
+	pageCount := 0
+	addPage := func() error {
+		if pageCount >= MaxPDFPages {
+			return fmt.Errorf("render pdf: page count %d > cap %d: %w", pageCount, MaxPDFPages, ErrRenderFailed)
+		}
+		pdf.AddPage()
+		pageCount++
+		return nil
+	}
+	if err := addPage(); err != nil {
+		return nil, err
+	}
+
+	// 1. 公司抬头
+	pdf.SetFontSize(20)
+	pdf.SetTextColor(0, 0, 0)
+	pdf.MultiCell(0, 12, data.CompanyLetterhead, "", "C", false)
+	pdf.Ln(4)
+
+	// 2. 产品信息
+	pdf.SetFontSize(11)
+	pdf.MultiCell(0, 7, fmt.Sprintf("产品：%s %s", data.ProductCode, data.ProductName), "", "L", false)
+	pdf.MultiCell(0, 7, fmt.Sprintf("批次：%s (%s)", data.BatchCode, data.BatchStage), "", "L", false)
+	pdf.Ln(3)
+
+	// 3. 检验项表格
+	tableTop := pdf.GetY()
+	// 表头：6 列 widths（mm），合计 190mm（A4 减边距 10+10=190）
+	widths := []float64{50, 20, 25, 25, 30, 40}
+	headers := []string{"检验项", "单位", "LSL", "USL", "实测", "判定"}
+
+	pdf.SetFont("noto", "B", 10)
+	pdf.SetFillColor(230, 230, 230)
+	for i, h := range headers {
+		pdf.CellFormat(widths[i], 8, h, "1", 0, "C", true, 0, "")
+	}
+	pdf.Ln(-1)
+
+	// 数据行
+	pdf.SetFont("noto", "", 10)
+	pdf.SetFillColor(255, 255, 255)
+	for _, item := range data.InspectionItems {
+		if pdf.GetY() > 280 {
+			if err := addPage(); err != nil {
+				return nil, err
+			}
+		}
+		measured := item.MeasuredText
+		if measured == "" {
+			measured = formatFloat(item.Measured)
+		}
+		cells := []string{
+			item.Name,
+			item.Unit,
+			formatFloatPtr(item.LSL),
+			formatFloatPtr(item.USL),
+			measured,
+			item.Judgement,
+		}
+		for i, c := range cells {
+			pdf.CellFormat(widths[i], 7, c, "1", 0, "L", false, 0, "")
+		}
+		pdf.Ln(-1)
+	}
+	pdf.Ln(5)
+	_ = tableTop
+
+	// 4. 结论
+	if pdf.GetY() > 270 {
+		if err := addPage(); err != nil {
+			return nil, err
+		}
+	}
+	pdf.SetFont("noto", "B", 11)
+	pdf.CellFormat(0, 8, "结论", "", 1, "L", false, 0, "")
+	pdf.SetFont("noto", "", 10)
+	pdf.MultiCell(0, 6, data.Conclusion, "", "L", false)
+	pdf.Ln(8)
+
+	// 5. 签字栏
+	if pdf.GetY() > 275 {
+		if err := addPage(); err != nil {
+			return nil, err
+		}
+	}
+	pdf.SetFont("noto", "", 10)
+	colW := 60.0
+	pdf.CellFormat(colW, 8, "测试："+data.Sign.Tester, "", 0, "L", false, 0, "")
+	pdf.CellFormat(colW, 8, "审核："+data.Sign.Reviewer, "", 0, "L", false, 0, "")
+	pdf.CellFormat(colW, 8, "批准："+data.Sign.Manager, "", 1, "L", false, 0, "")
+
+	// 生成时刻（页脚）
+	pdf.Ln(3)
+	if data.GeneratedAtStr != "" {
+		pdf.SetFont("noto", "", 8)
+		pdf.SetTextColor(120, 120, 120)
+		pdf.CellFormat(0, 5, "生成时间："+data.GeneratedAtStr, "", 1, "L", false, 0, "")
+	}
+
+	if pdf.Error() != nil {
+		return nil, fmt.Errorf("render pdf: post-render: %w: %v", ErrRenderFailed, pdf.Error())
+	}
+
+	var buf bytes.Buffer
+	if err := pdf.Output(&buf); err != nil {
+		return nil, fmt.Errorf("render pdf: output: %w: %v", ErrRenderFailed, err)
+	}
+	return buf.Bytes(), nil
+}

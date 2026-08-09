@@ -119,6 +119,13 @@ func run(cfg config.Config) error {
 	// 用于 TriggerManual → dispatcher.invokeForManual 路径。ReportGenerator 传 nil —— 06-02a 落地
 	// 后由 dispatcher.SetReportGenerator(reportAdapter) late-binding 注入具体实现。
 	dispatcher := schedule.NewDispatcher(gdb, nil)
+	// 06-02a 落地：注入具体 ReportGenerator —— 用 ReportServiceAdapter 包装 reportInstanceSvc，
+	// 让 auto_report_completed_batch 调度任务委托到真实 report.Service.GenerateForBatch。
+	// 选 reportInstanceSvc 而非 reportTemplateSvc 的原因：instance 服务有 GenerateForBatch 方法
+	// （模板服务只有 CRUD，没有生成）；两者底层都是同一种 *report.Service 类型，区别仅在
+	// 调用方语义。注：T-06-02-6 mitigation —— SetReportGenerator 在 main.go 启动装配期调一次，
+	// 之后 dispatcher 持有 adapter 引用直到进程退出，无并发写。
+	dispatcher.SetReportGenerator(report.NewReportServiceAdapter(reportInstanceSvc))
 	scheduleSvc := schedule.NewService(gdb, dispatcher)
 	importSvcSvc := importSvc.NewService(gdb)
 	importHub := importSvc.NewHub()

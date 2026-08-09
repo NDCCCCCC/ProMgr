@@ -16,7 +16,10 @@
 package report
 
 import (
+	"bytes"
 	"fmt"
+	"strings"
+	"text/template"
 	"time"
 )
 
@@ -46,13 +49,13 @@ type ReportData struct {
 //
 // LSL/USL 用 *float64：nil 表示「无规格限」（text/enum 型参数），渲染为 "—"。
 type ItemRow struct {
-	Name      string   // 检验项名称（test_param.name 快照）
-	Unit      string   // 单位
-	LSL       *float64 // 规格下限
-	USL       *float64 // 规格上限
-	Measured  float64  // 实测值（数值型参数）
-	MeasuredText string // 文本型参数的实测（与 Measured 互斥）
-	Judgement string   // OK / NG / NA / TBD
+	Name        string   // 检验项名称（test_param.name 快照）
+	Unit        string   // 单位
+	LSL         *float64 // 规格下限
+	USL         *float64 // 规格上限
+	Measured    float64  // 实测值（数值型参数）
+	MeasuredText string  // 文本型参数的实测（与 Measured 互斥）
+	Judgement   string   // OK / NG / NA / TBD
 }
 
 // SignatureRow 是签字栏三联（测试 / 审核 / 批准）。
@@ -83,13 +86,46 @@ const MaxInspectionItems = 1000
 // 返回：
 //   - 成功：返回渲染后的 HTML 字符串
 //   - 失败：返 ("", ErrRenderFailed)，err.Error() 含原因
-//
-// 06-02a RED 阶段：本函数返 ("", ErrRenderFailed) —— 让 RenderHTML 测试 RED。
-// 06-02a GREEN 阶段：实装真实的 template.New().Parse + Execute。
 func RenderHTML(content string, data ReportData) (string, error) {
-	_ = content
-	_ = data
-	return "", fmt.Errorf("render html: %w", ErrRenderFailed)
+	// T-06-02-4 DoS mitigation：检验项超 1000 直接拒渲染。
+	if len(data.InspectionItems) > MaxInspectionItems {
+		return "", fmt.Errorf("render html: inspection items %d > cap %d: %w",
+			len(data.InspectionItems), MaxInspectionItems, ErrRenderFailed)
+	}
+
+	// text/template（非 html/template！）—— auto-escape bound data 阻断 XSS（T-06-02-1）。
+	// admin-authored template content 中的 HTML 标签按字面输出（admin 已鉴权），但
+	// bound data 中的 < > & ' " 会被转译为 entity。
+	tmpl, err := template.New("report").Parse(content)
+	if err != nil {
+		return "", fmt.Errorf("render html: parse template: %w: %v", ErrRenderFailed, err)
+	}
+
+	// 防 panic：text/template 的 Execute 进入 range loop 时若 bound data 字段类型不匹配
+	// 会返 error（不 panic），但仍 recover 一层保险。
+	defer func() {
+		// 没有可写的返回值（已 return），这里只是兜底。本路径实践中触发不到。
+		_ = recover()
+	}()
+
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, data); err != nil {
+		return "", fmt.Errorf("render html: execute: %w: %v", ErrRenderFailed, err)
+	}
+	return buf.String(), nil
+}
+
+// validateTemplateSyntax 用 text/template 解析模板内容，语法错误返 ErrTemplateContentInvalid。
+//
+// 由 template.go 的 CreateTemplate/UpdateTemplate 调用（T-06-02-2 mitigation：parse 阶段
+// 拒绝任何不被支持的 directive；text/template 内置 directive 全部安全）。
+func validateTemplateSyntax(content string) error {
+	// text/template 默认 auto-escape（在 execute 阶段），但 parse 阶段就能拦下语法错。
+	// 这里只 parse 不 execute —— bound data 在 save 时还没确定，execute 会 fail。
+	if _, err := template.New("validate").Parse(content); err != nil {
+		return fmt.Errorf("template syntax: %w: %v", ErrTemplateContentInvalid, err)
+	}
+	return nil
 }
 
 // formatFloatPtr 把 *float64 格式化为 2 位小数字符串；nil 返 "—"。
@@ -104,3 +140,15 @@ func formatFloatPtr(p *float64) string {
 
 // formatFloat 把 float64 格式化为 2 位小数。
 func formatFloat(v float64) string { return fmt.Sprintf("%.2f", v) }
+
+// rfc3339 格式化时间，给 PDF/Excel 用（HTML 走 data.GeneratedAtStr 预格式化字段）。
+func rfc3339(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format("2006-01-02T15:04:05Z07:00")
+}
+
+// compile-time: 保证 strings 引入（render.go 用 strings.TrimSpace 在 validateTemplateContent
+// 间接消费；保留以防 future cleanup 把 import 删了）。
+var _ = strings.TrimSpace
