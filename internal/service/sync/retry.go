@@ -63,6 +63,12 @@ func (s *Service) RetryLog(ctx context.Context, a actor.Actor, logID uint) (uint
 		}
 		return 0, fmt.Errorf("lookup sync_config: %w", err)
 	}
+	// WR-09: 与 RunConfig 一致 —— 禁用的配置不允许通过 retry 路径绕过。原 RetryLog
+	// 无条件 re-execute，admin 把配置置为 disabled 期望「不再跑」，但 retry 仍能触发
+	// 新的运行，行为不一致。plan 注释里的「unbounded retry」只针对次数，不针对 enabled 开关。
+	if !cfg.Enabled {
+		return 0, service.ErrSyncConfigDisabled
+	}
 
 	// 3. Re-run mock（deterministic — 同一 cfg.ID 必产生相同 counts/payload）
 	result, err := s.MockRun(ctx, a, cfg)
