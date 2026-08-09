@@ -97,10 +97,27 @@ func (h *AutoReportHandler) Handle(ctx context.Context, a actor.Actor, job model
 
 	// templateID 默认 0：06-02a 的 report.GenerateForBatch 内部按 0 = "用默认模板" 解析。
 	// 06-01a 不在调度层硬选模板 —— 选模板策略是 report 包的职责（D-T-DI）。
+	// templateID 默认 0：06-02a 的 report.GenerateForBatch 内部按 0 = "用默认模板" 解析。
+	// 06-01a 不在调度层硬选模板 —— 选模板策略是 report 包的职责（D-T-DI）。
 	const defaultTemplateID uint = 0
 	succeeded := 0
 	var lastErr error
 	for i := range batches {
+		// WR-04: 幂等守卫。本任务每日 09:00 触发，若不加存在性检查，同一个完工批次
+		// 会被每天重复生成一份 ReportInstance（30 天后单批次累积 30 份重复报告，
+		// 表无限增长）。完工 → 出报告是一次性动作，已有 ReportInstance 的批次跳过。
+		var existing int64
+		if err := h.db.WithContext(ctx).Model(&model.ReportInstance{}).
+			Where("batch_id = ?", batches[i].ID).Count(&existing).Error; err != nil {
+			lastErr = err
+			slog.Warn("auto_report: idempotency check failed",
+				"batch_id", batches[i].ID, "code", batches[i].Code, "err", err)
+			continue
+		}
+		if existing > 0 {
+			// 该批次已生成过报告，跳过（不计数 succeeded，也不算失败）
+			continue
+		}
 		_, err := gen.GenerateForBatch(ctx, a, batches[i].ID, defaultTemplateID)
 		if err != nil {
 			lastErr = err
