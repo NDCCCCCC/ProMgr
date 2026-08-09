@@ -56,7 +56,11 @@ func (s *Service) StageDistribution(ctx context.Context, a actor.Actor, filter A
 
 	var rows []stageRawRow
 	if err := q.Scan(&rows).Error; err != nil {
-		return nil, fmt.Errorf("aggregate stage distribution: %w", err)
+		// Phase 7 07-REVIEW WR-01 fix：DB 错误映射到 analytics 子域统一信封码 10076。
+		return nil, service.BusinessError{
+			Code: service.CodeLibrarySearchFailed,
+			Msg:  fmt.Sprintf("aggregate stage distribution: %v", err),
+		}
 	}
 
 	// always-return-2（D-12 #6）：始终双桶

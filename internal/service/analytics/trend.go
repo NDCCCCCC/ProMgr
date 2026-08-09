@@ -59,7 +59,13 @@ func (s *Service) NGTrend(ctx context.Context, a actor.Actor, filter AnalyticsFi
 
 	var ngRows []trendNgRow
 	if err := ngQ.Scan(&ngRows).Error; err != nil {
-		return nil, fmt.Errorf("aggregate ng trend (ng): %w", err)
+		// Phase 7 07-REVIEW WR-01 fix：DB 错误映射到 analytics 子域统一信封码
+		// CodeLibrarySearchFailed=10076（BusinessError.Is 按 Code 匹配；命名带 Library
+		// 是历史遗留，按 REVIEW 决议覆盖整个 analytics 子域 DB 异常）。
+		return nil, service.BusinessError{
+			Code: service.CodeLibrarySearchFailed,
+			Msg:  fmt.Sprintf("aggregate ng trend (ng): %v", err),
+		}
 	}
 
 	// Total 子查询：所有 item 按天计数（不限 judgement）
@@ -72,7 +78,11 @@ func (s *Service) NGTrend(ctx context.Context, a actor.Actor, filter AnalyticsFi
 
 	var totalRows []trendTotalRow
 	if err := totalQ.Scan(&totalRows).Error; err != nil {
-		return nil, fmt.Errorf("aggregate ng trend (total): %w", err)
+		// Phase 7 07-REVIEW WR-01 fix：同 ng 子路径，DB 错误统一映射到 10076 信封码。
+		return nil, service.BusinessError{
+			Code: service.CodeLibrarySearchFailed,
+			Msg:  fmt.Sprintf("aggregate ng trend (total): %v", err),
+		}
 	}
 
 	// Go 端 merge by date（plan action §3）

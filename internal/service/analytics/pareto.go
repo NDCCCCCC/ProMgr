@@ -46,7 +46,15 @@ func (s *Service) ParetoByDefect(ctx context.Context, a actor.Actor, filter Anal
 
 	var rows []paretoRawRow
 	if err := q.Scan(&rows).Error; err != nil {
-		return nil, fmt.Errorf("aggregate pareto: %w", err)
+		// Phase 7 07-REVIEW WR-01 fix：DB 错误映射到 ErrLibrarySearchFailed 哨兵，
+		// 让 handler 走 envelope code=10076 而非 default 500。errors.Is 经
+		// BusinessError.Is 按 Code 匹配。 Msg 保留操作名 + 原始 err 上下文。
+		// （CodeLibrarySearchFailed 名字带 Library 是历史命名；按 plan/REVIEW 决议
+		// 它是 analytics 子域所有 DB 异常的统一信封码。）
+		return nil, service.BusinessError{
+			Code: service.CodeLibrarySearchFailed,
+			Msg:  fmt.Sprintf("aggregate pareto: %v", err),
+		}
 	}
 
 	// 空集 → []T{} 而非 nil（plan behavior #1）

@@ -79,7 +79,14 @@ func (s *Service) SearchLibrary(ctx context.Context, a actor.Actor, filter Analy
 
 	var rows []libraryRawRow
 	if err := q.Scan(&rows).Error; err != nil {
-		return nil, fmt.Errorf("search library: %w", err)
+		// Phase 7 07-REVIEW WR-01 fix：DB 错误映射到 ErrLibrarySearchFailed 哨兵，
+		// 让 handler 走 envelope code=10076 而非 default 500。errors.Is 经
+		// BusinessError.Is 按 Code 匹配，所以构造同 Code 的 BusinessError 即可。
+		// 保留原始 err 上下文（"search library: ..."）进 Msg 以便排障。
+		return nil, service.BusinessError{
+			Code: service.CodeLibrarySearchFailed,
+			Msg:  fmt.Sprintf("search library: %v", err),
+		}
 	}
 
 	out := make([]LibraryEntry, 0, len(rows))

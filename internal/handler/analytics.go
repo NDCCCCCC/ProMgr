@@ -175,8 +175,12 @@ func (h *API) HandleSearchLibrary(c *gin.Context) {
 // 错误映射（mirror writeMaterialError）：
 //   - ErrForbidden              → HTTP 403
 //   - ErrValidation             → envelope code=10003
-//   - analytics.ErrAnalyticsEmpty       → envelope code=10075
-//   - analytics.ErrLibrarySearchFailed  → envelope code=10076
+//   - analytics.ErrAnalyticsEmpty       → envelope code=10075（reserved；当前 service
+//                                         按 D-12 契约对空集聚合返 []T{}，本分支为未来
+//                                         「dashboard health-check」类端点预留）
+//   - analytics.ErrLibrarySearchFailed  → envelope code=10076（analytics 子域所有 DB
+//                                         异常统一映射；service.go 5 个方法在 DB 错误
+//                                         时构造 BusinessError{Code: CodeLibrarySearchFailed}）
 //   - 其它                       → HTTP 500
 func writeAnalyticsError(c *gin.Context, err error) {
 	switch {
