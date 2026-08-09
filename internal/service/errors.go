@@ -67,6 +67,21 @@ const (
 	// 避免冲突（Rule 1 自动修正：plan 写于 06-01a 之前，引用了过时的「下一空闲码」假设）。
 	CodeAnalyticsEmpty      = 10075 // 仪表盘聚合无数据（业务错误信封，HTTP 200 + code=10075）
 	CodeLibrarySearchFailed = 10076 // 问题库检索失败（LIKE 语法错或 DB 异常）
+
+	// Phase 6 报告 / 模板（D-27 append-only；数值 10021-10029 是 06-02a 落地前唯一空闲段：
+	// 10020 已被 CodeReportTemplateOld 占，10030-10033 Phase 4，10040-10042 附件，
+	// 10050-10064 检验/NCR，10070-10076 调度/仪表盘 —— 都跳过；10021-10029 连续空闲 9 个码，
+	// 恰好对应 06-02a 9 个 sentinel。代码上仍 append 在块尾以保留 D-27 不动既有码的不变量，
+	// 与 Phase 7 10075/10076 同款「数值跳序，源码 append-only」模式）。
+	CodeTemplateNotFound      = 10021 // 报告模板不存在
+	CodeTemplateHashMismatch  = 10022 // 模板内容 hash 不匹配（version chain 异常）
+	CodeTemplateContentInvalid = 10023 // 模板内容校验失败（含禁用指令 T-06-02-2）
+	CodeTemplateTooLarge      = 10024 // 模板内容超过 64KB（T-06-02-4 DoS 缓解）
+	CodeInstanceNotFound      = 10025 // 报告实例不存在
+	CodeInstanceFileMissing   = 10026 // 报告二进制文件丢失
+	CodeRenderFailed          = 10027 // 模板渲染失败（text/template execute 错）
+	CodePdfFontMissing        = 10028 // PDF 渲染字体缺失
+	CodeUnsupportedFormat     = 10029 // 不支持的导出格式
 )
 
 // 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
@@ -123,6 +138,17 @@ var (
 	// Phase 7 仪表盘 / 问题库哨兵（D-27 append-only；与上方 const 段对齐）。
 	ErrAnalyticsEmpty      = BusinessError{Code: CodeAnalyticsEmpty, Msg: "仪表盘无数据"}
 	ErrLibrarySearchFailed = BusinessError{Code: CodeLibrarySearchFailed, Msg: "问题库检索失败"}
+
+	// Phase 6 报告 / 模板哨兵（D-27 append-only；与上方 const 段对齐）。
+	ErrTemplateNotFound       = BusinessError{Code: CodeTemplateNotFound, Msg: "报告模板不存在"}
+	ErrTemplateHashMismatch   = BusinessError{Code: CodeTemplateHashMismatch, Msg: "模板内容 hash 不匹配"}
+	ErrTemplateContentInvalid = BusinessError{Code: CodeTemplateContentInvalid, Msg: "模板内容校验失败"}
+	ErrTemplateTooLarge       = BusinessError{Code: CodeTemplateTooLarge, Msg: "模板内容超过 64KB"}
+	ErrInstanceNotFound       = BusinessError{Code: CodeInstanceNotFound, Msg: "报告实例不存在"}
+	ErrInstanceFileMissing    = BusinessError{Code: CodeInstanceFileMissing, Msg: "报告文件丢失"}
+	ErrRenderFailed           = BusinessError{Code: CodeRenderFailed, Msg: "模板渲染失败"}
+	ErrPdfFontMissing         = BusinessError{Code: CodePdfFontMissing, Msg: "PDF 字体缺失"}
+	ErrUnsupportedFormat      = BusinessError{Code: CodeUnsupportedFormat, Msg: "不支持的导出格式"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。
