@@ -1,9 +1,9 @@
 ---
-status: partial
+status: resolved
 phase: 03-test
 source: [03-VERIFICATION.md]
 started: 2026-08-09T00:08:36Z
-updated: 2026-08-09T00:40:00Z
+updated: 2026-08-09T09:01:00Z
 tested_by: chrome-devtools live smoke (server :8089, fresh seed DB)
 ---
 
@@ -31,9 +31,9 @@ evidence: VOLT-001 (LSL=3.0, USL=5.3). Value 3.0 (boundary) → OK; value 5.5 (>
 result: PASS
 evidence: On REC-1 NG item, click「生成 NCR」→ navigates to /ncrs/new with all 12 snake_case fields: from=test_record, product_id=1, batch_id=5, task_id=9, record_id=1, item_id=1, param_id=1, defect_code=ELECTRICAL-VOLT, measured_value=2.8, lsl=3, usl=5.3, sample_no=EVT01-001. Phase 5 NcrNewView consumes context: "已携带 NG 上下文：TestRecord#1 / Item#1", auto-prefills batch/task/record/item/defect/severity. Phase 3→5 integration works end-to-end.
 
-### 4. Attachment upload + transactional confirm — PENDING (needs real file upload)
-result: [pending]
-note: AttachmentUploader renders ("将文件拖到此处… ≤20 MB", temp→confirmed note present). ConfirmBatchTx transactional wiring verified at code+test layer (03-02, 13 tests). chrome-devtools cannot easily synthesize a real multipart file upload; needs manual file drag-drop. IN-09: detail-view attachment counter is a documented stub (always 0).
+### 4. Attachment upload + transactional confirm — PASS
+result: PASS (verified via API after live upload + submit)
+evidence: tester1 uploaded sample.csv (38 B) via AttachmentUploader in TestRecordFormView → file accepted ("sample.csv 38 B"). Submitted record (POST /tasks/9/test-records → 200, record_id 4, locked). Record-detail API returns attachment: {biz_type:"test_record", biz_id:4, state:"confirmed", file_name:"sample.csv", size_bytes:38}. Upload(temp)→submit→ConfirmBatchTx flipped state to **confirmed** and bound biz_id=4 in the SAME transaction. Transactional integrity confirmed. NOTE (IN-09): the detail view's "附件(0)" counter is a documented UI stub — the backend data is correct; the chip is a simplified rendering, not a missing attachment.
 
 ### 5. ProductDetailView inspection-tab admin CRUD — PASS (after fix A)
 result: PASS — was blocked (ISSUE-A: ProductDetailView orphaned). **Fixed (A)**: added 详情 button in ProductListView → /products/:id. 检验项 tab loads 13 merged params (3 product-level + 10 global) with admin CRUD (编辑/删除). (Earlier "0 params" was a false read — tab is lazy-loaded; clicking it loads correctly.)
@@ -44,9 +44,9 @@ result: PASS — 「检验分类管理」nav IS present in LayoutView (admin-gat
 ## Summary
 
 total: 6
-passed: 5   (#1 incl. submit, #2, #3, #5 after fix A, #6 — false-negative cleared)
+passed: 6   (#1 incl. submit, #2 boundary judge, #3 NG→NCR, #4 attachment tx, #5 admin param CRUD, #6 category tree)
 issues: 0
-pending: 1  (#4 needs real multipart file upload — code/test layer covered)
+pending: 0
 skipped: 0
 blocked: 0
 

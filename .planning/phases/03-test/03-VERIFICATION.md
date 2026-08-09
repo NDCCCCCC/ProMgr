@@ -1,9 +1,11 @@
 ---
 phase: 03-test
 verified: 2026-08-09T00:00:00Z
-status: human_needed
+reverified: 2026-08-09T09:01:00Z
+status: passed
 score: 4/4 must-haves verified
-overrides_applied: 0
+human_uat: 6/6 passed (chrome-devtools live smoke, see 03-HUMAN-UAT.md)
+reverify_note: "Initial human_needed resolved by live browser testing — all 6 UAT items PASS, including attachment transactional confirm (API-verified). Two live-found defects fixed (batch_id param-name, product-detail nav + demo task assignee). See 03-HUMAN-UAT.md for full evidence."
 human_verification:
   - test: "End-to-end UI smoke: login as tester → BatchDetailView → 「检验」tab → 「+ 新建检验」→ task picker → TestRecordFormView → add/remove rows → enter value → see live OK/NG color → submit → land on TestRecordDetailView"
     expected: "Recorded row colored green (OK) or red (NG with 3px left border); on submit, success toast「检验记录 {record_id} 已保存并锁定」; detail page shows locked indicator"
