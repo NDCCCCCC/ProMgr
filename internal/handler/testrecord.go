@@ -258,7 +258,10 @@ func (h *API) HandleListTestRecordsByTask(c *gin.Context) {
 //	@Success    200      {object} Envelope{data=object{items=[]testRecordDTO,total=int}}
 //	@Router     /batches/{batch_id}/test-records [get]
 func (h *API) HandleListTestRecordsByBatch(c *gin.Context) {
-	batchID, err := strconv.ParseUint(c.Param("batch_id"), 10, 64)
+	// 路由注册为 batches/:id/test-records（架构不变量：同前缀同 param 名），
+	// 因此这里读 c.Param("id")。早期版本误读 "batch_id"，导致 path param 取空 →
+	// ParseUint 失败 → 永远回 "batch_id 非法"，按批次列检验记录整条路径不可用。
+	batchID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		Fail(c, service.CodeValidation, "batch_id 非法")
 		return
