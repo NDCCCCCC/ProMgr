@@ -21,9 +21,16 @@ export default defineConfig({
     outDir: 'dist',
     assetsDir: 'assets',
     emptyOutDir: true,
-    // pdfjs-dist 4.0.x uses top-level await at module entry (pdf.worker.min.mjs).
-    // esbuild default targets (chrome87, edge88, es2020) reject top-level await,
-    // so bump to es2022 (TS target matches). One-line infra fix — not test-record work.
+    // pdfjs-dist 4.0.x uses top-level await at its ESM entry (pdf.mjs). esbuild's
+    // default targets (chrome87, edge88, es2020, safari14) reject top-level await,
+    // so bump to es2022 (TLA landed in ES2022). build.target covers the production
+    // build; the dev server's dep pre-bundling uses optimizeDeps.esbuildOptions.target
+    // (its own target, independent of build.target) — set both.
     target: 'es2022'
+  },
+  optimizeDeps: {
+    esbuildOptions: {
+      target: 'es2022'
+    }
   }
 })
