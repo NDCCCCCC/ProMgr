@@ -323,7 +323,9 @@ watch(
             </el-tab-pane>
             <el-tab-pane label="audit" name="audit">
               <ul class="audit-list">
-                <li v-for="s in ncr.currentNcr.steps" :key="s.id" :class="{ audit: s.step === 'AUDIT' }">
+                <!-- WR-05: step values are 'AUDIT-corrective' / 'AUDIT-RESET-...' (not bare 'AUDIT'),
+                     so the audit CSS class must match by prefix. -->
+                <li v-for="s in ncr.currentNcr.steps" :key="s.id" :class="{ audit: String(s.step).startsWith('AUDIT') }">
                   <span class="step-tag">{{ s.step }}</span>
                   <span class="step-time">{{ s.completed_at ? s.completed_at.slice(0, 16) : '-' }}</span>
                   <span class="step-content">{{ s.content }}</span>

@@ -84,6 +84,18 @@ const causesByCategory = computed(() => {
   return map
 })
 
+// WR-06: endpoint of a cause's sub-bone. Previously every cause used only
+// (level-1)*36, so two level-2 causes under one bone rendered on identical
+// coordinates (stacked/invisible). Spreading each cause by its index within the
+// category gives distinct endpoints; level still pushes deeper causes further
+// toward the spine.
+function causeEnd(cat: NcrCauseCategory, c: NcrCause, idx: number): { x: number; y: number } {
+  const base = layout.value[cat]
+  const dir = CATEGORY_ANGLES[cat].upper ? -1 : 1
+  const off = (c.level - 1) * 36 + idx * 26
+  return { x: base.x - off, y: base.y + dir * off }
+}
+
 // ============================================================
 // 大骨 click —— emit addCause 事件，父组件负责弹 dialog
 // ============================================================
@@ -238,13 +250,13 @@ defineExpose({ exportPng: onExportPng, svgRef })
 
           <!-- 该 category 下已录入的 cause（按 level 渲染：1=大骨刺、2=中骨刺、3=小骨刺） -->
           <g v-if="!folded.has(cat)" class="causes">
-            <g v-for="c in causesByCategory[cat]" :key="c.id" :class="['cause', { 'root-cause': c.is_root }]">
-              <!-- 中骨（level=2）+ 小骨（level=3）从大骨端点向内延伸 -->
+            <g v-for="(c, idx) in causesByCategory[cat]" :key="c.id" :class="['cause', { 'root-cause': c.is_root }]">
+              <!-- 中骨（level=2）+ 小骨（level=3）从大骨端点向内延伸；causeEnd 用 idx 错峰 -->
               <line
                 :x1="layout[cat].x"
                 :y1="layout[cat].y"
-                :x2="layout[cat].x - (c.level - 1) * 36"
-                :y2="layout[cat].y + (CATEGORY_ANGLES[cat].upper ? -1 : 1) * (c.level - 1) * 36"
+                :x2="causeEnd(cat, c, idx).x"
+                :y2="causeEnd(cat, c, idx).y"
                 :stroke="c.is_root ? 'var(--ansi-red-700)' : (c.level === 2 ? 'var(--steel-400)' : 'var(--steel-300)')"
                 :stroke-width="c.is_root ? 3 : 1.5"
                 stroke-linecap="round"
@@ -252,15 +264,15 @@ defineExpose({ exportPng: onExportPng, svgRef })
               <!-- ROOT CAUSE 末端圆点 -->
               <circle
                 v-if="c.is_root"
-                :cx="layout[cat].x - (c.level - 1) * 36"
-                :cy="layout[cat].y + (CATEGORY_ANGLES[cat].upper ? -1 : 1) * (c.level - 1) * 36"
+                :cx="causeEnd(cat, c, idx).x"
+                :cy="causeEnd(cat, c, idx).y"
                 r="4"
                 fill="var(--ansi-red-700)"
               />
               <!-- 内容文字（截断显示） -->
               <text
-                :x="layout[cat].x - (c.level - 1) * 36"
-                :y="layout[cat].y + (CATEGORY_ANGLES[cat].upper ? -1 : 1) * (c.level - 1) * 36 + (CATEGORY_ANGLES[cat].upper ? -10 : 16)"
+                :x="causeEnd(cat, c, idx).x"
+                :y="causeEnd(cat, c, idx).y + (CATEGORY_ANGLES[cat].upper ? -10 : 16)"
                 font-size="11"
                 :fill="c.is_root ? 'var(--ansi-red-700)' : 'var(--ink-900, #111827)'"
                 :font-weight="c.is_root ? 600 : 400"
@@ -270,8 +282,8 @@ defineExpose({ exportPng: onExportPng, svgRef })
               <!-- ROOT CAUSE label -->
               <text
                 v-if="c.is_root"
-                :x="layout[cat].x - (c.level - 1) * 36 + 8"
-                :y="layout[cat].y + (CATEGORY_ANGLES[cat].upper ? -1 : 1) * (c.level - 1) * 36 + (CATEGORY_ANGLES[cat].upper ? -4 : 4)"
+                :x="causeEnd(cat, c, idx).x + 8"
+                :y="causeEnd(cat, c, idx).y + (CATEGORY_ANGLES[cat].upper ? -4 : 4)"
                 font-size="9"
                 font-weight="700"
                 fill="var(--ansi-red-700)"
@@ -279,8 +291,8 @@ defineExpose({ exportPng: onExportPng, svgRef })
               >ROOT</text>
               <!-- 根因勾选 checkbox（hit-area） -->
               <rect
-                :x="layout[cat].x - (c.level - 1) * 36 - 14"
-                :y="layout[cat].y + (CATEGORY_ANGLES[cat].upper ? -1 : 1) * (c.level - 1) * 36 - 7"
+                :x="causeEnd(cat, c, idx).x - 14"
+                :y="causeEnd(cat, c, idx).y - 7"
                 width="12"
                 height="12"
                 fill="transparent"
@@ -291,8 +303,8 @@ defineExpose({ exportPng: onExportPng, svgRef })
               />
               <!-- 删除按钮 hit-area（小×号） -->
               <text
-                :x="layout[cat].x - (c.level - 1) * 36 + 4"
-                :y="layout[cat].y + (CATEGORY_ANGLES[cat].upper ? -1 : 1) * (c.level - 1) * 36 + 12"
+                :x="causeEnd(cat, c, idx).x + 4"
+                :y="causeEnd(cat, c, idx).y + 12"
                 font-size="10"
                 fill="var(--ansi-red-500)"
                 class="cause-delete"
