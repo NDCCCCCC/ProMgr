@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // NcrNewView —— NCR 创建页（Phase 5 05-02 Task 2，CONTEXT §D-01 + §D-03 + §D-04 + §D-38）。
 //
-// 双入口（[Fix 2.2]，0 Phase-3 依赖）：
-//   - 入口 A（NG 一键，深链接）：URL /ncrs/new?record=R&item=I → onMounted 用
-//     parseHandoffFromQuery(route.query) 纯函数解析 URL，预填 5 项并 disabled
-//   - 入口 B（手动开单，v1 默认路径）：无 query → 全字段可编辑；record_id/item_id
-//     为可选数字输入
+// 单入口（CR-03：手动开单入口 B 已移除——后端 HandleCreateNcr 强制 record_id+item_id，
+// 入口 B 永远 422，与 UI 自相矛盾）：
+//   - 唯一路径：URL /ncrs/new?record=R&item=I（从 TestRecord 详情页 NG 行「生成异常单」
+//     跳入）。onMounted 用 parseHandoffFromQuery(route.query) 纯函数解析 URL，
+//     预填并 disabled 5 项自动携带字段（D-03：batch/task/record/item/defect 不可改）。
+//   - 缺 record/item 时给明确提示「请从检验记录 NG 行进入」，提交按钮禁用。
 //
 // **不引** `@/api/testrecord` —— Phase 3 资产，本 plan v1 不依赖（[Fix 2.2]）。
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -79,6 +80,11 @@ onMounted(async () => {
 })
 
 async function onSubmit(): Promise<void> {
+  if (!fromNg.value || !form.record_id || !form.item_id) {
+    // CR-03: NCR 必须派生自 NG 检验项（D-03）。入口 B 移除后这是唯一前置条件。
+    ElMessage.warning('请从检验记录 NG 行进入（NCR 必须派生自一条 NG 检验项）')
+    return
+  }
   if (!form.title.trim()) {
     ElMessage.warning('标题为必填')
     return
@@ -117,13 +123,13 @@ function onCancel(): void {
   <div class="ncr-new-view">
     <h2 class="title">新建异常单</h2>
 
-    <!-- 入口 B 提示（手动开单无 handoff 时显示） -->
+    <!-- 无 handoff 提示（CR-03：D-03 要求 NCR 必须从检验记录派生） -->
     <el-alert
       v-if="!fromNg"
-      type="info"
+      type="warning"
       :closable="false"
-      title="手动开单：未关联检验记录（v1 默认路径）"
-      description="如需从 NG 检验项一键创建，请在 TestRecord 详情页点「生成异常单」按钮。"
+      title="请从检验记录 NG 行进入"
+      description="NCR 必须从一条 NG 检验项一键派生（D-03：batch/task/record/item/defect 自动携带且不可改）。请到 TestRecord 详情页对 NG 行点「生成异常单」，再从跳转链接进入本页。"
       style="margin-bottom: 16px"
     />
 
@@ -138,23 +144,23 @@ function onCancel(): void {
     />
 
     <el-form label-width="120px" style="max-width: 720px">
-      <!-- 5 项自动携带：入口 A 预填且 disabled；入口 B 全部可编辑 -->
+      <!-- 5 项自动携带（CR-03/D-03：始终 disabled，由检验记录派生不可改） -->
       <el-form-item label="所属批次">
-        <el-input-number v-model="form.batch_id" :disabled="fromNg && form.batch_id != null" :min="0" />
+        <el-input-number v-model="form.batch_id" disabled :min="0" />
       </el-form-item>
       <el-form-item label="所属工单">
-        <el-input-number v-model="form.task_id" :disabled="fromNg && form.task_id != null" :min="0" />
+        <el-input-number v-model="form.task_id" disabled :min="0" />
       </el-form-item>
       <el-form-item label="关联检验记录">
-        <el-input-number v-model="form.record_id" :disabled="fromNg && form.record_id != null" :min="0" />
+        <el-input-number v-model="form.record_id" disabled :min="0" />
       </el-form-item>
       <el-form-item label="关联检验项">
-        <el-input-number v-model="form.item_id" :disabled="fromNg && form.item_id != null" :min="0" />
+        <el-input-number v-model="form.item_id" disabled :min="0" />
       </el-form-item>
       <el-form-item label="不良分类">
         <el-input
           v-model="form.defect_code"
-          :disabled="fromNg && form.defect_code !== ''"
+          disabled
           placeholder="如 ELECTRICAL-VOLT"
         >
           <template #append v-if="defectName">{{ defectName }}</template>
@@ -188,7 +194,9 @@ function onCancel(): void {
 
       <div class="form-footer">
         <el-button @click="onCancel">放弃编辑</el-button>
-        <el-button type="primary" :loading="submitting" @click="onSubmit">提交创建</el-button>
+        <el-button type="primary" :disabled="!fromNg" :loading="submitting" @click="onSubmit">
+          提交创建
+        </el-button>
       </div>
     </el-form>
   </div>
