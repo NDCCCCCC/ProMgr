@@ -247,7 +247,7 @@ func (s *Service) GetDetail(ctx context.Context, a actor.Actor, ncrID uint) (*Nc
 		return nil, fmt.Errorf("load causes: %w", err)
 	}
 	var team []model.NcrTeamMember
-	if err := s.DB.WithContext(ctx).Where("ncr_id = ?", ncrID).Order("id").Find(&team).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("ncr_id = ?", ncrID).Order("id").Preload("User").Find(&team).Error; err != nil {
 		return nil, fmt.Errorf("load team: %w", err)
 	}
 	var scopes []model.NcrIcaScope

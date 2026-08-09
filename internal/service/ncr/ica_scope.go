@@ -58,6 +58,10 @@ func (s *Service) AddTeamMember(ctx context.Context, a actor.Actor, ncrID uint, 
 	if err := s.DB.WithContext(ctx).Create(&tm).Error; err != nil {
 		return nil, fmt.Errorf("create team member: %w", err)
 	}
+	// Reload with User so the handler can serialize user_display_name (WR-04).
+	if err := s.DB.WithContext(ctx).Preload("User").First(&tm, tm.ID).Error; err != nil {
+		return nil, fmt.Errorf("reload team member: %w", err)
+	}
 	return &tm, nil
 }
 
@@ -67,7 +71,7 @@ func (s *Service) ListTeam(ctx context.Context, a actor.Actor, ncrID uint) ([]mo
 		return nil, service.ErrForbidden
 	}
 	var members []model.NcrTeamMember
-	if err := s.DB.WithContext(ctx).Where("ncr_id = ?", ncrID).Order("id").Find(&members).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("ncr_id = ?", ncrID).Order("id").Preload("User").Find(&members).Error; err != nil {
 		return nil, fmt.Errorf("list team: %w", err)
 	}
 	return members, nil

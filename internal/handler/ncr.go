@@ -110,14 +110,30 @@ func toCauseDTO(c *model.NcrCause) causeDTO {
 
 // teamMemberDTO describes one D1 team member.
 type teamMemberDTO struct {
-	ID        uint   `json:"id"`
-	NcrID     uint   `json:"ncr_id"`
-	UserID    uint   `json:"user_id"`
-	RoleInD8  string `json:"role_in_d8"`
+	ID              uint   `json:"id"`
+	NcrID           uint   `json:"ncr_id"`
+	UserID          uint   `json:"user_id"`
+	UserDisplayName string `json:"user_display_name"`
+	RoleInD8        string `json:"role_in_d8"`
+	IsLeader        bool   `json:"is_leader"`
 }
 
 func toTeamDTO(m *model.NcrTeamMember) teamMemberDTO {
-	return teamMemberDTO{ID: m.ID, NcrID: m.NcrID, UserID: m.UserID, RoleInD8: m.RoleInD8}
+	// WR-04: serialize display_name (from Preloaded User; fall back to username)
+	// and derive is_leader from role_in_d8 == "leader". Without these the D1
+	// table rendered "用户 #id" and the leader badge never showed.
+	name := ""
+	if m.User != nil {
+		name = m.User.DisplayName
+		if name == "" {
+			name = m.User.Username
+		}
+	}
+	return teamMemberDTO{
+		ID: m.ID, NcrID: m.NcrID, UserID: m.UserID,
+		UserDisplayName: name, RoleInD8: m.RoleInD8,
+		IsLeader: m.RoleInD8 == "leader",
+	}
 }
 
 // icaScopeDTO describes one D3 ICA scope.
