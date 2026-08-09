@@ -117,7 +117,9 @@ export const useNcrStore = defineStore('ncr', () => {
 
   async function deleteCause(causeId: number): Promise<void> {
     if (!currentNcr.value) throw new Error('NCR 未加载')
-    beginCauseSnapshot()
+    // IN-01: previously called a duplicated beginCauseSnapshot; use the shared
+    // beginCauseMutation helper that the other cause mutations already use.
+    beginCauseMutation()
     try {
       await ncrApi.deleteCause(currentNcr.value.id, causeId)
       await reloadLight()
@@ -129,13 +131,6 @@ export const useNcrStore = defineStore('ncr', () => {
     } finally {
       preCauseSnapshot = null
     }
-  }
-
-  // 同 deleteCause 的私有封装（保持函数命名一致性）
-  function beginCauseSnapshot(): void {
-    preCauseSnapshot = currentNcr.value
-      ? JSON.parse(JSON.stringify(currentNcr.value.causes)) as NcrCause[]
-      : []
   }
 
   async function updateCause(

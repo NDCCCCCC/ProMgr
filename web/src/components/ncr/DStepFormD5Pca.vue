@@ -11,6 +11,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as ncrApi from '@/api/ncr'
 import type { NcrStep, NcrIcaScope, NcrIcaAction } from '@/api/ncr'
+import { SEED_USERS } from './_seed-users'
 
 const props = defineProps<{
   ncrId: number
@@ -19,14 +20,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'saved'): void
 }>()
-
-// 4 seed 用户（同 D1，Fix 3.4）
-const SEED_USERS = [
-  { id: 1, label: '系统管理员 admin' },
-  { id: 2, label: '测试工程师一 tester1' },
-  { id: 3, label: '测试工程师二 tester2' },
-  { id: 4, label: '只读观察者 viewer' },
-]
 
 const ACTION_OPTIONS: Array<{ value: NcrIcaAction; label: string }> = [
   { value: 'rework', label: '返工 rework' },

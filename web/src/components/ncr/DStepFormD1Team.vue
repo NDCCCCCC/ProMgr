@@ -13,6 +13,7 @@ import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as ncrApi from '@/api/ncr'
 import { NCR_CODES, type NcrTeamMember } from '@/api/ncr'
+import { SEED_USERS } from './_seed-users'
 
 const props = defineProps<{
   ncrId: number
@@ -22,14 +23,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'saved'): void
 }>()
-
-// 4 seed 用户（Phase 1 seed；Fix 3.4 撤销 web/src/api/users.ts）
-const SEED_USERS = [
-  { id: 1, label: '系统管理员 admin' },
-  { id: 2, label: '测试工程师一 tester1' },
-  { id: 3, label: '测试工程师二 tester2' },
-  { id: 4, label: '只读观察者 viewer' },
-]
 
 const ROLE_OPTIONS = ['研发', '品质', '工艺', '生产'] as const
 

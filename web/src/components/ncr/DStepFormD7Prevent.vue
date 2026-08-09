@@ -17,6 +17,7 @@ import {
   type D7PreventRow,
   type D7PreventType,
 } from './_dstep-helpers'
+import { SEED_USERS } from './_seed-users'
 import type { NcrStep } from '@/api/ncr'
 
 const props = defineProps<{
@@ -26,13 +27,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'saved'): void
 }>()
-
-const SEED_USERS = [
-  { id: 1, label: '系统管理员 admin' },
-  { id: 2, label: '测试工程师一 tester1' },
-  { id: 3, label: '测试工程师二 tester2' },
-  { id: 4, label: '只读观察者 viewer' },
-]
 
 const TYPE_OPTIONS: Array<{ value: D7PreventType; label: string }> = [
   { value: 'sop', label: 'SOP' },
