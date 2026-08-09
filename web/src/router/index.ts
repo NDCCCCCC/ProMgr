@@ -136,6 +136,50 @@ const routes: RouteRecordRaw[] = [
         name: 'dict-test-categories',
         component: () => import('@/views/dict/DictTestCategoryView.vue'),
         meta: { title: '检验分类管理', perm: 'testparam:write' }
+      },
+      // Phase 6 06-01b append：定时任务 + 报告/导入/同步路由骨架（D-27：仅 append）
+      // schedule 是本 plan 完整实装；其余 6 个为占位视图，由 06-02a/06-02b/06-03a/06-03b 填实
+      {
+        path: 'schedule',
+        name: 'schedule-jobs',
+        component: () => import('@/views/ScheduleJobListView.vue'),
+        meta: { title: '定时任务', perm: 'schedule:read' }
+      },
+      {
+        path: 'report-templates',
+        name: 'report-templates',
+        component: () => import('@/views/ReportTemplateListView.vue'),
+        meta: { title: '报告模板', perm: 'report:read' }
+      },
+      {
+        path: 'report-templates/:id/edit',
+        name: 'report-template-edit',
+        component: () => import('@/views/ReportTemplateFormView.vue'),
+        meta: { title: '编辑报告模板', perm: 'report:write' }
+      },
+      {
+        path: 'reports/generate',
+        name: 'report-generate',
+        component: () => import('@/views/ReportGenerateView.vue'),
+        meta: { title: '生成报告', perm: 'report:generate' }
+      },
+      {
+        path: 'import/materials',
+        name: 'material-import',
+        component: () => import('@/views/MaterialImportView.vue'),
+        meta: { title: '物料导入', perm: 'import:material' }
+      },
+      {
+        path: 'sync/configs',
+        name: 'sync-configs',
+        component: () => import('@/views/SyncConfigListView.vue'),
+        meta: { title: '同步配置', perm: 'sync:read' }
+      },
+      {
+        path: 'sync/logs',
+        name: 'sync-logs',
+        component: () => import('@/views/SyncLogListView.vue'),
+        meta: { title: '同步日志', perm: 'sync:read' }
       }
     ]
   },

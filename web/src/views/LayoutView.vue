@@ -16,6 +16,12 @@ const menus = [
   { path: '/ncrs', title: '异常管理', icon: 'WarningFilled', perm: 'ncr:read' },
   // Phase 3 03-04 append：检验分类管理 nav 项（admin only，testparam:write）
   { path: '/admin/dicts/test-categories', title: '检验分类管理', icon: 'Grid', perm: 'testparam:write' },
+  // Phase 6 06-01b append：定时任务 + 报告/同步 nav 骨架（D-27：仅 append）
+  // schedule 为本 plan 完整实装；报告/同步为占位视图，06-02a/06-03b 填实
+  { path: '/report-templates', title: '报告模板', icon: 'Document', perm: 'report:read' },
+  { path: '/reports/generate', title: '生成报告', icon: 'Histogram', perm: 'report:generate' },
+  { path: '/schedule', title: '定时任务', icon: 'AlarmClock', perm: 'schedule:read' },
+  { path: '/sync/configs', title: '数据同步', icon: 'Connection', perm: 'sync:read' },
 ]
 
 function onLogout() {
