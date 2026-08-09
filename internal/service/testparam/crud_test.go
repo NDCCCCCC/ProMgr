@@ -124,5 +124,37 @@ func TestTestParamCRUD_ValidationConflictAndRBAC(t *testing.T) {
 	assert.True(t, errors.Is(svc.Delete(ctx, admin, created.ID), testparamsvc.ErrTestParamNotFound))
 }
 
+// TestTestParamLimitsOrder guards WR-09: an inverted numeric spec (USL < LSL)
+// produces an empty closed interval and would make JudgeItem reject every
+// value as NG. Both Create and the merged-Update path must refuse it.
+func TestTestParamLimitsOrder(t *testing.T) {
+	gdb := newTestParamDB(t)
+	svc := testparamsvc.NewService(gdb)
+	admin := testParamAdmin(t, gdb)
+	ctx := context.Background()
+
+	// Create with inverted limits → rejected.
+	_, err := svc.Create(ctx, admin, testparamsvc.CreateInput{
+		Code: "INVERTED", Name: "反转规格", ParamType: model.ParamTypeNumber,
+		USL: floatPtr(5), LSL: floatPtr(10),
+	})
+	assert.True(t, errors.Is(err, service.ErrValidation), "Create with USL<LSL must be rejected")
+
+	// Create a valid param, then flip it to inverted via Update → rejected.
+	valid, err := svc.Create(ctx, admin, testparamsvc.CreateInput{
+		Code: "VALID", Name: "合法规格", ParamType: model.ParamTypeNumber,
+		USL: floatPtr(100), LSL: floatPtr(0),
+	})
+	require.NoError(t, err)
+	_, err = svc.Update(ctx, admin, valid.ID, testparamsvc.UpdateInput{USL: floatPtr(-1)})
+	assert.True(t, errors.Is(err, service.ErrValidation), "Update flipping USL<LSL must be rejected")
+
+	// Single-sided limits remain legal (no comparison).
+	_, err = svc.Create(ctx, admin, testparamsvc.CreateInput{
+		Code: "USL-ONLY", Name: "仅上限", ParamType: model.ParamTypeNumber, USL: floatPtr(50),
+	})
+	require.NoError(t, err)
+}
+
 func floatPtr(v float64) *float64 { return &v }
 func stringPtr(v string) *string   { return &v }

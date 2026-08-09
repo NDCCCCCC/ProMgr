@@ -380,6 +380,10 @@ func writeTestRecordError(c *gin.Context, err error) {
 		Fail(c, service.CodeValidation, err.Error())
 	case errors.Is(err, service.ErrTestRecordNotFound):
 		HTTPError(c, http.StatusNotFound, "检验记录不存在")
+	case errors.Is(err, service.ErrNotFound):
+		// submit 路径在 task/batch 不存在时返回通用 ErrNotFound（WR-02）：
+		// 早期版本只处理 ErrTestRecordNotFound，导致 task-not-found 落到 500。
+		HTTPError(c, http.StatusNotFound, "关联工单或批次不存在")
 	default:
 		HTTPError(c, http.StatusInternalServerError, "internal error")
 	}

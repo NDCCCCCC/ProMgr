@@ -30,6 +30,9 @@ func (s *Service) Create(ctx context.Context, a actor.Actor, in CreateInput) (*m
 			"usl/lsl": "数值型参数至少需要 USL 或 LSL 之一",
 		})
 	}
+	if err := validateLimits(in.ParamType, in.USL, in.LSL); err != nil {
+		return nil, err
+	}
 	if in.ParamType == model.ParamTypeEnum && in.Options == "" {
 		return nil, service.Validation(map[string]string{
 			"options": "枚举型参数必须提供候选值",
@@ -115,10 +118,32 @@ func (s *Service) Update(ctx context.Context, a actor.Actor, id uint, in UpdateI
 	if in.SortOrder != nil {
 		tp.SortOrder = *in.SortOrder
 	}
+	// 合并更新后复查规格上下界（WR-09）：USL < LSL 会让闭区间判定恒为 NG。
+	if err := validateLimits(tp.ParamType, tp.USL, tp.LSL); err != nil {
+		return nil, err
+	}
 	if err := s.DB.WithContext(ctx).Save(&tp).Error; err != nil {
 		return nil, fmt.Errorf("update test param: %w", err)
 	}
 	return &tp, nil
+}
+
+// validateLimits 校验数值型参数的规格上下界：
+//   - 仅在 ParamType == number 时校验（text/enum/bool 无数值规格）；
+//   - USL 与 LSL 同时给出时必须满足 USL >= LSL，否则闭区间 [LSL, USL] 为空，
+//     JudgeItem 会把所有实测值判 NG（WR-09）。
+//
+// 单边规格（只给 USL 或只给 LSL）合法，不做比较。
+func validateLimits(paramType model.ParamType, usl, lsl *float64) error {
+	if paramType != model.ParamTypeNumber {
+		return nil
+	}
+	if usl != nil && lsl != nil && *usl < *lsl {
+		return service.Validation(map[string]string{
+			"usl/lsl": "USL 不得小于 LSL（规格闭区间为空会导致全部判 NG）",
+		})
+	}
+	return nil
 }
 
 // Delete removes a TestParam by ID.

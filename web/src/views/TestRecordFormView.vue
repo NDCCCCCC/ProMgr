@@ -19,6 +19,7 @@ import { CircleCheckFilled, CircleCloseFilled, QuestionFilled, Close, Plus, Warn
 import { useTestRecordStore } from '@/stores/testRecord'
 import { useAttachmentStore } from '@/stores/attachment'
 import { listTestParams, type TestParam } from '@/api/testparam'
+import { getBatchDetail } from '@/api/batch'
 import type { Judgement, SubmitRecordPayload } from '@/api/testrecord'
 import DefectCodeDialog from '@/components/test/DefectCodeDialog.vue'
 import AttachmentUploader from '@/components/attachment/AttachmentUploader.vue'
@@ -75,10 +76,19 @@ function newRow(): ItemRow {
 }
 
 // —— param 列表（双层合并）——
+// 注意：listTestParams 需要的是 product_id（产品级参数覆盖全局），
+// 表单只有 batchId，必须先反查批次拿到 product_id 再加载参数。
+// 早期版本错把 batchId 当 product_id 传，导致产品级参数全部丢失（WR-01）。
 const paramOptions = ref<TestParam[]>([])
 async function loadParams() {
   try {
-    const env = await listTestParams({ product_id: batchId.value })
+    if (!batchId.value) {
+      paramOptions.value = []
+      return
+    }
+    const batchEnv = await getBatchDetail(batchId.value)
+    const productId = batchEnv.data.batch.product_id
+    const env = await listTestParams({ product_id: productId })
     paramOptions.value = env.data.items ?? []
   } catch (e) {
     paramOptions.value = []
