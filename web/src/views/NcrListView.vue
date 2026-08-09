@@ -5,13 +5,14 @@
 // 复用 http.ts 的 axios envelope + 已有 element-plus el-table + el-pagination 模式。
 //
 // **不引** `@/api/testrecord` —— Phase 3 资产，本 plan v1 不依赖（[Fix 2.2]）。
-import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onMounted, reactive, ref, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import * as ncrApi from '@/api/ncr'
 import type { Ncr, NcrStatus, NcrSeverity } from '@/api/ncr'
 
 const router = useRouter()
+const route = useRoute()
 
 // —— 筛选条件 ——
 const filters = reactive({
@@ -114,7 +115,35 @@ const SEVERITY_LABEL: Record<NcrSeverity, string> = {
   minor: '次要',
 }
 
-onMounted(fetchList)
+// Phase 7 07-REVIEW CR-04 fix：帕累托下钻（/ncrs?defect=X&from=analytics）必须把
+// route.query.defect 真正写进 filters.defect_code 并触发首次拉取，否则 banner 显示
+// 「筛选：不良分类 = X」但列表实查全集。同时 watch query.defect 以支持已在 NCR 列表页时
+// 再点另一根 Pareto 柱（同路由不同 query 的导航）。
+function syncDefectFromQuery(): void {
+  const q = route.query.defect
+  if (typeof q === 'string' && q) {
+    filters.defect_code = q
+  } else if (route.query.from !== 'analytics') {
+    // 非下钻入口（用户直接走菜单进 NCR 列表）清空 defect_code，避免上次下钻残留。
+    if (filters.defect_code !== '') {
+      filters.defect_code = ''
+    }
+  }
+}
+
+onMounted(() => {
+  syncDefectFromQuery()
+  fetchList()
+})
+
+watch(
+  () => route.query.defect,
+  () => {
+    syncDefectFromQuery()
+    filters.page = 1
+    fetchList()
+  }
+)
 </script>
 
 <template>
