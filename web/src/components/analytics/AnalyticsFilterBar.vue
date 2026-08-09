@@ -62,6 +62,12 @@ onMounted(async () => {
 })
 
 // batch-on-product 级联（D-01）：product 变更触发 batches 重填。
+//
+// Phase 7 07-REVIEW WR-02 fix：el-select @change="commit" 在 product 切换时立即 emit，
+// 那一瞬间 batch_id 仍是上一产品下的旧值。watcher 默认在 commit 之后才异步跑，导致
+// 父组件收到 (newProduct, oldBatchFromOtherProduct) 的悬空组合，analytics 查询 AND 出空集。
+// 修复：把 batch_id 置 null + 立即 commit 放进 watcher 内同步执行 —— 同一 tick 内
+// 把 (newProduct, null) 一起上抛，避免悬空 batch_id。
 watch(
   () => localFilter.value.product_id,
   (prodId) => {
@@ -70,6 +76,9 @@ watch(
     // 简化：product 变更一律清 batch_id（用户需要重新选）。
     if (localFilter.value.batch_id !== null) {
       localFilter.value.batch_id = null
+      // 立即再 emit 一次，把 null 后的 batch_id 与上一 commit 的 newProduct 对齐
+      // （上一 commit 由 el-select @change 触发，但当时 batch_id 还是旧值）。
+      commit()
     }
   }
 )
