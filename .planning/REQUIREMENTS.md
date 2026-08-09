@@ -122,9 +122,9 @@
 
 ### 数据导入与集成 (DATA)
 
-- [ ] **DATA-01**: 用户可上传 Excel 批量导入物料，后端流式解析分批入库
-- [ ] **DATA-02**: 导入过程中前端进度条实时更新（SSE 推送），不需轮询
-- [ ] **DATA-03**: 导入结束后可下载失败行清单及其错误原因
+- [x] **DATA-01**: 用户可上传 Excel 批量导入物料，后端流式解析分批入库
+- [x] **DATA-02**: 导入过程中前端进度条实时更新（SSE 推送），不需轮询
+- [x] **DATA-03**: 导入结束后可下载失败行清单及其错误原因
 - [ ] **DATA-04**: admin 可配置 ERP/MES 同步端点并启停
 - [ ] **DATA-05**: 同步执行留下日志（方向/条数/状态/消息），失败可重试
 
@@ -267,9 +267,9 @@
 | SCHED-02 | Phase 6 | Pending |
 | SCHED-03 | Phase 6 | Pending |
 | SCHED-04 | Phase 6 | Pending |
-| DATA-01 | Phase 6 | Pending |
-| DATA-02 | Phase 6 | Pending |
-| DATA-03 | Phase 6 | Pending |
+| DATA-01 | Phase 6 | Done (06-03a) |
+| DATA-02 | Phase 6 | Done (06-03a) |
+| DATA-03 | Phase 6 | Done (06-03a) |
 | DATA-04 | Phase 6 | Pending |
 | DATA-05 | Phase 6 | Pending |
 | ANLY-01 | Phase 7 | Complete |
