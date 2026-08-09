@@ -215,11 +215,10 @@ func (s *Service) UpdateTemplate(ctx context.Context, a actor.Actor, id uint, in
 
 	// 路径 2：content 改了 → 版本链
 	if in.Content != nil && hashContent(*in.Content) != old.TemplateHash {
-		// 旧版软停用（事务内）
-		if err := s.DB.WithContext(ctx).Model(&old).Update("enabled", false).Error; err != nil {
-			return nil, fmt.Errorf("retire old version: %w", err)
-		}
-		// 新建行：继承 Code + 合并 metadata
+		// WR-02: 把「软停用旧行 + 创建新行」包进一个事务。原实现是两条独立语句，
+		// 若第二条 Create 失败（DB 错 / unique index 冲突 / 并发改版竞态），第一条
+		// Update 已经把旧行 enabled 翻成 false 并提交 —— 该 code 下零 enabled 行，
+		// resolveTemplate 会永远返 ErrTemplateNotFound，version chain 被静默 orphan。
 		newVersion := old.Version + 1
 		newParent := old.ID
 		newTpl := model.ReportTemplate{
@@ -233,8 +232,16 @@ func (s *Service) UpdateTemplate(ctx context.Context, a actor.Actor, id uint, in
 			ParentID:     &newParent,
 			TemplateHash: hashContent(*in.Content),
 		}
-		if err := s.DB.WithContext(ctx).Create(&newTpl).Error; err != nil {
-			return nil, fmt.Errorf("create new version: %w", err)
+		if err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&old).Update("enabled", false).Error; err != nil {
+				return fmt.Errorf("retire old version: %w", err)
+			}
+			if err := tx.Create(&newTpl).Error; err != nil {
+				return fmt.Errorf("create new version: %w", err)
+			}
+			return nil
+		}); err != nil {
+			return nil, err
 		}
 		return &newTpl, nil
 	}
