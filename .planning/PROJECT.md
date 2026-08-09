@@ -68,11 +68,7 @@
 - [ ] 删列时卡片迁移（事务保证引用完整性）
 
 **检验数据**
-- [ ] 检验项字典 `TestParam`（含单位与规格上下限 USL/LSL）
-- [ ] 动态检验表单：可增删行，`el-form-item` 动态 prop 路径校验
-- [ ] 按 LSL/USL 实时自动判定 OK/NG
-- [ ] 主表 + 子表 + 附件单事务提交
-- [ ] NG 行一键携带上下文生成异常单
+- （已验证 — Phase 3，INSP-01..07；live-verified：动态表单 + 实时 OK/NG + 单事务提交 + NG→NCR 12 字段 handoff + 锁定详情）
 
 **附件**
 - （已验证 — Phase 4）
@@ -186,4 +182,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-08-09 after Phase 5 completion (NCR/8D — NCR-01..14 all validated, 4/4 SC verified PASS; quality loop spine closed)*
+*Last updated: 2026-08-09 after Phase 3 completion (Inspection — INSP-01..07 validated, 4/4 SC live-verified in browser; inspection leg of the quality loop closed, joins Phase 5 NCR leg)*
