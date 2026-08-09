@@ -130,11 +130,11 @@
 
 ### 报表与问题库 (ANLY)
 
-- [ ] **ANLY-01**: 用户可查看**不良原因帕累托图**：柱状按不良分类降序 + 累计百分比折线 + 80% 参考线
-- [ ] **ANLY-02**: 用户可查看 NG 率趋势（按批次/日期）
-- [ ] **ANLY-03**: 用户可查看 5M1E 根因分布图
-- [ ] **ANLY-04**: 用户可查看工单阶段分布，统计依据 `is_terminal` 标记而非列名（列改名后报表不崩）
-- [ ] **ANLY-05**: 用户可按不良分类/产品/关键词检索历史已结案异常单及其对策
+- [x] **ANLY-01**: 用户可查看**不良原因帕累托图**：柱状按不良分类降序 + 累计百分比折线 + 80% 参考线
+- [x] **ANLY-02**: 用户可查看 NG 率趋势（按批次/日期）
+- [x] **ANLY-03**: 用户可查看 5M1E 根因分布图
+- [x] **ANLY-04**: 用户可查看工单阶段分布，统计依据 `is_terminal` 标记而非列名（列改名后报表不崩）
+- [x] **ANLY-05**: 用户可按不良分类/产品/关键词检索历史已结案异常单及其对策
 - [ ] **ANLY-06**: 新建异常单时系统推荐相似历史案例
 
 ### 工程化 (ENG)
@@ -272,11 +272,11 @@
 | DATA-03 | Phase 6 | Pending |
 | DATA-04 | Phase 6 | Pending |
 | DATA-05 | Phase 6 | Pending |
-| ANLY-01 | Phase 7 | Pending |
-| ANLY-02 | Phase 7 | Pending |
-| ANLY-03 | Phase 7 | Pending |
-| ANLY-04 | Phase 7 | Pending |
-| ANLY-05 | Phase 7 | Pending |
+| ANLY-01 | Phase 7 | Complete |
+| ANLY-02 | Phase 7 | Complete |
+| ANLY-03 | Phase 7 | Complete |
+| ANLY-04 | Phase 7 | Complete |
+| ANLY-05 | Phase 7 | Complete |
 | ANLY-06 | Phase 7 | Pending |
 | ENG-01 | Phase 7 | Complete |
 | ENG-02 | Phase 7 | Complete |
