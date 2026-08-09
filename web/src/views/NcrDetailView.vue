@@ -43,13 +43,8 @@ const auth = useAuthStore()
 
 const ncrId = computed(() => Number(route.params.id))
 
-// —— canEdit 消费后端注入的 per-actor flag ——
-const canEdit = computed(
-  () =>
-    !!ncr.currentNcr?.is_team_member ||
-    !!ncr.currentNcr?.is_reporter ||
-    auth.role === 'admin'
-)
+// —— canEdit 直接消费后端 can_mutate（admin || team || reporter-or-owner，服务端一次性算好）——
+const canEdit = computed(() => !!ncr.currentNcr?.can_mutate)
 
 // —— D-step → 子组件映射 ——
 const formMap: Record<DStep, unknown> = {

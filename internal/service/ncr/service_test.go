@@ -80,22 +80,23 @@ func TestGetDetail_OwnershipFlags(t *testing.T) {
 	dT1, err := svc.GetDetail(ctxWithActor(t1A), t1A, ncr2ID(t, gdb))
 	require.NoError(t, err)
 	assert.True(t, dT1.IsTeamMember)
-	assert.False(t, dT1.IsReporter)
+	// tester1 is a team member → CanMutate true (admin || team || reporter-or-owner).
+	assert.True(t, dT1.CanMutate)
 
 	// NCR1 — tester2 is reporter (seed), not team
 	t2A := actorWithPerms(tester2.ID, "tester2", model.RoleTester, ncrPermsForTester()...)
 	dT2, err := svc.GetDetail(ctxWithActor(t2A), t2A, ncr1ID(t, gdb))
 	require.NoError(t, err)
-	// tester2 is in team AND reporter (NCR1 has full team + tester2 reporter); the
-	// service ORs both flags together.
-	assert.True(t, dT2.IsTeamMember || dT2.IsReporter)
+	// tester2 is in team AND reporter (NCR1 has full team + tester2 reporter);
+	// CanMutate folds both (plus admin) into one flag.
+	assert.True(t, dT2.CanMutate)
 
-	// NCR1 — viewer: both false
+	// NCR1 — viewer: not team, not reporter, not admin → CanMutate false
 	vA := actorWithPerms(viewer.ID, "viewer", model.RoleViewer, ncrPermsForViewer()...)
 	dViewer, err := svc.GetDetail(ctxWithActor(vA), vA, ncr1ID(t, gdb))
 	require.NoError(t, err)
 	assert.False(t, dViewer.IsTeamMember)
-	assert.False(t, dViewer.IsReporter)
+	assert.False(t, dViewer.CanMutate)
 }
 
 func TestUpdate_OwnershipRefusesOutsideTeam(t *testing.T) {

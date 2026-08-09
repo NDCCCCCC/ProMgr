@@ -57,10 +57,11 @@ type ListFilter struct {
 	PageSize   int
 }
 
-// NcrDetail 是 GetDetail 的聚合返回值（含子资源 + 可跳转态 + 当前 actor 的 ownership flags）。
+// NcrDetail 是 GetDetail 的聚合返回值（含子资源 + 可跳转态 + 当前 actor 的 ownership 结论）。
 //
-// IsTeamMember / IsReporter 是 [Fix 2.3] 前端 canEdit 的唯一数据源；服务端按当前 actor
-// 计算注入，禁止前端重算 ownership。
+// CanMutate 是前端 canEdit 的唯一数据源（[Fix 2.3] / golang-pro D）：服务端按
+// admin || team || reporter-or-owner 一次性算好，禁止前端重算 ownership。IsTeamMember
+// 仅作展示（如「你是小组成员」徽章），不参与可改判定。
 type NcrDetail struct {
 	*model.Ncr
 	Causes               []model.NcrCause      `json:"causes"`
@@ -71,7 +72,7 @@ type NcrDetail struct {
 	AvailableTransitions []model.NcrStatus     `json:"available_transitions"`
 	CompletedSteps       []model.DStep         `json:"completed_steps"`
 	IsTeamMember         bool                  `json:"is_team_member"`
-	IsReporter           bool                  `json:"is_reporter"`
+	CanMutate            bool                  `json:"can_mutate"`
 }
 
 // HandoffContext 是 Fix 2.2 GET /test-record-items/:id 的 11 字段预填上下文。
@@ -270,13 +271,8 @@ func (s *Service) GetDetail(ctx context.Context, a actor.Actor, ncrID uint) (*Nc
 	if err != nil {
 		return nil, err
 	}
-	isReporter := false
-	if ncr.ReportedByID != nil && *ncr.ReportedByID == a.UserID {
-		isReporter = true
-	}
-	if ncr.OwnerID != nil && *ncr.OwnerID == a.UserID {
-		isReporter = true
-	}
+	isReporter := (ncr.ReportedByID != nil && *ncr.ReportedByID == a.UserID) ||
+		(ncr.OwnerID != nil && *ncr.OwnerID == a.UserID)
 
 	return &NcrDetail{
 		Ncr:                  &ncr,
@@ -288,7 +284,7 @@ func (s *Service) GetDetail(ctx context.Context, a actor.Actor, ncrID uint) (*Nc
 		AvailableTransitions: available,
 		CompletedSteps:       completed,
 		IsTeamMember:         isTeam,
-		IsReporter:           isReporter,
+		CanMutate:            a.IsAdmin() || isTeam || isReporter,
 	}, nil
 }
 

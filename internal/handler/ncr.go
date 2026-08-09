@@ -19,26 +19,26 @@ import (
 
 // ncrDTO is the JSON shape returned to clients.
 type ncrDTO struct {
-	ID                   uint                 `json:"id"`
-	Code                 string               `json:"code"`
-	Title                string               `json:"title"`
-	Description          string               `json:"description"`
-	Status               string               `json:"status"`
-	Severity                 string               `json:"severity"`
-	Disposition          string               `json:"disposition"`
-	BatchID              *uint                `json:"batch_id"`
-	TaskID               *uint                `json:"task_id"`
-	RecordID             *uint                `json:"record_id"`
-	DefectCode           string               `json:"defect_code"`
-	OwnerID              *uint                `json:"owner_id"`
-	ReportedByID         *uint                `json:"reported_by_id"`
-	DueAt                string               `json:"due_at,omitempty"`
-	ClosedAt             string               `json:"closed_at,omitempty"`
-	VerificationRecordID *uint                `json:"verification_record_id"`
-	SignedByID           *uint                `json:"signed_by_id"`
-	SignedAt             string               `json:"signed_at,omitempty"`
-	CreatedAt            string               `json:"created_at"`
-	UpdatedAt            string               `json:"updated_at"`
+	ID                   uint   `json:"id"`
+	Code                 string `json:"code"`
+	Title                string `json:"title"`
+	Description          string `json:"description"`
+	Status               string `json:"status"`
+	Severity             string `json:"severity"`
+	Disposition          string `json:"disposition"`
+	BatchID              *uint  `json:"batch_id"`
+	TaskID               *uint  `json:"task_id"`
+	RecordID             *uint  `json:"record_id"`
+	DefectCode           string `json:"defect_code"`
+	OwnerID              *uint  `json:"owner_id"`
+	ReportedByID         *uint  `json:"reported_by_id"`
+	DueAt                string `json:"due_at,omitempty"`
+	ClosedAt             string `json:"closed_at,omitempty"`
+	VerificationRecordID *uint  `json:"verification_record_id"`
+	SignedByID           *uint  `json:"signed_by_id"`
+	SignedAt             string `json:"signed_at,omitempty"`
+	CreatedAt            string `json:"created_at"`
+	UpdatedAt            string `json:"updated_at"`
 }
 
 func toNcrDTO(n *model.Ncr) ncrDTO {
@@ -311,14 +311,14 @@ func (h *API) HandleListNcrs(c *gin.Context) {
 // @Router     /ncrs [post]
 func (h *API) HandleCreateNcr(c *gin.Context) {
 	var req struct {
-		RecordID      uint                  `json:"record_id" binding:"required"`
-		ItemID        uint                  `json:"item_id" binding:"required"`
-		Title         string                `json:"title" binding:"required"`
-		Description   string                `json:"description"`
-		OwnerID       *uint                 `json:"owner_id"`
-		ReportedByID  *uint                 `json:"reported_by_id"`
-		DueAt         string                `json:"due_at"`
-		Severity      *model.NcrSeverity    `json:"severity"`
+		RecordID     uint               `json:"record_id" binding:"required"`
+		ItemID       uint               `json:"item_id" binding:"required"`
+		Title        string             `json:"title" binding:"required"`
+		Description  string             `json:"description"`
+		OwnerID      *uint              `json:"owner_id"`
+		ReportedByID *uint              `json:"reported_by_id"`
+		DueAt        string             `json:"due_at"`
+		Severity     *model.NcrSeverity `json:"severity"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		FailWithData(c, service.CodeValidation, "请求参数校验失败", gin.H{"error": err.Error()})
@@ -395,15 +395,15 @@ func (h *API) HandleGetNcr(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, Envelope{Code: 0, Message: "ok", Data: gin.H{
-		"ncr":                  dto,
-		"causes":               causes,
-		"team_members":         members,
-		"ica_scopes":           scopes,
-		"steps":                steps,
+		"ncr":                   dto,
+		"causes":                causes,
+		"team_members":          members,
+		"ica_scopes":            scopes,
+		"steps":                 steps,
 		"available_transitions": avail,
-		"completed_steps":      completed,
-		"is_team_member":       d.IsTeamMember,
-		"is_reporter":          d.IsReporter,
+		"completed_steps":       completed,
+		"is_team_member":        d.IsTeamMember,
+		"can_mutate":            d.CanMutate,
 	}})
 }
 
@@ -421,12 +421,12 @@ func (h *API) HandleUpdateNcr(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Title        *string             `json:"title"`
-		Description  *string             `json:"description"`
-		OwnerID      *uint               `json:"owner_id"`
-		ReportedByID *uint               `json:"reported_by_id"`
-		DueAt        string              `json:"due_at"`
-		Severity     *model.NcrSeverity  `json:"severity"`
+		Title        *string            `json:"title"`
+		Description  *string            `json:"description"`
+		OwnerID      *uint              `json:"owner_id"`
+		ReportedByID *uint              `json:"reported_by_id"`
+		DueAt        string             `json:"due_at"`
+		Severity     *model.NcrSeverity `json:"severity"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		FailWithData(c, service.CodeValidation, "请求参数校验失败", gin.H{"error": err.Error()})
@@ -990,12 +990,12 @@ func (h *API) HandleSinkToLibrary(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, Envelope{Code: 0, Message: "ok", Data: gin.H{
-		"id":              entry.ID,
-		"ncr_id":          entry.NcrID,
-		"defect_code":     entry.DefectCode,
-		"severity":        entry.Severity,
-		"root_causes":     entry.RootCausesJSON,
-		"pca_summary":     entry.PCASummary,
+		"id":          entry.ID,
+		"ncr_id":      entry.NcrID,
+		"defect_code": entry.DefectCode,
+		"severity":    entry.Severity,
+		"root_causes": entry.RootCausesJSON,
+		"pca_summary": entry.PCASummary,
 	}})
 }
 

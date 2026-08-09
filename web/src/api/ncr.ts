@@ -169,10 +169,10 @@ export interface NcrDetail extends Ncr {
   } | null
   available_transitions: NcrStatus[]
   completed_steps: DStep[]
-  /** [Fix 2.3] 后端按当前 actor 注入（D-17 小组成员判定） */
+  /** 后端按当前 actor 注入：是否小组成员（仅展示用，如「小组成员」徽章） */
   is_team_member: boolean
-  /** [Fix 2.3] 后端按当前 actor 注入（D-26 data ownership） */
-  is_reporter: boolean
+  /** 后端按 admin || team || reporter-or-owner 一次性算好；前端 canEdit 唯一数据源（禁止前端重算 ownership） */
+  can_mutate: boolean
 }
 
 // ============================================================
