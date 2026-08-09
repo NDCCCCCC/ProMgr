@@ -89,7 +89,20 @@ const MaxInspectionItems = 1000
 // 返回：
 //   - 成功：返回渲染后的 HTML 字符串
 //   - 失败：返 ("", ErrRenderFailed)，err.Error() 含原因
-func RenderHTML(content string, data ReportData) (string, error) {
+//
+// WR-06: 用 named returns + defer recover 把 panic 转成 ErrRenderFailed error。
+// 原实现用匿名返回 + `_ = recover()` —— panic 时 deferred recover 无法改写返回值，
+// 函数以零值 ("", nil) 返回，handler 据此 200 + 空 HTML，用户看到空白报告且无错误。
+func RenderHTML(content string, data ReportData) (html string, err error) {
+	// WR-06: panic 兜底 —— tmpl.Execute 对畸形 bound data（如 range 一个 nil map 字段）
+	// 可能 panic；defer 在 named returns 上写 error，让 handler 走错误分支返 ErrRenderFailed。
+	defer func() {
+		if r := recover(); r != nil {
+			html = ""
+			err = fmt.Errorf("render html: panic: %v: %w", r, ErrRenderFailed)
+		}
+	}()
+
 	// T-06-02-4 DoS mitigation：检验项超 1000 直接拒渲染。
 	if len(data.InspectionItems) > MaxInspectionItems {
 		return "", fmt.Errorf("render html: inspection items %d > cap %d: %w",
@@ -99,21 +112,14 @@ func RenderHTML(content string, data ReportData) (string, error) {
 	// html/template —— 对 bound data 做 context-aware 自动转义，阻断 XSS（T-06-02-1 真正生效）。
 	// admin-authored template content 中的静态 HTML 标签按字面输出（admin 已鉴权），只有
 	// {{.Field}} 绑定的 data 中的 < > & ' " 会被转译为 entity。
-	tmpl, err := template.New("report").Parse(content)
-	if err != nil {
-		return "", fmt.Errorf("render html: parse template: %w: %v", ErrRenderFailed, err)
+	tmpl, perr := template.New("report").Parse(content)
+	if perr != nil {
+		return "", fmt.Errorf("render html: parse template: %w: %v", ErrRenderFailed, perr)
 	}
 
-	// 防 panic：text/template 的 Execute 进入 range loop 时若 bound data 字段类型不匹配
-	// 会返 error（不 panic），但仍 recover 一层保险。
-	defer func() {
-		// 没有可写的返回值（已 return），这里只是兜底。本路径实践中触发不到。
-		_ = recover()
-	}()
-
 	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, data); err != nil {
-		return "", fmt.Errorf("render html: execute: %w: %v", ErrRenderFailed, err)
+	if eerr := tmpl.Execute(&buf, data); eerr != nil {
+		return "", fmt.Errorf("render html: execute: %w: %v", ErrRenderFailed, eerr)
 	}
 	return buf.String(), nil
 }
