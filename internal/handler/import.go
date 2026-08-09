@@ -28,6 +28,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/CPIC/promgr/internal/middleware"
+	"github.com/CPIC/promgr/internal/model"
 	"github.com/CPIC/promgr/internal/service"
 	importSvc "github.com/CPIC/promgr/internal/service/import"
 )
@@ -362,6 +363,16 @@ func (h *API) authFromQueryOrHeader(c *gin.Context) bool {
 		return false
 	}
 	middleware.PutGin(c, actorVal)
+	// WR-05: authFromQueryOrHeader 完成了「认证」但漏了「授权」—— SSE 路由故意不挂
+	// RequirePerm（避免 buffering middleware），所以这里必须内联 PermImportMaterial 检查。
+	// 否则任何已认证用户（含只读 viewer 角色）都能订阅他人导入任务的进度（行数 / 失败数），
+	// 构成授权缺口 + 信息泄露（同时也闭合 06-SECURITY.md caveat #5）。
+	if !actorVal.HasPerm(model.PermImportMaterial) {
+		c.AbortWithStatusJSON(http.StatusForbidden, Envelope{
+			Code: service.CodeForbidden, Message: "无权限",
+		})
+		return false
+	}
 	return true
 }
 
