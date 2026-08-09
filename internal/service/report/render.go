@@ -1,13 +1,15 @@
-// Package report — render.go 提供 HTML 预览渲染（text/template）+ ReportData 数据结构。
+// Package report — render.go 提供 HTML 预览渲染（html/template）+ ReportData 数据结构。
 //
-// 设计决策（Q4 server-side text/template，user-approved at checkpoint）：
+// 设计决策（Q4 server-side rendering，user-approved at checkpoint）：
 //   - 模板内容由 admin 维护（已鉴权），但 bound data 来自 DB（test_records / batches）
-//   - text/template（非 html/template！）的选择理由：bound data 经 text/template 的
-//     auto-escape 后，< > & ' " 全部转译为 entity，从而阻断 XSS（T-06-02-1 mitigation）。
-//     html/template 也可以，但它会对 admin-authored 模板做额外 context-aware 转义，
-//     把合法的 `<h1>` 等结构标签也错转 —— 不适合「admin 写 HTML 骨架 + 灌数据」的场景
+//   - 用 html/template（CR-01 修正：曾误用 text/template，但 text/template 不做任何
+//     HTML 转义 —— bound data 里的 < > & ' " 原样输出，tester 可把 payload 注入到
+//     admin 查看的预览页，构成 tester→admin 的 stored-XSS）。html/template 对
+//     {{.Field}} 绑定的 data 做 context-aware 自动转义，T-06-02-1 mitigation 由此真正
+//     生效；而 admin 写的静态 HTML 骨架（<h1>/<table> 等）按字面输出不被错转 ——
+//     context 转义只作用于 data 插值，不作用于模板字面量
 //   - 不实现 {{include "url"}} 或任何外部资源拉取指令（T-06-02-2 mitigation）。
-//     text/template 默认就不带这些 directive；template.New().Parse(...) 接受的字面
+//     html/template 默认不带这些 directive；template.New().Parse(...) 接受的字面
 //     directive 只有 {{.Field}} {{range}} {{if}} {{end}} {{block}} 等 —— 都安全
 //   - 循环迭代上限 1000（T-06-02-4 DoS mitigation）：在 range .InspectionItems 时
 //     超过 1000 项直接 ErrRenderFailed，防止 admin 写 {{range .Huge}} 把渲染挂死
@@ -19,7 +21,7 @@ import (
 	"bytes"
 	"fmt"
 	"strings"
-	"text/template"
+	"html/template"
 	"time"
 )
 
@@ -76,12 +78,13 @@ const MaxInspectionItems = 1000
 
 // RenderHTML 把 admin-authored 模板内容编译并灌入 data，返回 HTML 字符串。
 //
-// 用 text/template（非 html/template）：见文件头注释。
+// 用 html/template（CR-01 修正：曾误用 text/template，其不做任何 HTML 转义 ——
+// tester 可把 payload 经 bound data 注入 admin 预览页，构成 stored-XSS）。
 // 安全保证：
-//   - text/template 默认 auto-escape bound data 中的 < > & ' " → entity
+//   - html/template 对 {{.Field}} 绑定的 data 做 context-aware 自动转义（< > & ' " → entity）
+//   - admin 写的静态 HTML 骨架（<h1>/<table> 等）按字面输出，不被错转
 //   - 不实现 {{include}} / 任何外部资源 directive（T-06-02-2）
-//   - 模板里只能用 {{.Field}} {{range}} {{if}} {{end}} —— text/template 内置 directive
-//     全部无害
+//   - 模板里只能用 {{.Field}} {{range}} {{if}} {{end}} —— html/template 内置 directive 全部无害
 //
 // 返回：
 //   - 成功：返回渲染后的 HTML 字符串
@@ -93,9 +96,9 @@ func RenderHTML(content string, data ReportData) (string, error) {
 			len(data.InspectionItems), MaxInspectionItems, ErrRenderFailed)
 	}
 
-	// text/template（非 html/template！）—— auto-escape bound data 阻断 XSS（T-06-02-1）。
-	// admin-authored template content 中的 HTML 标签按字面输出（admin 已鉴权），但
-	// bound data 中的 < > & ' " 会被转译为 entity。
+	// html/template —— 对 bound data 做 context-aware 自动转义，阻断 XSS（T-06-02-1 真正生效）。
+	// admin-authored template content 中的静态 HTML 标签按字面输出（admin 已鉴权），只有
+	// {{.Field}} 绑定的 data 中的 < > & ' " 会被转译为 entity。
 	tmpl, err := template.New("report").Parse(content)
 	if err != nil {
 		return "", fmt.Errorf("render html: parse template: %w: %v", ErrRenderFailed, err)
@@ -115,12 +118,12 @@ func RenderHTML(content string, data ReportData) (string, error) {
 	return buf.String(), nil
 }
 
-// validateTemplateSyntax 用 text/template 解析模板内容，语法错误返 ErrTemplateContentInvalid。
+// validateTemplateSyntax 用 html/template 解析模板内容，语法错误返 ErrTemplateContentInvalid。
 //
 // 由 template.go 的 CreateTemplate/UpdateTemplate 调用（T-06-02-2 mitigation：parse 阶段
-// 拒绝任何不被支持的 directive；text/template 内置 directive 全部安全）。
+// 拒绝任何不被支持的 directive；html/template 内置 directive 全部安全）。
 func validateTemplateSyntax(content string) error {
-	// text/template 默认 auto-escape（在 execute 阶段），但 parse 阶段就能拦下语法错。
+	// html/template 的自动转义在 execute 阶段按上下文触发，但 parse 阶段就能拦下语法错。
 	// 这里只 parse 不 execute —— bound data 在 save 时还没确定，execute 会 fail。
 	if _, err := template.New("validate").Parse(content); err != nil {
 		return fmt.Errorf("template syntax: %w: %v", ErrTemplateContentInvalid, err)

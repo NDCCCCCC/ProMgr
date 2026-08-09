@@ -395,9 +395,15 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 				api.HandleListScheduleLogs)
 		}
 
-		// 6d. Import Materials（4 endpoints；SSE 路由只挂 JWT —— 不挂 RequirePerm 中间件，
-		//     因为 RequestID/buffering middleware 会破坏 SSE 流；token-via-?token= 由 06-03a 在
-		//     handler 内解析 + 校验，本 06-01b stub 不解析 token，仅设 SSE 头后 return）
+		// 6d. Import Materials（4 endpoints）。
+		//
+		// CR-02 修正：SSE stream 路由原先注册在 imports 的 JWT 组内 —— 但 EventSource 不能发
+		// Authorization header，middleware.JWT 会在 handler 的 ?token= 回退（authFromQueryOrHeader）
+		// 执行之前就以 401 中断，导致 SSE 进度推送在浏览器里完全不可用（特性死亡）。stream 路由
+		// 现在直接挂到 v1（不挂 JWT/RequirePerm/buffering），由 handler 内部解析 ?token= 做鉴权
+		// （ParseToken + LookupActor），并 fallback 到 Authorization header（兼容 curl 等）。
+		// 其余 3 路由保持 JWT + RequirePerm。
+		v1.GET("/import/materials/:job_id/stream", api.HandleImportStream)
 		imports := v1.Group("/import/materials", middleware.JWT(authSvc))
 		{
 			imports.POST("",
@@ -406,8 +412,6 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 			imports.GET("/:job_id",
 				middleware.RequirePerm(model.PermImportMaterial),
 				api.HandleGetImportJob)
-			imports.GET("/:job_id/stream",
-				api.HandleImportStream) // JWT only，无 RequirePerm（避免 buffering middleware）
 			imports.GET("/:job_id/failures",
 				middleware.RequirePerm(model.PermImportMaterial),
 				api.HandleDownloadImportFailures)
