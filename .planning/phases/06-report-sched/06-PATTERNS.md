@@ -683,22 +683,23 @@ func NewAPI(
 Append 4 new groups BEFORE the closing `}` of the `v1 := r.Group("/api/v1")` block (line 337):
 
 ```go
-// —— Report Templates (Phase 6 RPT-01..04; 6 endpoints)——
+// —— Report Templates (Phase 6 RPT-01..04; 5 endpoints — checker B1: PUT instead of PATCH)——
 reportTemplates := v1.Group("/report-templates", middleware.JWT(authSvc))
 {
     reportTemplates.GET("", middleware.RequirePerm(model.PermReportRead), api.HandleListReportTemplates)
-    reportTemplates.GET("/:id", middleware.RequirePerm(model.PermReportRead), api.HandleGetReportTemplate)
     reportTemplates.POST("", middleware.RequirePerm(model.PermReportWrite), api.HandleCreateReportTemplate)
-    reportTemplates.PATCH("/:id", middleware.RequirePerm(model.PermReportWrite), api.HandleUpdateReportTemplate)
+    reportTemplates.GET("/:id", middleware.RequirePerm(model.PermReportRead), api.HandleGetReportTemplate)
+    reportTemplates.PUT("/:id", middleware.RequirePerm(model.PermReportWrite), api.HandleUpdateReportTemplate)
     reportTemplates.DELETE("/:id", middleware.RequirePerm(model.PermReportWrite), api.HandleDeleteReportTemplate)
 }
 
-// —— Reports (RPT-02/03/04; 3 endpoints)——
+// —— Reports (RPT-02/03/04; 4 endpoints — checker B1: split preview/pdf/excel)——
 reports := v1.Group("/reports", middleware.JWT(authSvc))
 {
     reports.POST("/generate", middleware.RequirePerm(model.PermReportGenerate), api.HandleGenerateReport)
-    reports.GET("/:id", middleware.RequirePerm(model.PermReportRead), api.HandleGetReportInstance)
-    reports.GET("/:id/export", middleware.RequirePerm(model.PermReportGenerate), api.HandleExportReport)
+    reports.GET("/:id/preview", middleware.RequirePerm(model.PermReportRead), api.HandleGetReportPreview)
+    reports.GET("/:id/pdf", middleware.RequirePerm(model.PermReportGenerate), api.HandleExportPDF)
+    reports.GET("/:id/excel", middleware.RequirePerm(model.PermReportGenerate), api.HandleExportExcel)
 }
 
 // —— Schedule Jobs (SCHED-01/02/03; 4 endpoints)——
@@ -1003,15 +1004,32 @@ export function openImportStream(jobId: number, onProgress: (ev: ProgressEvent) 
 }
 ```
 
-**Important gotcha:** native `EventSource` cannot send custom headers (e.g., Authorization: Bearer). Phase 6 must choose:
-1. Backend reads token from `?token=` query param for SSE route only (recommended for MVP)
-2. Use cookie-based auth (more complex)
+**Important gotcha:** native `EventSource` cannot send custom headers (e.g., Authorization: Bearer). Phase 6 must choose an alternative auth channel.
 
-Pick option 1 — append `?token=` handling in `HandleImportStream`:
+**LOCKED CHOICE (per checker 06-03 B1, option a):** backend reads JWT from `?token=` query param for the SSE route only. Cookie-based auth is rejected for MVP scope (would require new session table).
+
+Server handler pattern (`HandleImportStream` in `internal/handler/import.go`):
 ```go
 token := c.Query("token")
-if token == "" { token = bearerFromHeader(c) }
+if token == "" {
+    token = bearerFromHeader(c)  // fallback if header is present
+}
+parsed, err := authSvc.ParseJWT(token)
+if err != nil { Fail(c, service.CodeUnauthorized, "missing or invalid token"); return }
+ctx := actor.WithActor(c.Request.Context(), parsed)
+c.Request = c.Request.WithContext(ctx)
 ```
+
+Client wrapper (`web/src/api/import.ts`) sends token in query:
+```ts
+const url = `/api/v1/import/materials/${jobId}/stream?token=${encodeURIComponent(jwt)}`
+const es = new EventSource(url, { withCredentials: true })
+```
+
+**Security notes (URL-history exposure):**
+- Token may appear in browser history. Mitigation: 15-minute access-token TTL (FOUND-01).
+- **NEVER** log the query string in handler middleware (no `c.Request.URL.RawQuery` in logs).
+- Admin UI must surface a one-time clear-history warning when opening the SSE stream.
 
 ### `web/src/api/sync.ts` (NEW)
 
