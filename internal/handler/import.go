@@ -183,14 +183,10 @@ func (h *API) HandleImportStream(c *gin.Context) {
 		return
 	}
 
-	// 3. SSE headers（顺序很重要：先写头再 Status）
-	c.Header("Content-Type", "text/event-stream")
-	c.Header("Cache-Control", "no-cache")
-	c.Header("Connection", "keep-alive")
-	c.Header("X-Accel-Buffering", "no")
-	c.Status(http.StatusOK)
-
-	// 4. Subscribe hub —— 拿到 channel；defer Unsubscribe 防 goroutine 泄漏
+	// 3. Subscribe hub —— 拿到 channel（WR-07: 必须先 Subscribe 再写 SSE 头；
+	//    若先写 200/text/event-stream 再发现订阅上限返 503，任何中间 Flush 都会
+	//    把 200 + event-stream 头固化，之后 JSON 体无法改写 —— 防御性顺序）。
+	//    defer Unsubscribe 防 goroutine 泄漏。
 	ch := h.ImportHub.Subscribe(jobID)
 	if ch == nil {
 		// 订阅上限（T-06-03a-1：每 jobID ≤ 16 个 EventSource）
@@ -200,6 +196,13 @@ func (h *API) HandleImportStream(c *gin.Context) {
 		return
 	}
 	defer h.ImportHub.Unsubscribe(jobID, ch)
+
+	// 4. SSE headers（订阅成功后再写：顺序很重要，先写头再 Status）
+	c.Header("Content-Type", "text/event-stream")
+	c.Header("Cache-Control", "no-cache")
+	c.Header("Connection", "keep-alive")
+	c.Header("X-Accel-Buffering", "no")
+	c.Status(http.StatusOK)
 
 	// 5. 用 http.Flusher 显式 flush（不要用 c.Stream —— 不够细粒度）
 	flusher, ok := c.Writer.(http.Flusher)
