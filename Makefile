@@ -38,18 +38,21 @@ help: ## 列出本 Makefile 全部目标
 	@echo "  make <target>"
 	@echo ""
 	@echo "Phases:"
-	@echo "  ensure-web-dist  确保 web/dist/ 至少含 placeholder index.html"
-	@echo "  tidy             go mod tidy"
-	@echo "  test             go test ./... -count=1"
-	@echo "  layering         跑 scripts/check_layering.sh"
-	@echo "  smoke-cgo        探测依赖链中是否有 cgo SQLite 驱动"
-	@echo "  build            本地构建 bin/server"
-	@echo "  cross-build-linux CGO_ENABLED=0 交叉编译到 linux/amd64"
-	@echo "  run              构建并本地运行"
-	@echo "  web-build        构建前端（vite build）"
-	@echo "  swag             生成 Swagger JSON/YAML"
+	@echo "  ensure-web-dist   确保 web/dist/ 至少含 placeholder index.html"
+	@echo "  tidy              go mod tidy"
+	@echo "  test              go test ./... -count=1"
+	@echo "  layering          跑 scripts/check_layering.sh"
+	@echo "  check-no-net-http 跑 scripts/check_no_net_http.sh（service 禁 net/http import）"
+	@echo "  smoke-cgo         探测依赖链中是否有 cgo SQLite 驱动"
+	@echo "  build             一键 release: web-build → 嵌入 → CGO_ENABLED=0 cross-build linux/amd64"
+	@echo "  build-dev         本地开发构建（占位 web-dist + 本地平台 go build）"
+	@echo "  cross-build-linux 前置 web-build，CGO_ENABLED=0 交叉编译到 linux/amd64"
+	@echo "  run               构建并本地运行（build-dev，Ctrl-C 优雅停机）"
+	@echo "  web-build         构建前端（npm ci + vite build）"
+	@echo "  swag              生成 Swagger JSON/YAML"
 	@echo "  verify-foundation 串跑 Phase 1 全套验证（test + layering + smoke-cgo + cross-build）"
-	@echo "  clean            清理 bin/ 与 data.db"
+	@echo "  verify            串跑 Phase 7 全套验证（test + layering + check-no-net-http + cross-build-linux）"
+	@echo "  clean             清理 bin/ 与 data.db"
 
 .PHONY: ensure-web-dist
 ensure-web-dist: ## 确保 web/dist/ 至少含 placeholder index.html
@@ -77,6 +80,10 @@ test-verbose: ## go test ./... -count=1 -v
 layering: ## scripts/check_layering.sh
 	bash scripts/check_layering.sh
 
+.PHONY: check-no-net-http
+check-no-net-http: ## scripts/check_no_net_http.sh（service 禁 net/http import）
+	bash scripts/check_no_net_http.sh
+
 .PHONY: smoke-cgo
 smoke-cgo: ## 探测依赖链中是否含有 cgo SQLite 驱动（mattn / gorm.io/driver/sqlite）
 	@echo "checking for forbidden cgo SQLite drivers..."
@@ -90,13 +97,24 @@ smoke-cgo: ## 探测依赖链中是否含有 cgo SQLite 驱动（mattn / gorm.io
 	fi
 
 .PHONY: build
-build: ensure-web-dist tidy ## 本地构建 bin/server
+build: web-build ensure-web-dist tidy ## 一键 release: web-build → 嵌入 → CGO_ENABLED=0 cross-build linux/amd64
+	@mkdir -p $(BIN_DIR)
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -o $(BIN_DIR)/server-linux-amd64 ./$(CMD_DIR)
+	@echo "built release: $(BIN_DIR)/server-linux-amd64"
+	@if command -v $(FILE) >/dev/null 2>&1; then \
+		$(FILE) $(BIN_DIR)/server-linux-amd64; \
+	else \
+		echo "NOTE: \`file\` not on PATH; skipping format verification"; \
+	fi
+
+.PHONY: build-dev
+build-dev: ensure-web-dist tidy ## 本地开发构建（占位 web-dist + 本地平台 go build）
 	@mkdir -p $(BIN_DIR)
 	$(GO) build -o $(SERVER_BIN) ./$(CMD_DIR)
-	@echo "built: $(SERVER_BIN)"
+	@echo "built dev: $(SERVER_BIN)"
 
 .PHONY: cross-build-linux
-cross-build-linux: ensure-web-dist tidy ## CGO_ENABLED=0 交叉编译到 linux/amd64
+cross-build-linux: web-build ensure-web-dist tidy ## 前置 web-build，CGO_ENABLED=0 交叉编译到 linux/amd64
 	@mkdir -p $(BIN_DIR)
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO) build -o $(BIN_DIR)/server-linux-amd64 ./$(CMD_DIR)
 	@echo "built: $(BIN_DIR)/server-linux-amd64"
@@ -107,7 +125,7 @@ cross-build-linux: ensure-web-dist tidy ## CGO_ENABLED=0 交叉编译到 linux/a
 	fi
 
 .PHONY: run
-run: build ## 构建并本地运行（Ctrl-C 优雅停机）
+run: build-dev ## 构建并本地运行（build-dev，Ctrl-C 优雅停机）
 	./$(SERVER_BIN)
 
 .PHONY: web-build
@@ -133,6 +151,11 @@ swag: ## 生成 Swagger 文档（要求 swag CLI 已安装）
 verify-foundation: test layering smoke-cgo cross-build-linux ## Phase 1 全套验证
 	@echo ""
 	@echo "==== verify-foundation: ALL GREEN ===="
+
+.PHONY: verify
+verify: test layering check-no-net-http cross-build-linux ## Phase 7 全套验证（test + layering + net/http 守卫 + cross-build）
+	@echo ""
+	@echo "==== verify: ALL GREEN ===="
 
 .PHONY: clean
 clean: ## 清理 bin/ 与 data.db
