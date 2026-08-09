@@ -33,9 +33,13 @@ import (
 	"github.com/CPIC/promgr/internal/service/board"
 	"github.com/CPIC/promgr/internal/service/columnscheme"
 	"github.com/CPIC/promgr/internal/service/dict"
+	importSvc "github.com/CPIC/promgr/internal/service/import"
 	"github.com/CPIC/promgr/internal/service/material"
 	"github.com/CPIC/promgr/internal/service/ncr"
 	"github.com/CPIC/promgr/internal/service/product"
+	"github.com/CPIC/promgr/internal/service/report"
+	"github.com/CPIC/promgr/internal/service/schedule"
+	"github.com/CPIC/promgr/internal/service/sync"
 	"github.com/CPIC/promgr/internal/service/testparam"
 	"github.com/CPIC/promgr/internal/service/testrecord"
 )
@@ -106,7 +110,25 @@ func run(cfg config.Config) error {
 	if err := middleware.LoadActorCache(gdb); err != nil {
 		return fmt.Errorf("load actor cache: %w", err)
 	}
-	api := handler.NewAPI(authSvc, productSvc, batchSvc, boardAgg, materialSvc, columnSchemeSvc, attachmentSvc, testParamSvc, dictSvc, testRecordSvc, ncrSvc)
+	// —— Phase 6 06-01b append（D-27：仅末尾追加，不动 Phase 1/2/3/4/5 装配顺序）——
+	// report/import/sync 是占位 service（06-02a / 06-03a / 06-03b 实装业务方法时不变更 main.go 装配）
+	reportTemplateSvc := report.NewService(gdb)
+	reportInstanceSvc := report.NewService(gdb)
+	// dispatcher 必须先于 scheduleSvc 装配：schedule.NewService(db, dispatcher) 需要 dispatcher 引用
+	// 用于 TriggerManual → dispatcher.invokeForManual 路径。ReportGenerator 传 nil —— 06-02a 落地
+	// 后由 dispatcher.SetReportGenerator(reportAdapter) late-binding 注入具体实现。
+	dispatcher := schedule.NewDispatcher(gdb, nil)
+	scheduleSvc := schedule.NewService(gdb, dispatcher)
+	importSvcSvc := importSvc.NewService(gdb)
+	importHub := importSvc.NewHub()
+	syncSvc := sync.NewService(gdb)
+	api := handler.NewAPI(
+		authSvc, productSvc, batchSvc, boardAgg,
+		materialSvc, columnSchemeSvc, attachmentSvc,
+		testParamSvc, dictSvc, testRecordSvc, ncrSvc,
+		reportTemplateSvc, reportInstanceSvc, scheduleSvc,
+		importSvcSvc, syncSvc, importHub, dispatcher,
+	)
 
 	// —— 4. 前端 dist ——
 	dist, err := promgr.Dist()
@@ -116,6 +138,16 @@ func run(cfg config.Config) error {
 
 	// —— 5. 路由 ——
 	r := handler.NewRouter(dist, authSvc, api, cfg.UploadDir)
+
+	// —— 5b. 启动调度引擎（Phase 6 06-01b append）——
+	// 必须在 ListenAndServe 之前 Start：让 @every 1m 的扫描循环开始跑。
+	// BuildSystemActor() 已在 06-01a 实装，构造 UserID=0 + Username="system" + 全 Perms 集合；
+	// dispatcher.tick 内部用它执行 built-in handler（attachment_gc / overdue_task_reminder / auto_report）。
+	// dispatcher 持有 ctx 的 cancel 函数；优雅停机由 srv.Shutdown 配合单独处理（dispatcher.Stop 在
+	// 06-01a 测试覆盖；本 main 不显式调 Stop —— 进程 SIGINT 后 SQLite 关闭 + 进程退出即可）。
+	if err := dispatcher.Start(context.Background()); err != nil {
+		return fmt.Errorf("start dispatcher: %w", err)
+	}
 
 	// —— 6. HTTP 服务 + 优雅停机 ——
 	srv := &http.Server{

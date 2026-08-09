@@ -66,6 +66,8 @@ func newMatrixRouter(t *testing.T, gdb *gorm.DB) (*gin.Engine, *auth.Service, st
 		testparam.NewService(gdb), dict.NewService(gdb),
 		testrecord.NewService(gdb, attachment.NewService(gdb, t.TempDir(), time.Hour)),
 		ncr.NewService(gdb),
+		// Phase 6 06-01b append：stubs 让 NewAPI 编译通过；本测试不触 Phase 6 路由
+		nil, nil, nil, nil, nil, nil, nil,
 	)
 	// uploadDir 用临时目录（部分 04-03 测试上传/读取物理文件）；nil dist = SPA fallback 503（不会测这条）
 	r := NewRouter(nil, authSvc, api, t.TempDir())

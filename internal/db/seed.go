@@ -83,9 +83,16 @@ var permDescriptions = map[string]string{
 	model.PermNcrTeamWrite:  "维护异常单小组",
 	model.PermNcrCauseWrite: "维护鱼骨图原因",
 	model.PermNcrClose:      "结案异常单",
-	// Phase 6 调度（D-26：06-01a only — report/import/sync perms 由各自 owning plan 追加）
+	// Phase 6 调度（D-26：06-01a 落地）
 	model.PermScheduleRead:  "查看定时任务",
 	model.PermScheduleWrite: "维护定时任务",
+	// Phase 6 报告/导入/同步（D-26：06-01b append，router stub 立即引用）
+	model.PermReportRead:     "查看报告",
+	model.PermReportWrite:    "维护报告模板",
+	model.PermReportGenerate: "生成报告",
+	model.PermImportMaterial: "物料 Excel 导入",
+	model.PermSyncRead:       "查看外部集成",
+	model.PermSyncWrite:      "维护外部集成",
 }
 
 // seedProduct 描述一个演示产品型号。

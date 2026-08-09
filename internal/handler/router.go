@@ -334,6 +334,115 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 			middleware.RequirePerm(model.PermNcrRead),
 			api.HandleListDefectCategories,
 		)
+
+		// —— Phase 6 06-01b append（D-27：6 个新路由组，全部挂 JWT + RequirePerm 守门 ——
+		//     T-06-01b-3 mitigation：即使 handler 是 501 stub，路径级 perm 守卫也先拦下非授权请求）——
+
+		// 6a. Report Templates（5 endpoints；PUT 而非 PATCH per checker B1）
+		reportTemplates := v1.Group("/report-templates", middleware.JWT(authSvc))
+		{
+			reportTemplates.GET("",
+				middleware.RequirePerm(model.PermReportRead),
+				api.HandleListReportTemplates)
+			reportTemplates.POST("",
+				middleware.RequirePerm(model.PermReportWrite),
+				api.HandleCreateReportTemplate)
+			reportTemplates.GET("/:id",
+				middleware.RequirePerm(model.PermReportRead),
+				api.HandleGetReportTemplate)
+			reportTemplates.PUT("/:id",
+				middleware.RequirePerm(model.PermReportWrite),
+				api.HandleUpdateReportTemplate)
+			reportTemplates.DELETE("/:id",
+				middleware.RequirePerm(model.PermReportWrite),
+				api.HandleDeleteReportTemplate)
+		}
+
+		// 6b. Reports（4 endpoints；generate / preview / pdf / excel 拆分）
+		reports := v1.Group("/reports", middleware.JWT(authSvc))
+		{
+			reports.POST("/generate",
+				middleware.RequirePerm(model.PermReportGenerate),
+				api.HandleGenerateReport)
+			reports.GET("/:id/preview",
+				middleware.RequirePerm(model.PermReportRead),
+				api.HandleGetReportPreview)
+			reports.GET("/:id/pdf",
+				middleware.RequirePerm(model.PermReportGenerate),
+				api.HandleExportPDF)
+			reports.GET("/:id/excel",
+				middleware.RequirePerm(model.PermReportGenerate),
+				api.HandleExportExcel)
+		}
+
+		// 6c. Schedule Jobs（5 endpoints；SCHED-01..04）
+		scheduleJobs := v1.Group("/schedule/jobs", middleware.JWT(authSvc))
+		{
+			scheduleJobs.GET("",
+				middleware.RequirePerm(model.PermScheduleRead),
+				api.HandleListScheduleJobs)
+			scheduleJobs.GET("/:id",
+				middleware.RequirePerm(model.PermScheduleRead),
+				api.HandleGetScheduleJob)
+			scheduleJobs.PATCH("/:id",
+				middleware.RequirePerm(model.PermScheduleWrite),
+				api.HandleUpdateScheduleJob)
+			scheduleJobs.POST("/:id/trigger",
+				middleware.RequirePerm(model.PermScheduleWrite),
+				api.HandleTriggerScheduleJob)
+			scheduleJobs.GET("/:id/logs",
+				middleware.RequirePerm(model.PermScheduleRead),
+				api.HandleListScheduleLogs)
+		}
+
+		// 6d. Import Materials（4 endpoints；SSE 路由只挂 JWT —— 不挂 RequirePerm 中间件，
+		//     因为 RequestID/buffering middleware 会破坏 SSE 流；token-via-?token= 由 06-03a 在
+		//     handler 内解析 + 校验，本 06-01b stub 不解析 token，仅设 SSE 头后 return）
+		imports := v1.Group("/import/materials", middleware.JWT(authSvc))
+		{
+			imports.POST("",
+				middleware.RequirePerm(model.PermImportMaterial),
+				api.HandleImportMaterials)
+			imports.GET("/:job_id",
+				middleware.RequirePerm(model.PermImportMaterial),
+				api.HandleGetImportJob)
+			imports.GET("/:job_id/stream",
+				api.HandleImportStream) // JWT only，无 RequirePerm（避免 buffering middleware）
+			imports.GET("/:job_id/failures",
+				middleware.RequirePerm(model.PermImportMaterial),
+				api.HandleDownloadImportFailures)
+		}
+
+		// 6e. Sync Configs（5 endpoints；DATA-04/05）
+		syncConfigs := v1.Group("/sync/configs", middleware.JWT(authSvc))
+		{
+			syncConfigs.GET("",
+				middleware.RequirePerm(model.PermSyncRead),
+				api.HandleListSyncConfigs)
+			syncConfigs.POST("",
+				middleware.RequirePerm(model.PermSyncWrite),
+				api.HandleCreateSyncConfig)
+			syncConfigs.PATCH("/:id",
+				middleware.RequirePerm(model.PermSyncWrite),
+				api.HandleUpdateSyncConfig)
+			syncConfigs.DELETE("/:id",
+				middleware.RequirePerm(model.PermSyncWrite),
+				api.HandleDeleteSyncConfig)
+			syncConfigs.POST("/:id/run",
+				middleware.RequirePerm(model.PermSyncWrite),
+				api.HandleRunSync)
+		}
+
+		// 6f. Sync Logs（2 endpoints；list + retry）
+		syncLogs := v1.Group("/sync/logs", middleware.JWT(authSvc))
+		{
+			syncLogs.GET("",
+				middleware.RequirePerm(model.PermSyncRead),
+				api.HandleListSyncLogs)
+			syncLogs.POST("/:id/retry",
+				middleware.RequirePerm(model.PermSyncWrite),
+				api.HandleRetrySyncLog)
+		}
 	}
 
 	// —— 2. /swagger —— OpenAPI UI ——

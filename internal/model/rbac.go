@@ -49,10 +49,20 @@ const (
 	PermNcrCauseWrite = "ncr:cause:write"
 	PermNcrClose      = "ncr:close"
 
-	// Phase 6 报告/调度（D-26）。本 plan（06-01a）只 append 2 个调度权限码；
-	// 报告/导入/同步权限码由各自 owning plan 追加（06-02a/06-03a/06-03b）。
+	// Phase 6 报告/调度（D-26）。06-01a 落地 2 个调度权限码；
+	// 06-01b append 报告/导入/同步权限码（router.go stub 立即引用，避免 owning plan 再回头改 rbac.go）。
 	PermScheduleRead  = "schedule:read"  // 全员：查看定时任务与执行日志
 	PermScheduleWrite = "schedule:write" // admin：启停 / 改 cron / 手动触发（含 audit log）
+
+	// Phase 6 报告（06-01b append；06-02a 实装业务方法时不再回头加 perm 码）
+	PermReportRead     = "report:read"     // 全员：查看报告模板 / 实例 / 预览
+	PermReportWrite    = "report:write"    // admin：维护报告模板
+	PermReportGenerate = "report:generate" // admin+tester：生成报告 + 导出 PDF/Excel
+	// Phase 6 物料 Excel 导入（06-01b append；06-03a 实装）
+	PermImportMaterial = "import:material" // admin+tester：物料 Excel 导入
+	// Phase 6 外部系统集成（06-01b append；06-03b 实装）
+	PermSyncRead  = "sync:read"  // 全员：查看同步配置 + 日志
+	PermSyncWrite = "sync:write" // admin：维护同步配置 + 触发 / 重试
 )
 
 // AllPermCodes 是全量权限码清单，seed 与测试共用同一份真相源。
@@ -99,9 +109,16 @@ var AllPermCodes = []string{
 	PermNcrTeamWrite,
 	PermNcrCauseWrite,
 	PermNcrClose,
-	// Phase 6 调度（D-26：仅 06-01a 拥有的 2 码；报告/导入/同步由后续 plan append）
+	// Phase 6 调度（D-26：06-01a 拥有的 2 码）
 	PermScheduleRead,
 	PermScheduleWrite,
+	// Phase 6 报告/导入/同步（D-26：06-01b append，router stub 立即引用 + seed 时落库）
+	PermReportRead,
+	PermReportWrite,
+	PermReportGenerate,
+	PermImportMaterial,
+	PermSyncRead,
+	PermSyncWrite,
 }
 
 // Permission 是权限码字典表。
@@ -168,6 +185,10 @@ var RolePermissionMatrix = map[Role][]string{
 		PermNcrCauseWrite,
 		// Phase 6 调度：tester 只读（看任务状态 / 执行日志），调度本身是 admin 操作（类比 attachment:gc）
 		PermScheduleRead,
+		// Phase 6 报告/导入：tester 可读报告 + 生成报告 + 物料导入（写模板/删模板仍 admin）
+		PermReportRead,
+		PermReportGenerate,
+		PermImportMaterial,
 	},
 	RoleViewer: {
 		PermUserRead,
@@ -188,5 +209,9 @@ var RolePermissionMatrix = map[Role][]string{
 		PermNcrRead,
 		// Phase 6 调度：viewer 只读（看任务列表与执行日志）
 		PermScheduleRead,
+		// Phase 6 报告：viewer 只读（看模板与生成实例，不能生成/导出）
+		PermReportRead,
+		// Phase 6 同步：viewer 只读（看配置 + 日志）
+		PermSyncRead,
 	},
 }
