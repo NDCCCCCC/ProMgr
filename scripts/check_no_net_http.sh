@@ -16,10 +16,24 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "=== check_no_net_http: internal/service/... 不得 import net/http ==="
-service_with_nethttp="$(go list -deps ./internal/service/... 2>/dev/null | grep -E '^net/http$' || true)"
-if [[ -n "$service_with_nethttp" ]]; then
+
+# Phase 7 07-REVIEW WR-04 fix：分离 go list 失败路径与 grep 命中，fail-closed。
+# 原实现 `$(go list ... 2>/dev/null | grep ... || true)` 会把 go list 自身的失败
+# （编译错、缺 go.mod、cache stale）一并吞掉，导致 service_with_nethttp 为空 →
+# 脚本打印 OK 退出 0。这恰好是 ENG-01 proof-point guard 应该拦截的条件。
+# 现在：go list 失败 → 退出 1 + 打印失败原因；grep 命中 → 退出 1 + 打印违规包；
+# 否则才打印 OK 退出 0。
+list_out="$(go list -deps ./internal/service/... 2>&1)" || {
+    echo "VIOLATION: go list 失败，无法验证 internal/service/... 的依赖图："
+    echo "$list_out"
+    echo ""
+    echo "修复：先解决上述 go list 错误（编译错 / 缺 go.mod / stale cache），再重跑本守卫。"
+    echo "      guard 设计为 fail-closed：无法验证时一律拒绝，避免静默放过真实 net/http 引入。"
+    exit 1
+}
+if echo "$list_out" | grep -Eq '^net/http$'; then
     echo "VIOLATION: internal/service/... 引用了被禁止的包："
-    echo "$service_with_nethttp"
+    echo "$list_out" | grep -E '^net/http$'
     echo ""
     echo "修复：service 层应只通过 handler 注入 actor ctx，不感知 HTTP transport。"
     exit 1
