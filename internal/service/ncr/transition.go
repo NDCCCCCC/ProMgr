@@ -52,62 +52,50 @@ func IsAllowedTransition(from, to model.NcrStatus) bool {
 // TransitionStatus 推进 NCR 状态。admin only（路径级 + service 二次校验）。
 //
 //	D-08：手动覆盖 / 反向流转需填 reason，写入 ncr_steps audit 行。
+//	事务体用 GORM db.Transaction（自动 commit/rollback/recover）。
 func (s *Service) TransitionStatus(ctx context.Context, a actor.Actor, ncrID uint, to model.NcrStatus, reason string) (*model.Ncr, error) {
-	if !a.HasPerm(model.PermNcrApprove) {
+	if !a.HasPerm(model.PermNcrApprove) || !a.IsAdmin() {
 		return nil, service.ErrForbidden
 	}
-	if !a.IsAdmin() {
-		return nil, service.ErrForbidden
-	}
-
-	tx := s.DB.WithContext(ctx).Begin()
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-			panic(r)
-		}
-	}()
 
 	var ncr model.Ncr
-	if err := tx.First(&ncr, ncrID).Error; err != nil {
-		tx.Rollback()
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, service.ErrNcrNotFound
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.First(&ncr, ncrID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return service.ErrNcrNotFound
+			}
+			return fmt.Errorf("lookup ncr: %w", err)
 		}
-		return nil, fmt.Errorf("lookup ncr: %w", err)
-	}
-	from := ncr.Status
-	if !IsAllowedTransition(from, to) {
-		tx.Rollback()
-		return nil, service.ErrNcrInvalidStatus
-	}
+		from := ncr.Status
+		if !IsAllowedTransition(from, to) {
+			return service.ErrNcrInvalidStatus
+		}
 
-	ncr.Status = to
-	if err := tx.Save(&ncr).Error; err != nil {
-		tx.Rollback()
-		return nil, fmt.Errorf("save ncr status: %w", err)
-	}
+		ncr.Status = to
+		if err := tx.Save(&ncr).Error; err != nil {
+			return fmt.Errorf("save ncr status: %w", err)
+		}
 
-	now := time.Now()
-	ownerID := a.UserID
-	stepKey := model.NcrStepKeyAudit(string(to))
-	content := fmt.Sprintf("[AUDIT] status: %s -> %s by %s at %s", from, to, a.Username, now.Format(time.RFC3339))
-	if reason != "" {
-		content += " | reason: " + reason
-	}
-	step := model.NcrStep{
-		NcrID:   ncrID,
-		Step:    stepKey,
-		Content: content,
-		OwnerID: &ownerID,
-	}
-	if err := tx.Create(&step).Error; err != nil {
-		tx.Rollback()
-		return nil, fmt.Errorf("create audit step: %w", err)
-	}
-
-	if err := tx.Commit().Error; err != nil {
-		return nil, fmt.Errorf("commit transition: %w", err)
+		now := time.Now()
+		ownerID := a.UserID
+		stepKey := model.NcrStepKeyAudit(string(to))
+		content := fmt.Sprintf("[AUDIT] status: %s -> %s by %s at %s", from, to, a.Username, now.Format(time.RFC3339))
+		if reason != "" {
+			content += " | reason: " + reason
+		}
+		step := model.NcrStep{
+			NcrID:   ncrID,
+			Step:    stepKey,
+			Content: content,
+			OwnerID: &ownerID,
+		}
+		if err := tx.Create(&step).Error; err != nil {
+			return fmt.Errorf("create audit step: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return &ncr, nil
 }

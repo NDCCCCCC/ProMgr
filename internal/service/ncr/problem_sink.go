@@ -34,20 +34,17 @@ func (s *Service) SinkToLibrary(ctx context.Context, a actor.Actor, ncrID uint) 
 	if !a.HasPerm(model.PermNcrClose) {
 		return nil, service.ErrForbidden
 	}
-	tx := s.DB.WithContext(ctx).Begin()
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-			panic(r)
+	var entry *model.ProblemLibrary
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		e, err := s.sinkToLibraryInTx(ctx, tx, ncrID)
+		if err != nil {
+			return err
 		}
-	}()
-	entry, err := s.sinkToLibraryInTx(ctx, tx, ncrID)
+		entry = e
+		return nil
+	})
 	if err != nil {
-		tx.Rollback()
 		return nil, err
-	}
-	if err := tx.Commit().Error; err != nil {
-		return nil, fmt.Errorf("commit sink: %w", err)
 	}
 	return entry, nil
 }

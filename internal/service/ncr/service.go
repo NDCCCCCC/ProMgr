@@ -28,12 +28,12 @@ func NewService(db *gorm.DB) *Service { return &Service{DB: db} }
 
 // CreateFromRecordInput 是 CreateFromRecord 的入参（手动补字段）。
 type CreateFromRecordInput struct {
-	Title         string
-	Description   string
-	OwnerID       *uint
-	ReportedByID  *uint
-	DueAt         *time.Time
-	Severity      *model.NcrSeverity
+	Title        string
+	Description  string
+	OwnerID      *uint
+	ReportedByID *uint
+	DueAt        *time.Time
+	Severity     *model.NcrSeverity
 }
 
 // UpdateInput 是 Update 的入参（指针字段 partial update）。
@@ -63,15 +63,15 @@ type ListFilter struct {
 // 计算注入，禁止前端重算 ownership。
 type NcrDetail struct {
 	*model.Ncr
-	Causes              []model.NcrCause      `json:"causes"`
-	TeamMembers         []model.NcrTeamMember `json:"team_members"`
-	IcaScopes           []model.NcrIcaScope   `json:"ica_scopes"`
-	Steps               []model.NcrStep       `json:"steps"`
-	VerificationRecord  *model.TestRecord     `json:"verification_record,omitempty"`
-	AvailableTransitions []model.NcrStatus    `json:"available_transitions"`
-	CompletedSteps      []model.DStep         `json:"completed_steps"`
-	IsTeamMember        bool                  `json:"is_team_member"`
-	IsReporter          bool                  `json:"is_reporter"`
+	Causes               []model.NcrCause      `json:"causes"`
+	TeamMembers          []model.NcrTeamMember `json:"team_members"`
+	IcaScopes            []model.NcrIcaScope   `json:"ica_scopes"`
+	Steps                []model.NcrStep       `json:"steps"`
+	VerificationRecord   *model.TestRecord     `json:"verification_record,omitempty"`
+	AvailableTransitions []model.NcrStatus     `json:"available_transitions"`
+	CompletedSteps       []model.DStep         `json:"completed_steps"`
+	IsTeamMember         bool                  `json:"is_team_member"`
+	IsReporter           bool                  `json:"is_reporter"`
 }
 
 // HandoffContext 是 Fix 2.2 GET /test-record-items/:id 的 11 字段预填上下文。
@@ -89,16 +89,22 @@ type HandoffContext struct {
 	SampleNo      string   `json:"sample_no"`
 }
 
-// GenerateCode 生成 NCR-YYYYMMDD-NNN（按当日序号原子递增，跨日重置）。
+// GenerateCode 生成 NCR-YYYYMMDD-NNN（按当日序号递增，跨日重置）。
 //
-// 简化锁：SQLite WAL 单 writer + UNIQUE INDEX idx_ncr_code 兜底；如重号 INSERT 触发冲突，
-// 捕 UniqueConstraintError 后重试一次（O(1) 实战足够）。
+// 简化锁：SQLite WAL 单 writer + UNIQUE INDEX idx_ncr_code 兜底；并发 INSERT 触发 UNIQUE
+// 冲突时由 CreateFromRecord 重试一次（见 CR-07）。Count+1 本身是 TOCTOU，靠 UNIQUE + 重试兜底。
 func (s *Service) GenerateCode(ctx context.Context, day time.Time) (string, error) {
+	return s.generateCode(ctx, s.DB, day)
+}
+
+// generateCode 是 GenerateCode 的事务内版本：接收 db（tx 或 s.DB），让 CreateFromRecord
+// 能在事务视图内 Count，保证读一致性。
+func (s *Service) generateCode(ctx context.Context, db *gorm.DB, day time.Time) (string, error) {
 	dayStr := day.Format("20060102")
 	prefix := "NCR-" + dayStr + "-"
 
 	var count int64
-	if err := s.DB.WithContext(ctx).Model(&model.Ncr{}).
+	if err := db.WithContext(ctx).Model(&model.Ncr{}).
 		Where("code LIKE ?", prefix+"%").
 		Count(&count).Error; err != nil {
 		return "", fmt.Errorf("count ncr codes: %w", err)
@@ -109,7 +115,8 @@ func (s *Service) GenerateCode(ctx context.Context, day time.Time) (string, erro
 // CreateFromRecord 从 NG 检验项一键创建 NCR，自动携带 5 项。
 //
 // D-03 自动携带：batch_id / task_id / record_id / defect_code / severity（不可改）。
-// D-22 / D-26 service 校验 + actor 上下文。
+// D-22 / D-26 service 校验 + actor 上下文。事务体用 GORM db.Transaction（自动
+// commit/rollback/recover），替代手写 Begin/Rollback/Commit。
 func (s *Service) CreateFromRecord(ctx context.Context, a actor.Actor, recordID, itemID uint, in CreateFromRecordInput) (*model.Ncr, error) {
 	if !a.HasPerm(model.PermNcrWrite) {
 		return nil, service.ErrForbidden
@@ -118,112 +125,96 @@ func (s *Service) CreateFromRecord(ctx context.Context, a actor.Actor, recordID,
 		return nil, service.Validation(map[string]string{"title": "required"})
 	}
 
-	tx := s.DB.WithContext(ctx).Begin()
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-			panic(r)
-		}
-	}()
-
-	var item model.TestRecordItem
-	if err := tx.First(&item, itemID).Error; err != nil {
-		tx.Rollback()
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, service.ErrNotFound
-		}
-		return nil, fmt.Errorf("lookup test record item: %w", err)
-	}
-	if item.RecordID != recordID {
-		tx.Rollback()
-		return nil, service.Validation(map[string]string{"record_id": "与 item 不匹配"})
-	}
-
-	var record model.TestRecord
-	if err := tx.First(&record, recordID).Error; err != nil {
-		tx.Rollback()
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, service.ErrNotFound
-		}
-		return nil, fmt.Errorf("lookup test record: %w", err)
-	}
-
-	var batch model.Batch
-	if err := tx.First(&batch, record.BatchID).Error; err != nil {
-		tx.Rollback()
-		return nil, fmt.Errorf("lookup batch: %w", err)
-	}
-	var task model.TestTask
-	if err := tx.First(&task, record.TaskID).Error; err != nil {
-		tx.Rollback()
-		return nil, fmt.Errorf("lookup task: %w", err)
-	}
-
-	severity := model.NcrSeverityMajor
-	if in.Severity != nil && *in.Severity != "" {
-		severity = *in.Severity
-	} else if item.Judgement == model.JudgementNG {
-		severity = model.NcrSeverityMajor
-	} else {
-		severity = model.NcrSeverityMinor
-	}
-
-	ownerID := a.UserID
-	if in.OwnerID != nil && *in.OwnerID != 0 {
-		ownerID = *in.OwnerID
-	}
-	reporterID := a.UserID
-	if in.ReportedByID != nil && *in.ReportedByID != 0 {
-		reporterID = *in.ReportedByID
-	}
-
-	batchID := batch.ID
-	taskID := task.ID
-	recID := record.ID
 	ncr := model.Ncr{
-		Title:        in.Title,
-		Description:  in.Description,
-		Status:       model.NcrStatusOpen,
-		Severity:     severity,
-		Disposition:  model.NcrDispositionUndecided,
-		BatchID:      &batchID,
-		TaskID:       &taskID,
-		RecordID:     &recID,
-		DefectCode:   item.DefectCode,
-		OwnerID:      &ownerID,
-		ReportedByID: &reporterID,
-		DueAt:        in.DueAt,
+		Title:       in.Title,
+		Description: in.Description,
+		Status:      model.NcrStatusOpen,
+		Disposition: model.NcrDispositionUndecided,
+		DueAt:       in.DueAt,
 	}
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var item model.TestRecordItem
+		if err := tx.First(&item, itemID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return service.ErrNotFound
+			}
+			return fmt.Errorf("lookup test record item: %w", err)
+		}
+		if item.RecordID != recordID {
+			return service.Validation(map[string]string{"record_id": "与 item 不匹配"})
+		}
 
-	// GenerateCode is Count+1; a concurrent insert can still trip the UNIQUE
-	// index idx_ncr_code. GenerateCode's doc promised one retry (Phase 5
-	// code-review CR-07) — implement it: regenerate + retry once on a UNIQUE
-	// conflict. One retry is O(1) and sufficient on SQLite WAL (single writer);
-	// it also future-proofs the MySQL/cron path.
-	var createErr error
-	for attempt := 0; attempt < 2; attempt++ {
-		code, gErr := s.GenerateCode(ctx, time.Now())
-		if gErr != nil {
-			tx.Rollback()
-			return nil, gErr
+		var record model.TestRecord
+		if err := tx.First(&record, recordID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return service.ErrNotFound
+			}
+			return fmt.Errorf("lookup test record: %w", err)
 		}
-		ncr.Code = code
-		createErr = tx.Create(&ncr).Error
-		if createErr == nil {
-			break
+
+		var batch model.Batch
+		if err := tx.First(&batch, record.BatchID).Error; err != nil {
+			return fmt.Errorf("lookup batch: %w", err)
 		}
-		if errors.Is(createErr, gorm.ErrDuplicatedKey) || strings.Contains(createErr.Error(), "UNIQUE") {
-			continue
+		var task model.TestTask
+		if err := tx.First(&task, record.TaskID).Error; err != nil {
+			return fmt.Errorf("lookup task: %w", err)
 		}
-		tx.Rollback()
-		return nil, fmt.Errorf("create ncr: %w", createErr)
-	}
-	if createErr != nil {
-		tx.Rollback()
-		return nil, fmt.Errorf("create ncr (code conflict, retry exhausted): %w", createErr)
-	}
-	if err := tx.Commit().Error; err != nil {
-		return nil, fmt.Errorf("commit ncr: %w", err)
+
+		severity := model.NcrSeverityMajor
+		if in.Severity != nil && *in.Severity != "" {
+			severity = *in.Severity
+		} else if item.Judgement != model.JudgementNG {
+			severity = model.NcrSeverityMinor
+		}
+
+		ownerID := a.UserID
+		if in.OwnerID != nil && *in.OwnerID != 0 {
+			ownerID = *in.OwnerID
+		}
+		reporterID := a.UserID
+		if in.ReportedByID != nil && *in.ReportedByID != 0 {
+			reporterID = *in.ReportedByID
+		}
+
+		batchID := batch.ID
+		taskID := task.ID
+		recID := record.ID
+		ncr.Severity = severity
+		ncr.BatchID = &batchID
+		ncr.TaskID = &taskID
+		ncr.RecordID = &recID
+		ncr.DefectCode = item.DefectCode
+		ncr.OwnerID = &ownerID
+		ncr.ReportedByID = &reporterID
+
+		// GenerateCode is Count+1; a concurrent insert can still trip the UNIQUE
+		// index idx_ncr_code (CR-07): regenerate + retry once on a UNIQUE conflict.
+		// One retry is O(1) and sufficient on SQLite WAL (single writer); it also
+		// future-proofs the MySQL/cron path.
+		var createErr error
+		for attempt := 0; attempt < 2; attempt++ {
+			code, gErr := s.generateCode(ctx, tx, time.Now())
+			if gErr != nil {
+				return gErr
+			}
+			ncr.Code = code
+			createErr = tx.Create(&ncr).Error
+			if createErr == nil {
+				break
+			}
+			if errors.Is(createErr, gorm.ErrDuplicatedKey) || strings.Contains(createErr.Error(), "UNIQUE") {
+				continue
+			}
+			return fmt.Errorf("create ncr: %w", createErr)
+		}
+		if createErr != nil {
+			return fmt.Errorf("create ncr (code conflict, retry exhausted): %w", createErr)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return &ncr, nil
 }
@@ -288,16 +279,16 @@ func (s *Service) GetDetail(ctx context.Context, a actor.Actor, ncrID uint) (*Nc
 	}
 
 	return &NcrDetail{
-		Ncr:                 &ncr,
-		Causes:              causes,
-		TeamMembers:         team,
-		IcaScopes:           scopes,
-		Steps:               steps,
-		VerificationRecord:  verification,
+		Ncr:                  &ncr,
+		Causes:               causes,
+		TeamMembers:          team,
+		IcaScopes:            scopes,
+		Steps:                steps,
+		VerificationRecord:   verification,
 		AvailableTransitions: available,
-		CompletedSteps:      completed,
-		IsTeamMember:        isTeam,
-		IsReporter:          isReporter,
+		CompletedSteps:       completed,
+		IsTeamMember:         isTeam,
+		IsReporter:           isReporter,
 	}, nil
 }
 
@@ -343,23 +334,16 @@ func (s *Service) Update(ctx context.Context, a actor.Actor, ncrID uint, in Upda
 	if !a.HasPerm(model.PermNcrWrite) {
 		return nil, service.ErrForbidden
 	}
+	// D-26 ownership 复用 assertCanMutate（与 9 个子资源写方法同一真相源，避免逻辑漂移）。
+	if err := s.assertCanMutate(ctx, a, ncrID); err != nil {
+		return nil, err
+	}
 	var ncr model.Ncr
 	if err := s.DB.WithContext(ctx).First(&ncr, ncrID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, service.ErrNcrNotFound
 		}
 		return nil, fmt.Errorf("lookup ncr: %w", err)
-	}
-	if !a.IsAdmin() {
-		isTeam, err := IsTeamMember(ctx, s.DB, a, ncrID)
-		if err != nil {
-			return nil, err
-		}
-		reporter := (ncr.ReportedByID != nil && *ncr.ReportedByID == a.UserID) ||
-			(ncr.OwnerID != nil && *ncr.OwnerID == a.UserID)
-		if !isTeam && !reporter {
-			return nil, service.ErrForbidden
-		}
 	}
 	if in.Title != nil {
 		ncr.Title = *in.Title
@@ -389,6 +373,7 @@ func (s *Service) Update(ctx context.Context, a actor.Actor, ncrID uint, in Upda
 }
 
 // Close D8 结案：写 closed_at + status=closed + 调 SinkToLibrary；sink 失败整体回滚。
+// 事务体用 GORM db.Transaction（WR-03：sink 在同一事务，失败回滚 close）。
 func (s *Service) Close(ctx context.Context, a actor.Actor, ncrID uint, conclusion string) (*model.Ncr, error) {
 	if !a.HasPerm(model.PermNcrClose) {
 		return nil, service.ErrForbidden
@@ -397,65 +382,51 @@ func (s *Service) Close(ctx context.Context, a actor.Actor, ncrID uint, conclusi
 		return nil, service.Validation(map[string]string{"conclusion": "required"})
 	}
 
-	tx := s.DB.WithContext(ctx).Begin()
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-			panic(r)
-		}
-	}()
-
 	var ncr model.Ncr
-	if err := tx.First(&ncr, ncrID).Error; err != nil {
-		tx.Rollback()
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, service.ErrNcrNotFound
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.First(&ncr, ncrID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return service.ErrNcrNotFound
+			}
+			return fmt.Errorf("lookup ncr: %w", err)
 		}
-		return nil, fmt.Errorf("lookup ncr: %w", err)
-	}
 
-	now := time.Now()
-	ncr.Status = model.NcrStatusClosed
-	ncr.ClosedAt = &now
-	if err := tx.Save(&ncr).Error; err != nil {
-		tx.Rollback()
-		return nil, fmt.Errorf("save ncr closed: %w", err)
-	}
-
-	// D8 step 写 conclusion
-	var d8 model.NcrStep
-	err := tx.Where("ncr_id = ? AND step = ?", ncrID, model.DStepD8).First(&d8).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		d8 = model.NcrStep{NcrID: ncrID, Step: model.DStepD8, Conclusion: conclusion, CompletedAt: &now}
-		if err := tx.Create(&d8).Error; err != nil {
-			tx.Rollback()
-			return nil, fmt.Errorf("create d8 step: %w", err)
+		now := time.Now()
+		ncr.Status = model.NcrStatusClosed
+		ncr.ClosedAt = &now
+		if err := tx.Save(&ncr).Error; err != nil {
+			return fmt.Errorf("save ncr closed: %w", err)
 		}
-	} else if err != nil {
-		tx.Rollback()
-		return nil, fmt.Errorf("lookup d8 step: %w", err)
-	} else {
-		d8.Conclusion = conclusion
-		d8.CompletedAt = &now
-		if err := tx.Save(&d8).Error; err != nil {
-			tx.Rollback()
-			return nil, fmt.Errorf("save d8 step: %w", err)
-		}
-	}
 
-	// Sink to library INSIDE the close tx (Phase 5 code-review WR-03): if the
-	// sink fails (e.g. missing root cause / ICA scope) the whole close rolls
-	// back, so the system can never end up "closed but unsunk". sinkToLibraryInTx
-	// is idempotent (re-close re-returns the existing row).
-	if _, err := s.sinkToLibraryInTx(ctx, tx, ncrID); err != nil {
-		tx.Rollback()
+		// D8 step 写 conclusion
+		var d8 model.NcrStep
+		err := tx.Where("ncr_id = ? AND step = ?", ncrID, model.DStepD8).First(&d8).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			d8 = model.NcrStep{NcrID: ncrID, Step: model.DStepD8, Conclusion: conclusion, CompletedAt: &now}
+			if err := tx.Create(&d8).Error; err != nil {
+				return fmt.Errorf("create d8 step: %w", err)
+			}
+		case err != nil:
+			return fmt.Errorf("lookup d8 step: %w", err)
+		default:
+			d8.Conclusion = conclusion
+			d8.CompletedAt = &now
+			if err := tx.Save(&d8).Error; err != nil {
+				return fmt.Errorf("save d8 step: %w", err)
+			}
+		}
+
+		// Sink INSIDE the close tx (WR-03): sink 失败则整个 close 回滚，系统永不
+		// 出现 "closed but unsunk"。sinkToLibraryInTx 幂等（re-close 返已有行）。
+		if _, err := s.sinkToLibraryInTx(ctx, tx, ncrID); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
-
-	if err := tx.Commit().Error; err != nil {
-		return nil, fmt.Errorf("commit close: %w", err)
-	}
-
 	return &ncr, nil
 }
 
@@ -570,75 +541,64 @@ func (s *Service) SaveStep(ctx context.Context, a actor.Actor, ncrID uint, step,
 		return nil, err
 	}
 
-	tx := s.DB.WithContext(ctx).Begin()
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-			panic(r)
-		}
-	}()
-
 	var existing model.NcrStep
-	err := tx.Where("ncr_id = ? AND step = ?", ncrID, stepKey).First(&existing).Error
-	var ownerID *uint
-	if a.UserID != 0 {
-		oid := a.UserID
-		ownerID = &oid
-	}
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		err := tx.Where("ncr_id = ? AND step = ?", ncrID, stepKey).First(&existing).Error
+		var ownerID *uint
+		if a.UserID != 0 {
+			oid := a.UserID
+			ownerID = &oid
+		}
 
-	switch {
-	case errors.Is(err, gorm.ErrRecordNotFound):
-		existing = model.NcrStep{
-			NcrID: ncrID, Step: stepKey, Content: content, Conclusion: conclusion,
-			OwnerID: ownerID, DueAt: dueAt,
-		}
-		if err := tx.Create(&existing).Error; err != nil {
-			tx.Rollback()
-			return nil, fmt.Errorf("create step: %w", err)
-		}
-	case err != nil:
-		tx.Rollback()
-		return nil, fmt.Errorf("lookup step: %w", err)
-	default:
-		existing.Content = content
-		existing.Conclusion = conclusion
-		existing.DueAt = dueAt
-		if ownerID != nil {
-			existing.OwnerID = ownerID
-		}
-		if err := tx.Save(&existing).Error; err != nil {
-			tx.Rollback()
-			return nil, fmt.Errorf("save step: %w", err)
-		}
-	}
-
-	// Mark complete only when content is non-empty AND required-field validation
-	// passes. Validators read within the same tx so they see the latest state.
-	if content != "" {
-		var ncr model.Ncr
-		if err := tx.First(&ncr, ncrID).Error; err != nil {
-			tx.Rollback()
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return nil, service.ErrNcrNotFound
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			existing = model.NcrStep{
+				NcrID: ncrID, Step: stepKey, Content: content, Conclusion: conclusion,
+				OwnerID: ownerID, DueAt: dueAt,
 			}
-			return nil, fmt.Errorf("lookup ncr: %w", err)
-		}
-		if req, ok := RequiredFields[stepKey]; ok {
-			if vErr := req.Validate(ctx, tx, &ncr); vErr != nil {
-				tx.Rollback()
-				return nil, vErr
+			if err := tx.Create(&existing).Error; err != nil {
+				return fmt.Errorf("create step: %w", err)
+			}
+		case err != nil:
+			return fmt.Errorf("lookup step: %w", err)
+		default:
+			existing.Content = content
+			existing.Conclusion = conclusion
+			existing.DueAt = dueAt
+			if ownerID != nil {
+				existing.OwnerID = ownerID
+			}
+			if err := tx.Save(&existing).Error; err != nil {
+				return fmt.Errorf("save step: %w", err)
 			}
 		}
-		now := time.Now()
-		existing.CompletedAt = &now
-		if err := tx.Save(&existing).Error; err != nil {
-			tx.Rollback()
-			return nil, fmt.Errorf("save step completed_at: %w", err)
-		}
-	}
 
-	if err := tx.Commit().Error; err != nil {
-		return nil, fmt.Errorf("commit step: %w", err)
+		// Mark complete only when content is non-empty AND required-field validation
+		// passes. Validators read within the same tx so they see the latest state;
+		// a validation failure returns err → GORM auto-rolls the whole tx back.
+		if content != "" {
+			var ncr model.Ncr
+			if err := tx.First(&ncr, ncrID).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					return service.ErrNcrNotFound
+				}
+				return fmt.Errorf("lookup ncr: %w", err)
+			}
+			if req, ok := RequiredFields[stepKey]; ok {
+				if vErr := req.Validate(ctx, tx, &ncr); vErr != nil {
+					return vErr
+				}
+			}
+			now := time.Now()
+			existing.CompletedAt = &now
+			if err := tx.Save(&existing).Error; err != nil {
+				return fmt.Errorf("save step completed_at: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return &existing, nil
 }
