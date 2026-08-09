@@ -6,6 +6,9 @@ wave: 1
 depends_on: [06-01a]
 files_modified:
   - internal/handler/schedule.go
+  - internal/handler/report.go
+  - internal/handler/import.go
+  - internal/handler/sync.go
   - internal/handler/api.go
   - internal/handler/router.go
   - cmd/server/main.go
@@ -96,7 +99,7 @@ The Q5 checkpoint pauses here to confirm auto-report cadence before frontend is 
 <tasks>
 <task type="auto">
   <name>Task 1: Append API struct + NewAPI + main.go + router.go cross-cutting wiring with schedule handler</name>
-  <files>internal/handler/api.go, internal/handler/router.go, internal/handler/schedule.go, cmd/server/main.go</files>
+  <files>internal/handler/api.go, internal/handler/router.go, internal/handler/schedule.go, internal/handler/report.go, internal/handler/import.go, internal/handler/sync.go, cmd/server/main.go</files>
 <read_first>internal/handler/api.go (lines 30-76 — current API struct + NewAPI signature); internal/handler/router.go (lines 240-324 — NCR group shape to mirror); internal/handler/ncr.go (lines 200-239 — writeNcrError sentinel switch pattern); cmd/server/main.go (lines 86-118 — service construction block); internal/service/schedule/dispatcher.go (after 06-01a creation — NewDispatcher signature); .planning/phases/06-report-sched/06-PATTERNS.md §Append-Only Service Construction; .planning/phases/06-report-sched/06-PATTERNS.md §Route Registration Append-Only</read_first>
 <action>Append to internal/handler/api.go (D-27 — never reorder): add 7 fields at the end of API struct — ScheduleJob *schedule.Service, ReportTemplate *report.Service, ReportInstance *report.Service, ImportJob *importSvc.Service, SyncConfig *sync.Service, ImportHub *importSvc.Hub, Dispatcher *schedule.Dispatcher. Extend NewAPI signature with 7 params at the end; place the call site accordingly.
 
@@ -114,7 +117,11 @@ Append to internal/handler/router.go (D-27 — append BEFORE the closing brace o
 - /sync/logs group (2 endpoints):
   GET "", POST "/:id/retry" (PermSyncRead/PermSyncWrite)
 
-For routes whose handlers don't exist yet (report/import/sync), point them at placeholder handler functions in their respective handler files. Handler implementation lands in 06-02a (report), 06-03a (import), 06-03b (sync).
+Create stub handler files so all router-referenced symbols compile in 06-01b (T-06-01b-3 mitigation — stubs return HTTP 501, owning plans overwrite with real implementations):
+- internal/handler/report.go: stub methods on *API — HandleListReportTemplates, HandleCreateReportTemplate, HandleUpdateReportTemplate, HandleDeleteReportTemplate, HandleGenerateReport, HandlePreviewReport, HandleExportReportPDF, HandleExportReportExcel. Overwritten by 06-02a.
+- internal/handler/import.go: stub methods — HandleStartImport, HandleImportStream (must set Content-Type: text/event-stream + WriteHeader(200) then return; SSE impl in 06-03a), HandleDownloadImportFailures. Overwritten by 06-03a.
+- internal/handler/sync.go: stub methods — HandleListSyncConfigs, HandleCreateSyncConfig, HandleUpdateSyncConfig, HandleDeleteSyncConfig, HandleRunSync, HandleListSyncLogs, HandleRetrySyncLog. Overwritten by 06-03b.
+Each stub body: `c.JSON(http.StatusNotImplemented, handler.Envelope{Code: <placeholder>, Message: "not implemented — pending <owning-plan>"})`. This keeps `go build ./...` green at end of 06-01b (Task 1 verify); owning plans replace these files with real implementations.
 
 Append to cmd/server/main.go (D-27 — never reorder, place AFTER ncrSvc construction):
 - Construct: reportTemplateSvc := report.NewService(gdb); reportInstanceSvc := report.NewService(gdb); scheduleSvc := schedule.NewService(gdb); importSvcSvc := importSvc.NewService(gdb); syncSvc := sync.NewService(gdb); importHub := importSvc.NewHub(); dispatcher := schedule.NewDispatcher(gdb, nil)  // ReportGenerator nil here; 06-02a registers concrete impl via dispatcher.SetReportGenerator(reportAdapter)

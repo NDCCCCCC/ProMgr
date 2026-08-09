@@ -93,10 +93,20 @@ Wave 1 slice A. Existing ScheduleJob and ScheduleLog GORM models are reused; do 
 @internal/db/seed.go
 </context>
 <tasks>
+
 <task type="auto">
   <name>Task 1: Implement scheduler service, built-ins, sentinels, RBAC, and ReportGenerator interface</name>
   <files>internal/service/schedule/dispatcher.go, internal/service/schedule/jobs.go, internal/service/schedule/jobs/attachment_gc.go, internal/service/schedule/jobs/overdue_task_reminder.go, internal/service/schedule/jobs/auto_report.go, internal/service/schedule/instance.go, internal/service/schedule/errors.go, internal/model/rbac.go, internal/service/errors.go, internal/db/seed.go</files>
-<read_first>internal/model/schedule.go (lines 1-56 — cron architecture comment); internal/model/rbac.go (lines 6-181 — append-only perm/RBAC pattern); internal/service/attachment/gc.go (lines 1-80 — RunGC signature); internal/service/ncr/errors.go (lines 1-36 — re-export sentinel pattern); internal/service/errors.go (lines 14-100 — sentinel registry append-only); internal/db/seed.go (lines 1-120 — append-only seed pattern); .planning/phases/06-report-sched/06-RESEARCH.md §Patterns 5 and 7 lines 827-1214</read_first>
+<read_first>internal/model/schedule.go (lines 1-56 — cron architecture comment); internal/model/rbac.go (lines 6-181 — append-only perm/RBAC pattern); internal/service/attachment/gc.go (lines 1-80 — RunGC signature); internal/service/ncr/errors.go (lines 1-36 — re-export sentinel pattern); internal/service/errors.go (lines 14-100 — sentinel registry append-only); internal/db/seed.go (lines 1-120 — append-only seed pattern); .planning/phases/06-report-sched/06-RESEARCH.md §Patterns 5 and 7 lines 827-1214
+
+**New files this task creates (referenced by Task 2 and downstream plans):**
+- internal/service/schedule/dispatcher.go
+- internal/service/schedule/jobs.go
+- internal/service/schedule/jobs/attachment_gc.go
+- internal/service/schedule/jobs/overdue_task_reminder.go
+- internal/service/schedule/jobs/auto_report.go
+- internal/service/schedule/instance.go
+- internal/service/schedule/errors.go</read_first>
 <action>Create new files: internal/service/schedule/dispatcher.go (DB-scan dispatcher with robfig/cron @every 1m + bounded worker pool + atomic next_run_at claim), internal/service/schedule/jobs.go (JobHandler registry), internal/service/schedule/jobs/attachment_gc.go (wraps attachment.RunGC), internal/service/schedule/jobs/overdue_task_reminder.go (TestTask deadline scan), internal/service/schedule/jobs/auto_report.go (ReportGenerator interface + AutoReportCompletedBatch handler that delegates to the interface; no direct import of report package), internal/service/schedule/instance.go (ListJobs/ListLogs CRUD), internal/service/schedule/errors.go (re-export sentinels 10070-10074).
 
 Dispatcher signature must accept an injected ReportGenerator:
@@ -110,7 +120,7 @@ Append (NEVER renumber): SCHED sentinel codes 10070-10074 to internal/service/er
 </task>
 <task type="auto">
   <name>Task 2: Add service-layer tests for cron scan, manual trigger, built-ins, and interface injection</name>
-<files>internal/service/schedule/dispatcher_test.go, internal/service/schedule/instance_test.go, internal/service/schedule/jobs/auto_report_test.go</files>
+  <files>internal/service/schedule/dispatcher_test.go, internal/service/schedule/instance_test.go, internal/service/schedule/jobs/auto_report_test.go</files>
 <read_first>internal/service/attachment/gc.go (RunGC return signature); internal/service/schedule/dispatcher.go (after Task 1 creation); internal/service/schedule/jobs/auto_report.go (after Task 1 creation); internal/service/ncr/service_test.go (test patterns for service-layer unit tests); .planning/phases/06-report-sched/06-VALIDATION.md §Per-Task Verification Map (SCHED-01..04)</read_first>
 <action>Create 3 test files using go test (built-in) with sqlite in-memory via glebarez/sqlite. Tests: TestListJobs (SCHED-01 — ListJobs returns enabled/disabled, cron_spec, last_run_at, next_run_at); TestTriggerManual (SCHED-02 — manual trigger creates ScheduleLog with correct result/message); TestDispatch_WritesLog (SCHED-03 — due-row dispatch writes start/end/status/message log; uses stub JobHandler to avoid real side effects); TestBuiltinJobs (SCHED-04 — all 3 handlers present in registry and invocable); TestReportGeneratorInterface (AutoReport handler delegates to injected mock interface; verifies NO direct import of report package — use a stub ReportGenerator impl).</action>
 <verify><automated>go test ./internal/service/schedule/... -v && bash scripts/check_layering.sh && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build ./...</automated></verify>

@@ -66,7 +66,6 @@
 | `web/src/components/import/ImportFailureDownloader.vue` (NEW) | link to attachment download | request-response | `web/src/components/attachment/previewers/GenericDownloadFallback.vue` | role-match |
 | `web/src/router/index.ts` (MOD) | append 6 routes | n/a | current append | exact |
 | `web/src/views/LayoutView.vue` (MOD) | append 4 nav items | n/a | current append | exact |
-| `web/src/styles/report.css` (NEW) | scoped CSS for report view | n/a | `web/src/views/MaterialListView.vue` scoped style + `_tokens.css` | role-match |
 
 ## Pattern Assignments
 
@@ -1421,30 +1420,6 @@ const menus = [
 { path: '/schedule', title: '定时任务', icon: 'Timer', perm: 'schedule:read' },
 { path: '/sync/configs', title: '外部集成', icon: 'Connection', perm: 'sync:read' },
 ```
-
-### `web/src/styles/report.css` (NEW — scoped styles for report views)
-
-**Analog:** scoped styles in `web/src/views/MaterialListView.vue` + `_tokens.css` tokens
-
-**Only new style needed** — RPT-03 PDF iframe height:
-```css
-/* Report-specific scoped styles */
-.report-generate {
-  padding: 16px;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 16px;
-  height: 100%;
-}
-.report-generate .preview-frame {
-  width: 100%;
-  min-height: 600px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--border-radius);
-}
-```
-
-**NO new tokens** — reuses `_tokens.css` `var(--hairline)`, `var(--border-radius)`, `var(--copper-500)`.
 
 ## Shared Patterns
 
