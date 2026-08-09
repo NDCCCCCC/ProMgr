@@ -36,11 +36,18 @@ const StaleThreshold = 7 * 24 * time.Hour
 func NewOverdueTaskReminder(db *gorm.DB) JobHandler {
 	return func(ctx context.Context, _ actor.Actor, job model.ScheduleJob) Result {
 		cutoff := time.Now().Add(-StaleThreshold)
+		// IN-04: 不再硬编码 "board_columns" / "test_tasks" 字面量。改用 model 的 TableName()，
+		// 若未来任一模型覆写 TableName() 或 GORM naming strategy 调整，本 JOIN 与 WHERE 子句
+		// 会自动跟随，不会出现「JOIN 到不存在的表」的运行时 scan 失败。
+		// 标识符（表名）通过 fmt.Sprintf 注入；值（is_terminal、cutoff）仍走 ? 绑定，避免 SQL 注入。
+		boardColumns := model.BoardColumn{}.TableName()
+		testTasks := model.TestTask{}.TableName()
 		var count int64
 		err := db.WithContext(ctx).
 			Model(&model.TestTask{}).
-			Joins("JOIN board_columns ON board_columns.id = test_tasks.column_id").
-			Where("board_columns.is_terminal = ? AND test_tasks.updated_at < ?", false, cutoff).
+			Joins(fmt.Sprintf("JOIN %s ON %s.id = %s.column_id",
+				boardColumns, boardColumns, testTasks)).
+			Where(fmt.Sprintf("%s.is_terminal = ? AND %s.updated_at < ?", boardColumns, testTasks), false, cutoff).
 			Count(&count).Error
 		if err != nil {
 			return Failed(fmt.Sprintf("overdue_task_reminder scan failed: %v", err))

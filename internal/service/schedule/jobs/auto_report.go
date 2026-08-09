@@ -15,6 +15,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 
 	"gorm.io/gorm"
 
@@ -43,9 +44,11 @@ type ReportGenerator interface {
 //
 // 字段 gen 可被并发读（tick + manual trigger 同时进行），用 atomic.Pointer[ReportGenerator]
 // 是更严格的做法；但 v1 MVP 单进程 + robfig/cron 串行 tick + 手动触发走 service 层加锁，
-// 简单的 mutex 足够。此处用 RWMutex 保护 gen 字段。
+// 简单的 mutex 足够。此处用 RWMutex 保护 gen 字段（IN-06：早期实现用 buf=1 chan 手搓 mutex，
+// 注释自承「avoid import sync」，但 sync 是标准库、transitively always available，且 chan
+// 模式对新人不可读；改回标准 sync.RWMutex，对齐 Go idiom 与本注释原意）。
 type AutoReportHandler struct {
-	mu  chan struct{} // buf=1 mutex，避免额外 import sync
+	mu  sync.RWMutex // protects gen
 	gen ReportGenerator
 	db  *gorm.DB
 }
@@ -53,23 +56,22 @@ type AutoReportHandler struct {
 // NewAutoReportHandler 构造 auto_report handler。gen 可为 nil（在 SetReportGenerator 注入前，
 // handler 返回 skipped）。
 func NewAutoReportHandler(db *gorm.DB, gen ReportGenerator) *AutoReportHandler {
-	return &AutoReportHandler{mu: make(chan struct{}, 1), db: db, gen: gen}
+	return &AutoReportHandler{db: db, gen: gen}
 }
 
 // SetReportGenerator 是 late-binding setter（dispatcher.SetReportGenerator 委托到此处）。
 // 06-02a 落地后，main.go 在 dispatcher 构造后用此方法注入 report.Service。
 func (h *AutoReportHandler) SetReportGenerator(g ReportGenerator) {
-	h.mu <- struct{}{}
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	h.gen = g
-	<-h.mu
 }
 
 // currentGen 是 gen 字段的 thread-safe 读。
 func (h *AutoReportHandler) currentGen() ReportGenerator {
-	h.mu <- struct{}{}
-	g := h.gen
-	<-h.mu
-	return g
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.gen
 }
 
 // Handle 实现 JobHandler 签名 —— 通过 NewAutoReportHandler 装配后，
