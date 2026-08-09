@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -130,6 +129,3 @@ func writeUnauthorized(c *gin.Context, msg string) {
 		"data":    nil,
 	})
 }
-
-// tokenTTLDuration 仅用于测试：调整 default TTL。
-var tokenTTLDuration = 24 * time.Hour
