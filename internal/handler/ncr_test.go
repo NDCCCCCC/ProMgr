@@ -176,7 +176,9 @@ func TestRBACMatrixOnNcrs(t *testing.T) {
 		{"viewer GET /ncrs/:id", "GET", "/api/v1/ncrs/" + idStr, viewerTok, "", 200},
 		{"admin GET /ncrs/:id/team", "GET", "/api/v1/ncrs/" + idStr + "/team", adminTok, "", 200},
 		{"tester GET /ncrs/:id/team", "GET", "/api/v1/ncrs/" + idStr + "/team", testerTok, "", 200},
-		{"viewer GET /ncrs/:id/team → 403", "GET", "/api/v1/ncrs/" + idStr + "/team", viewerTok, "", 403},
+		// WR-07: GET /ncrs/:id/team is a read (PermNcrRead), so a viewer can list
+		// the team — it must not 403 on a read-only endpoint.
+		{"viewer GET /ncrs/:id/team", "GET", "/api/v1/ncrs/" + idStr + "/team", viewerTok, "", 200},
 		{"admin POST /ncrs/:id/transition", "POST", "/api/v1/ncrs/" + idStr + "/transition", adminTok, `{"to_status":"containment"}`, 200},
 		{"tester POST /ncrs/:id/transition → 403", "POST", "/api/v1/ncrs/" + idStr + "/transition", testerTok, `{"to_status":"containment"}`, 403},
 		{"viewer POST /ncrs/:id/transition → 403", "POST", "/api/v1/ncrs/" + idStr + "/transition", viewerTok, `{"to_status":"containment"}`, 403},

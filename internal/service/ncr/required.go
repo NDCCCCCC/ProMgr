@@ -2,7 +2,6 @@ package ncr
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"gorm.io/gorm"
@@ -138,11 +137,4 @@ func validateD6(ctx context.Context, db *gorm.DB, ncr *model.Ncr) error {
 		return service.ErrNcrNoVerificationRecord
 	}
 	return nil
-}
-
-// errors.As compatibility helper for BusinessError (some callers prefer Is).
-func init() {
-	if errors.Is(service.ErrNcrTeamEmpty, service.ErrNcrTeamEmpty) == false {
-		// sanity; not used
-	}
 }

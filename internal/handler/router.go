@@ -259,8 +259,10 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 				middleware.RequirePerm(model.PermNcrWrite),
 				api.HandleUpdateVerificationRecord)
 			// 字面量 team / ica-scopes / attachments
+			// WR-07: GET team is a read — guarded by PermNcrRead so viewers
+			// (read-only role) don't 403 on a list endpoint.
 			ncrs.GET("/:id/team",
-				middleware.RequirePerm(model.PermNcrTeamWrite),
+				middleware.RequirePerm(model.PermNcrRead),
 				api.HandleListTeam)
 			ncrs.POST("/:id/team",
 				middleware.RequirePerm(model.PermNcrTeamWrite),
