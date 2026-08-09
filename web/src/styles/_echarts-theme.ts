@@ -40,10 +40,62 @@ echarts.use([
 let registered = false
 
 // readToken 从 :root 读 CSS 变量，缺省回退以保证 SSR/无样式环境不崩。
-function readToken(name: string, fallback: string): string {
+//
+// 导出供 chart 组件复用（Phase 7 07-REVIEW CR-01 fix）：ECharts Canvas 渲染器无法解析
+// `var(--ansi-red-700)` 这种 CSS 变量字符串（fillStyle/strokeStyle 只接受具名 / hex /
+// rgb() 颜色），必须先在 JS 端解析为 hex 再传给 series.itemStyle / lineStyle / areaStyle。
+export function readToken(name: string, fallback: string): string {
   if (typeof window === 'undefined') return fallback
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   return v || fallback
+}
+
+/**
+ * analyticsPalette —— 仪表盘 4 图共享的 hex 调色板（Phase 7 07-REVIEW CR-01 fix）。
+ *
+ * 解决问题：ECharts `renderer: 'canvas'` 走 Canvas 2D API，`fillStyle`/`strokeStyle`
+ * **不能解析 CSS 变量** —— `'var(--copper-500)'` 是 invalid color，渲染器静默回退到
+ * 上一帧 fill（通常黑或主题默认色）。本模块的 `registerParchmentTheme` 已通过
+ * `readToken('--copper-500', '#b87333')` 把 token 解析为 hex 再交给 echarts.registerTheme；
+ * 但 chart 组件里的 inline `itemStyle.color: 'var(--...)'` 字符串绕过了这一解析。
+ *
+ * 使用方式：在 chart 组件 `import { analyticsPalette as PAL } from '@/styles/_echarts-theme'`
+ * 然后 `itemStyle: { color: (p) => points[...].cum_fill_eighty ? PAL.copper : PAL.red }`。
+ *
+ * 解析时机：模块加载时（与 registerParchmentTheme 同模式）。SSR / 无 :root 环境回落 fallback。
+ */
+export interface AnalyticsPalette {
+  /** --copper-500（关键少数高亮、markLine、accent） */
+  copper: string
+  /** --ansi-red-700（普通不良、danger 语义） */
+  red: string
+  /** --ansi-amber-600（NG 趋势线、caution 语义） */
+  amber: string
+  /** --ansi-blue-700（工单阶段、info 语义） */
+  blue: string
+  /** --ansi-green-700（success 语义） */
+  green: string
+  /** --ansi-grey-700（中性、累计 % 折线） */
+  grey: string
+  /** 6 色 5M1E 饼图序列（man/machine/material/method/measurement/environment） */
+  fiveMOneE: string[]
+}
+
+export const analyticsPalette: AnalyticsPalette = {
+  copper: readToken('--copper-500', '#b87333'),
+  red: readToken('--ansi-red-700', '#A02B22'),
+  amber: readToken('--ansi-amber-600', '#7A5A12'),
+  blue: readToken('--ansi-blue-700', '#2E5980'),
+  green: readToken('--ansi-green-700', '#316335'),
+  grey: readToken('--ansi-grey-700', '#374151'),
+  fiveMOneE: [
+    readToken('--ansi-red-700', '#A02B22'),
+    readToken('--ansi-amber-600', '#7A5A12'),
+    readToken('--ansi-blue-700', '#2E5980'),
+    readToken('--ansi-green-700', '#316335'),
+    readToken('--copper-500', '#b87333'),
+    readToken('--ansi-grey-700', '#374151'),
+  ],
 }
 
 // registerParchmentTheme 注册 'parchment' 主题（力导向图用，UI-SPEC §3.4 + §0.2 anti-patterns）。

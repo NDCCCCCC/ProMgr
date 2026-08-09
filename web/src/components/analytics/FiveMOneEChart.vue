@@ -4,7 +4,7 @@
 // 6 类颜色取 _tokens.css ANSI 变量（与 Phase 2 02-03 视觉语言一致）。
 // 即便某类 count=0 仍渲染（后端永远返 6 类，D-05：根因集中在哪里，而非调查投入）。
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import echarts, { registerParchmentTheme } from '@/styles/_echarts-theme'
+import echarts, { registerParchmentTheme, analyticsPalette as PAL } from '@/styles/_echarts-theme'
 import type { CauseBucket } from '@/types/analytics'
 
 const props = defineProps<{ items: CauseBucket[] }>()
@@ -21,15 +21,10 @@ const CATEGORY_LABEL: Record<string, string> = {
   environment: '环 (Environment)',
 }
 
-// 6 色 ANSI 变量（D-05：与 _tokens.css Z535 安全色对齐）。
-const PALETTE = [
-  'var(--ansi-red-700)',
-  'var(--ansi-amber-600)',
-  'var(--ansi-blue-700)',
-  'var(--ansi-green-700)',
-  'var(--copper-500)',
-  'var(--ansi-grey-700)',
-]
+// 6 色 hex（D-05：与 _tokens.css Z535 安全色对齐）。
+// CR-01 fix：从 analyticsPalette.fiveMOneE 取已解析的 hex 数组 —— Canvas 渲染器无法解析
+// `var(--ansi-*)` CSS 变量字符串，必须先经 readToken 解析为 hex 再传入。
+const PALETTE = PAL.fiveMOneE
 
 function buildOption(items: CauseBucket[]) {
   return {

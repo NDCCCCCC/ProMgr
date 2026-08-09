@@ -4,13 +4,15 @@
 // 单线 ansi-amber-600；xAxis 日期，yAxis ng_rate 0..100。
 // 复用 MaterialRelationshipGraph.vue 的 onMounted/register/dispose 生命周期模板。
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import echarts, { registerParchmentTheme } from '@/styles/_echarts-theme'
+import echarts, { registerParchmentTheme, analyticsPalette as PAL } from '@/styles/_echarts-theme'
 import type { TrendPoint } from '@/types/analytics'
 
 const props = defineProps<{ points: TrendPoint[] }>()
 const chartEl = ref<HTMLElement | null>(null)
 let chart: echarts.ECharts | null = null
 
+// 颜色取自 analyticsPalette（CR-01 fix）：Canvas 渲染器无法解析 `var(--*)` CSS 变量字符串，
+// 必须先经 readToken 解析为 hex 再传入。
 function buildOption(points: TrendPoint[]) {
   const dates = points.map((p) => p.date)
   const rates = points.map((p) => Number(p.ng_rate.toFixed(2)))
@@ -35,9 +37,9 @@ function buildOption(points: TrendPoint[]) {
         smooth: true,
         symbol: 'circle',
         symbolSize: 6,
-        lineStyle: { color: 'var(--ansi-amber-600)', width: 2 },
-        itemStyle: { color: 'var(--ansi-amber-600)' },
-        areaStyle: { color: 'var(--ansi-amber-600)', opacity: 0.1 },
+        lineStyle: { color: PAL.amber, width: 2 },
+        itemStyle: { color: PAL.amber },
+        areaStyle: { color: PAL.amber, opacity: 0.1 },
       },
     ],
   }

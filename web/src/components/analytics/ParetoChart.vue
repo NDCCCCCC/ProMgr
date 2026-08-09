@@ -6,7 +6,7 @@
 // 点击柱子 → router.push('/ncrs?defect=&from=analytics') 完成 D-04 下钻闭环。
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import echarts, { registerParchmentTheme } from '@/styles/_echarts-theme'
+import echarts, { registerParchmentTheme, analyticsPalette as PAL } from '@/styles/_echarts-theme'
 import type { ParetoPoint } from '@/types/analytics'
 
 const props = defineProps<{ points: ParetoPoint[] }>()
@@ -17,9 +17,12 @@ let chart: echarts.ECharts | null = null
 /**
  * buildOption —— 构造 bar+line 双轴 option。
  *
- * - 柱状 itemStyle.color 按 cum_fill_eighty 切色：关键少数（>80%）→ copper-500 高亮，
- *   其余 → ansi-red-700 普通不良；
+ * - 柱状 itemStyle.color 按 cum_fill_eighty 切色：关键少数（>80%）→ copper 高亮，
+ *   其余 → red 普通不良；
  * - 折线 yAxisIndex:1 累计 % + markLine 80% 参考线（D-04：80% 关键少数视觉锚点）。
+ *
+ * 颜色取自 analyticsPalette（CR-01 fix）：Canvas 渲染器无法解析 `var(--*)` CSS 变量字符串，
+ * 必须先经 readToken 解析为 hex 再传入。
  */
 function buildOption(points: ParetoPoint[]) {
   const codes = points.map((p) => p.code)
@@ -45,9 +48,9 @@ function buildOption(points: ParetoPoint[]) {
         type: 'bar',
         data: counts,
         itemStyle: {
-          // 关键少数（cum_fill_eighty=true）→ copper-500 高亮；其余 → ansi-red-700。
+          // 关键少数（cum_fill_eighty=true）→ copper 高亮；其余 → red。
           color: (p: { dataIndex: number }) =>
-            points[p.dataIndex]?.cum_fill_eighty ? 'var(--copper-500)' : 'var(--ansi-red-700)',
+            points[p.dataIndex]?.cum_fill_eighty ? PAL.copper : PAL.red,
         },
       },
       {
@@ -58,10 +61,10 @@ function buildOption(points: ParetoPoint[]) {
         smooth: false,
         symbol: 'circle',
         symbolSize: 6,
-        lineStyle: { color: 'var(--ansi-grey-700)', width: 2 },
+        lineStyle: { color: PAL.grey, width: 2 },
         markLine: {
           symbol: 'none',
-          lineStyle: { color: 'var(--copper-500)', type: 'dashed' },
+          lineStyle: { color: PAL.copper, type: 'dashed' },
           data: [{ yAxis: 80, label: { formatter: '80% 参考线' } }],
         },
       },

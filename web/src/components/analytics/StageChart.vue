@@ -4,7 +4,7 @@
 // 后端 always-return-2：进行中 (is_terminal=false) / 已完结 (is_terminal=true)。
 // 单色 ansi-blue-700；复用 MaterialRelationshipGraph.vue 的生命周期模板。
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import echarts, { registerParchmentTheme } from '@/styles/_echarts-theme'
+import echarts, { registerParchmentTheme, analyticsPalette as PAL } from '@/styles/_echarts-theme'
 import type { StageBucket } from '@/types/analytics'
 
 const props = defineProps<{ items: StageBucket[] }>()
@@ -25,7 +25,8 @@ function buildOption(items: StageBucket[]) {
         type: 'bar',
         data: counts,
         barWidth: '40%',
-        itemStyle: { color: 'var(--ansi-blue-700)' },
+        // CR-01 fix：Canvas 渲染器无法解析 `var(--ansi-blue-700)` 字符串；用 readToken 解析后的 hex。
+        itemStyle: { color: PAL.blue },
         label: { show: true, position: 'top', fontSize: 12 },
       },
     ],
