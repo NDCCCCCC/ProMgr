@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-last_updated: "2026-08-09T02:54:06.400Z"
+last_updated: "2026-08-09T03:18:00.000Z"
 progress:
   total_phases: 1
   completed_phases: 0
   total_plans: 4
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -27,7 +27,7 @@ progress:
 ## Current Position
 
 Phase: 07 (dashboard) — EXECUTING
-Plan: 2 of 4
+Plan: 3 of 4
 
 **Phase 6 06-01b status**: 调度 HTTP wiring + 前端 admin UI 切片（Wave 1 slice B 已交付 67d7459 backend + 74a7282 frontend）。Task1 backend 25-endpoint 骨架（schedule handler 5 endpoint 实装 sentinel 10070-10074 mapping + report/import/sync 20 个 501 stub handler 待 06-02a/06-03a/06-03b 覆写 + 6 route groups 全 JWT+RequirePerm 守卫 + API struct +7 fields + NewAPI 18 参 D-27 append + main.go buildSystemActor + dispatcher.Start + service/{report,import,sync}/stub.go 类型 home）+ 6 RBAC perm + seed perm 43/rp 88；Task2 Q5 cadence 0 9 * * * user-approved（无 code change）；Task3 前端 schedule admin UI（api 5 wrapper + SCHEDULE_CODES 集中 / Pinia setup store 无 snapshot W1 异常 / CronExpressionLabel 纯 formatter 0 9 * * *→每天 09:00 / ScheduleLogDrawer el-drawer+ANSI tag / ScheduleJobListView el-table+switch+trigger+drawer）+ Phase 6 nav/router skeleton（7 routes + 4 nav + 6 placeholder views）；vue-tsc 0 err + build PASS + layering PASS；4 偏差（Rule-3 6 placeholder views 解 npm build 阻塞 / Rule-3 el-table 非 v2 / Rule-1 dual script computed / Rule-1 @close）。SCHED-01..04 demonstrable end-to-end。Integration-ready for 06-02a（ReportGenerator concrete impl + report handler 覆写）+ 06-02b/06-03a/06-03b（前端填实）。
 
@@ -77,6 +77,7 @@ Plan: 2 of 4
 | Phase 05 P03 | 354 | 3 tasks | 16 files |
 | Phase 03 P03-03 | ~22 min | 3 tasks | 9 files |
 | Phase 07 P01 | 18m | 3 tasks | 13 files |
+| Phase 07 P02 | 10m | 3 tasks | 11 files |
 
 ### Plan execution log
 
@@ -94,6 +95,7 @@ Plan: 2 of 4
 | 06-01a | ~10 min | 2 | 15 | Phase 6 scheduler backend slice: robfig/cron @every 1m dispatcher + bounded worker pool (cap 4) + atomic next_run_at claim（T-06-01a/b）+ panic-safe safeInvoke + 3 built-in handlers（attachment_gc wraps RunGC / overdue_task_reminder JOIN board_columns 7d staleness / auto_report_completed_batch 通过 ReportGenerator 接口委托 06-02a）+ ReportGenerator late binding via SetReportGenerator + 5 SCHED sentinels 10070-10074 + 2 RBAC perms（tester+viewer:read / admin:write）+ 3 schedule_jobs 种子（next_run_at 在 seed 时按 cron 解析推进）; 28 测试 PASS（5 plan-named + 23 边界 / panic-safe / ValidateCronSpec 9 cases / BuildSystemActor）+ layering 绿 + CGO_ENABLED=0 linux/amd64 cross-compile 绿；5 偏差（Rule-3 jobs/result.go 类型 home / Rule-3 dispatcher 内部装 attSvc 空 UploadDir GC-only 安全 / Rule-3 seed_test hardcoded 计数更新 35→37 / Rule-1 invokeForManual 双调 bug 修复 / Rule-2 NoReportImport 用 reflect 替代 source-scan）|
 | 06-01b | ~15 min | 3 | 28 | Phase 6 scheduler wiring + frontend UI: Task1 backend 25-endpoint 骨架（6 route groups report/import/sync 全 501 stub + schedule handler 5 endpoint 实装 sentinel mapping 10070-10074 + API struct +7 fields + NewAPI 18 参 + main.go system actor + dispatcher.Start + service/{report,import,sync}/stub.go 类型 home）+ 6 RBAC perm（report 3+import 1+sync 2）+ seed perm count 37→43/rp 77→88; Task2 Q5 cadence 0 9 * * * user-approved（无 code change）; Task3 schedule admin UI（api 5 wrapper+SCHEDULE_CODES / Pinia setup store 无 snapshot W1 异常 / CronExpressionLabel 纯 formatter / ScheduleLogDrawer / ScheduleJobListView el-table+switch+trigger+drawer）+ Phase 6 nav/router skeleton（7 routes + 4 nav + 6 placeholder views 由 06-02a/06-02b/06-03a/06-03b 填实）; vue-tsc 0 err + build PASS + layering PASS; 4 偏差（Rule-3 6 placeholder views 解 npm build 阻塞 / Rule-3 el-table 非 v2 <20 行惯例对齐 / Rule-1 dual script block computed import / Rule-1 移除不存在的 @close 事件）|
 | 07-01 | ~18 min | 3 | 13 | Phase 7 analytics backend service slice: Service struct + NewService + AnalyticsFilter{ProductID,BatchID,Since} + BuildFilter + ParseTimeRange(7d/30d/90d/1y/all) + applyNcrScope + AllCauseCategories 6 类 + 5 DTO（Pareto/Trend/Cause/Stage/Library）+ 2 本地 perm 常量（PermAnalyticsRead/PermLibraryRead，Plan 02 落 model）；5 聚合方法（ParetoByDefect Go-side cum% 严格>80 / FiveMOneEDistribution always-6 is_root=true / StageDistribution always-2 is_terminal / NGTrend 双子查询+Go merge by date / SearchLibrary 三列 OR LIKE ? 全参数化 Limit 50）+ 17 测试 PASS（Pareto 4 + 5M1E 3 + Stage 2 + Trend 3 + Library 5）+ layering 绿 + CGO_ENABLED=0 linux/amd64 cross-compile 绿；3 偏差（Rule-1 错误码顺延 10070/10071→10075/10076 因 06-01a 已占 10070-10074 / Rule-1 applyNcrScope 不适用 stage.trend 主表非 ncrs，各自内联 scope helper / Rule-2 Trend Since 走 tested_at 而非 created_at 对齐业务语义）|
+| 07-02 | ~10 min | 3 | 11 | Phase 7 analytics HTTP 边界 + RBAC + main 装配 + NCR#3 seed: 6 GET handler（Pareto/Trend/FiveMOneE/Stage/SearchLibrary）+ writeAnalyticsError（ErrAnalyticsEmpty→10075/ErrLibrarySearchFailed→10076）+ parseUintPtr（T-07-10）+ 6 路由 append（/analytics 4 + /library/search 1，全挂 JWT+RequirePerm 双端守卫）+ 2 RBAC perm（PermAnalyticsRead+PermLibraryRead 全员 read-only，三角色矩阵 43→45 perm / 88→94 rp）+ main.go append-only analyticsSvc 装配 + NewAPI 18→19 参（D-27 末尾）+ NCR#3 closed seed（welding-defect/critical/closed/rework + HasCauses 6 类 is_root=true）+ seedProblemLibraryForNcr3 幂等 helper（D-13，problem_library 启动即非空）+ seedNcrsInto Disposition wiring 修正（Rule-2：字段被忽略）；5 偏差（Rule-3 三 test NewAPI 签名同步 / Rule-3 seed_test 计数 135→143 / Rule-3 analytics NoPerm helper 修正 viewerActor 显式剥离 analytics perm / Rule-2 Disposition wiring / Rule-2 NCR#3 测试新增）；build+vet+test+layering+cross-compile 全绿 |
 
 ## Accumulated Context
 
@@ -226,8 +228,9 @@ None.
 
 ## Session Continuity
 
+- **Last action (Phase 7 07-02)**: 07-02 committed (3 commits 354e609 Task1 analytics handler / 30d8f38 Task2 wiring+RBAC+main+test fixes / aa6a703 Task3 NCR#3 seed+problem_library) — analytics HTTP 边界 + RBAC + main 装配 + NCR#3 seed delivered; 6 GET handler（HandlePareto/Trend/FiveMOneE/Stage/SearchLibrary）+ writeAnalyticsError（ErrAnalyticsEmpty→10075/ErrLibrarySearchFailed→10076）+ parseUintPtr（T-07-10）+ 6 路由 append（/analytics 4 GET + /library/search 1，全挂 JWT + RequirePerm 双端守卫 T-07-08/09）+ 2 RBAC perm（PermAnalyticsRead="analytics:read" + PermLibraryRead="library:read"，全员 read-only，三角色矩阵 43→45 perm / 88→94 rp）+ main.go append-only analyticsSvc := analytics.NewService(gdb) + NewAPI 18→19 参（D-27 末尾追加）+ NCR#3 closed seed（NCR-20260808-003 welding-defect/critical/closed/rework + HasCauses 6 类别 is_root=true）+ seedProblemLibraryForNcr3 幂等 helper（D-13，problem_library 启动即非空）+ seedNcrsInto Disposition wiring 修正（Rule-2：spec.Disposition 字段存在但被硬编码忽略）; build + vet + test（含 Plan 01 的 17 analytics + 新增 NCR#3）+ layering + CGO_ENABLED=0 linux/amd64 cross-compile 全绿; 5 偏差（Rule-3 三 test NewAPI 签名同步 / Rule-3 seed_test 计数 135→143 / Rule-3 analytics_test viewerActorNoAnalytics 显式剥离 analytics perm / Rule-2 Disposition wiring / Rule-2 TestNcr3ClosedSeed_ProblemLibrary 新增）
+- **Next action (Phase 7)**: dispatch 07-03 executor (前端 analytics 切片: analytics.ts API wrapper + Pinia store + AnalyticsView + 4 ECharts 组件 + router/nav append). 07-03 直接消费 07-02 暴露的 6 个 HTTP 端点（/analytics/{pareto,trend,five-m-one-e,stage} + /library/search），perm 码 analytics:read + library:read 已全员授予（前端 v-perm 不拦任何角色）
 - **Last action (Phase 7 07-01)**: 07-01 committed (5 commits fb5504e Task1 skeleton+errors+filter / be28a8c Task2 RED pareto+5M1E+stage / 24eb0f9 Task2 GREEN / cd6f666 Task3 RED trend+library / a720a39 Task3 GREEN) — analytics backend service slice delivered; Service struct + 5 聚合方法（ParetoByDefect / FiveMOneEDistribution / StageDistribution / NGTrend / SearchLibrary）+ AnalyticsFilter{ProductID,BatchID,Since} + BuildFilter + ParseTimeRange(7d/30d/90d/1y/all) + AllCauseCategories 6 类 + 5 DTO + applyNcrScope(NCR 域) + applyTrendScope(test_records 域) + 2 sentinels CodeAnalyticsEmpty=10075 + CodeLibrarySearchFailed=10076（顺延，因 06-01a 已占 10070-10074）+ 2 本地 perm 常量（Plan 02 同步落地 model/rbac.go）; 17 测试 PASS（Pareto 4 + 5M1E 3 + Stage 2 + Trend 3 + Library 5）+ layering 绿 + CGO_ENABLED=0 linux/amd64 cross-compile 绿; 3 偏差（Rule-1 错误码顺延 / Rule-1 applyNcrScope 分流 stage.trend / Rule-2 Trend Since=tested_at）; TDD RED→GREEN 双 commit 节奏（be28a8c/24eb0f9 + cd6f666/a720a39）
-- **Next action (Phase 7)**: dispatch 07-02 executor (BE handler + router + RBAC + main wiring + seed slice). 07-02 直接消费本 plan 提供的 Service.ParetoByDefect / NGTrend / FiveMOneEDistribution / StageDistribution / SearchLibrary 5 个方法 + BuildFilter + ParseTimeRange；需在 model/rbac.go 加 PermAnalyticsRead="analytics:read" + PermLibraryRead="library:read"（与本子包本地常量字符串值对齐）+ internal/handler/api.go append Analytics 字段 + cmd/server/main.go append analyticsSvc := analytics.NewService(gdb) + handler/analytics.go (6 GET + writeAnalyticsError + parseUintPtr) + seed.go append NCR#3 closed + seedProblemLibraryForNcr3（D-13）
 - **Last action (Phase 6 06-01a)**: 06-01a committed (2 commits a318df1 feat + f39d9c4 test) — scheduler backend slice delivered; robfig/cron @every 1m dispatcher + bounded worker pool (cap 4) + atomic next_run_at claim (T-06-01a/b) + panic-safe safeInvoke + 3 built-in handlers + ReportGenerator interface (D-T-D-I) + SetReportGenerator late binding + 5 SCHED sentinels 10070-10074 + 2 RBAC perms + 3 schedule_jobs 种子; 28 tests PASS (5 plan-named + 23 edge) + layering + cross-compile 绿; 5 偏差 (Rule-3 jobs/result.go 类型 home / Rule-3 dispatcher 内部装 attSvc / Rule-3 seed_test 计数更新 35→37 / Rule-1 invokeForManual 双调 bug / Rule-2 NoReportImport 用 reflect)
 - **Next action (Phase 6)**: dispatch 06-01b executor (cross-cutting wiring: handler/router/main.go + schedule HTTP handler + frontend UI). 06-01b 直接消费本 plan 提供的 Service.ListJobs/TriggerManual/UpdateJob/ListLogs + Dispatcher.SetReportGenerator 入口
 - **Last action (Phase 5 05-02)**: 05-02 committed (3 commits dddb0a8 API/store/SVG + ab7d8bc views/router/nav + f37c72c SUMMARY.md) — NCR frontend shell + Fishbone SVG delivered; 24 endpoint wrappers + parseHandoffFromQuery pure func + listDefectCategories + Pinia useNcrStore snapshot pattern + 3 routes + 3 views + LayoutView nav; 10 Node --test cases (6 layout + 4 handoff) PASS; vue-tsc 0 err; 0 new deps (CLAUDE.md hard constraint honored); 5 deviations (TS2322/2339 fixes, URL key aliases record→record_id, test assertion relaxation, numAliases refactor, deepEqual empty semantics)
@@ -269,3 +272,6 @@ None.
 - [Phase ?]: [Phase 7 07-01]: analytics 子包临时本地常量 PermAnalyticsRead/PermLibraryRead（model.PermAnalyticsRead 由 Plan 02 落地，字符串值对齐 analytics:read/library:read）
 - [Phase ?]: [Phase 7 07-01]: Stage/Trend 不走 applyNcrScope（主表非 ncrs），各自内联 scope helper（test_tasks / test_records）；applyNcrScope 仅用于真正查 ncrs 的方法（pareto/5M1E/library）
 - [Phase ?]: [Phase 7 07-01]: 错误码顺延 10070/10071 → 10075/10076 — Phase 6 scheduler 已占 10070-10074，plan 写于 06-01a 之前引用过时假设；Rule 1 自动修正保持 D-27 append-only
+- [Phase 7 07-02]: analytics 全员 read-only（analytics:read + library:read 给 tester+viewer；admin 经 AllPermCodes 覆盖）—— 与 NCR/board read-only 模式对齐；library 用独立 URL group /library/search（非 /analytics/library），因问题库是一等资源（D-08）
+- [Phase 7 07-02]: seedNcrsInto Disposition wiring —— spec.Disposition 字段存在但被硬编码忽略（latent bug）；Rule 2 修正为非空用 spec 值否则回退 Undecided，NCR#1/#2 零值不受影响，NCR#3 拿到 Rework
+- [Phase 7 07-02]: analytics_test viewerActorNoAnalytics 显式剥离 analytics perm —— Plan 02 落地后 viewer 矩阵已含 analytics:read，NoPerm 测试必须构造真正的边界 actor（过滤掉 analytics 码）才能验证 service 内联 HasPerm 的 forbidden 路径
