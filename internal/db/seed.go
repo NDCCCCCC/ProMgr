@@ -93,6 +93,9 @@ var permDescriptions = map[string]string{
 	model.PermImportMaterial: "物料 Excel 导入",
 	model.PermSyncRead:       "查看外部集成",
 	model.PermSyncWrite:      "维护外部集成",
+	// Phase 7 仪表盘 / 问题库（07-02 append）
+	model.PermAnalyticsRead: "查看质量仪表盘",
+	model.PermLibraryRead:   "检索问题库",
 }
 
 // seedProduct 描述一个演示产品型号。

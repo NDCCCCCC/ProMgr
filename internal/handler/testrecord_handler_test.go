@@ -52,6 +52,8 @@ func newTestRecordHandlerRouter(t *testing.T) (*gin.Engine, *gorm.DB, string, st
 		nil,
 		// Phase 6 06-01b append：report/schedule/import/sync stub services + nil infra（本测试不触这些路由）
 		nil, nil, nil, nil, nil, nil, nil,
+		// Phase 7 07-02 append：analytics（本测试不触 analytics 路由，传 nil）
+		nil,
 	)
 	r := NewRouter(nil, authSvc, api, t.TempDir())
 

@@ -49,27 +49,35 @@ func newEmptyDB(t *testing.T) *gorm.DB {
 	return gdb
 }
 
-// adminActorWithAnalytics 构造带 analytics:read + library:read 注入的 admin actor。
+// adminActorWithAnalytics 构造带 analytics:read + library:read 的 admin actor。
 //
-// Phase 7 Plan 02 未落地前，model.RolePermissionMatrix[RoleAdmin] 不含 analytics 码；
-// 这里显式 append 进去，避免改 rbac.go（Plan 02 拥有）。
+// Phase 7 Plan 02 落地后，model.RolePermissionMatrix[RoleAdmin]（= AllPermCodes）
+// 已包含 analytics:read + library:read，无需再手动 append（早期 Plan 01 临时补丁已收敛）。
 func adminActorWithAnalytics(t *testing.T, gdb *gorm.DB) actor.Actor {
 	t.Helper()
 	var u model.User
 	require.NoError(t, gdb.Where("username = ?", "admin").First(&u).Error)
-	base := model.RolePermissionMatrix[model.RoleAdmin]
-	perms := make([]string, 0, len(base)+2)
-	perms = append(perms, base...)
-	perms = append(perms, analyticssvc.PermAnalyticsRead, analyticssvc.PermLibraryRead)
-	return actor.FromPerms(u.ID, "admin", model.RoleAdmin, perms)
+	return actor.FromPerms(u.ID, "admin", model.RoleAdmin, model.RolePermissionMatrix[model.RoleAdmin])
 }
 
-// viewerActorNoAnalytics 构造仅有基础 viewer 权限（无 analytics:read）的 actor，用于 Forbidden 测试。
+// viewerActorNoAnalytics 构造显式剥离 analytics:read / library:read 的 viewer actor，用于 Forbidden 测试。
+//
+// Plan 02 落地后 viewer 角色矩阵已含 analytics:read + library:read（全员可读仪表盘）；
+// 但 NoPerm 测试必须验证「缺 analytics:read 时 service 返 ErrForbidden」的内联守卫，
+// 因此这里从 viewer 矩阵里显式剔除这两个码，构造一个无 analytics 权限的边界 actor。
 func viewerActorNoAnalytics(t *testing.T, gdb *gorm.DB) actor.Actor {
 	t.Helper()
 	var u model.User
 	require.NoError(t, gdb.Where("username = ?", "viewer").First(&u).Error)
-	return actor.FromPerms(u.ID, "viewer", model.RoleViewer, model.RolePermissionMatrix[model.RoleViewer])
+	base := model.RolePermissionMatrix[model.RoleViewer]
+	perms := make([]string, 0, len(base))
+	for _, p := range base {
+		if p == analyticssvc.PermAnalyticsRead || p == analyticssvc.PermLibraryRead {
+			continue
+		}
+		perms = append(perms, p)
+	}
+	return actor.FromPerms(u.ID, "viewer", model.RoleViewer, perms)
 }
 
 // ctx0 是无 cancel 的 background context，所有 analytics 方法签名都收 ctx。

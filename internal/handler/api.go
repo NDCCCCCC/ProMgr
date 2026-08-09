@@ -2,6 +2,7 @@
 package handler
 
 import (
+	"github.com/CPIC/promgr/internal/service/analytics"
 	"github.com/CPIC/promgr/internal/service/attachment"
 	"github.com/CPIC/promgr/internal/service/auth"
 	"github.com/CPIC/promgr/internal/service/batch"
@@ -52,6 +53,7 @@ type API struct {
 	SyncConfig     *sync.Service      // 外部系统集成（06-03b 实装）
 	ImportHub      *importSvc.Hub     // SSE pub/sub 中心（06-03a 实装）
 	Dispatcher     *schedule.Dispatcher // 调度引擎（注入以便 handler 触发手动执行）
+	Analytics      *analytics.Service  // Phase 7 仪表盘 append（仅 append）
 }
 
 // NewAPI 构造 API 聚合根。
@@ -82,6 +84,8 @@ func NewAPI(
 	syncSvc *sync.Service,
 	importHub *importSvc.Hub,
 	dispatcher *schedule.Dispatcher,
+	// Phase 7 07-02 append（D-27：仅末尾追加）
+	analyticsSvc *analytics.Service,
 ) *API {
 	return &API{
 		Auth:           authSvc,
@@ -102,5 +106,6 @@ func NewAPI(
 		SyncConfig:     syncSvc,
 		ImportHub:      importHub,
 		Dispatcher:     dispatcher,
+		Analytics:      analyticsSvc,
 	}
 }

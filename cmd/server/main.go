@@ -27,6 +27,7 @@ import (
 	"github.com/CPIC/promgr/internal/db"
 	"github.com/CPIC/promgr/internal/handler"
 	"github.com/CPIC/promgr/internal/middleware"
+	"github.com/CPIC/promgr/internal/service/analytics"
 	"github.com/CPIC/promgr/internal/service/attachment"
 	"github.com/CPIC/promgr/internal/service/auth"
 	"github.com/CPIC/promgr/internal/service/batch"
@@ -122,12 +123,15 @@ func run(cfg config.Config) error {
 	importSvcSvc := importSvc.NewService(gdb)
 	importHub := importSvc.NewHub()
 	syncSvc := sync.NewService(gdb)
+	// Phase 7 07-02 append（D-27：仅末尾追加，不动 Phase 1-6 装配顺序）
+	analyticsSvc := analytics.NewService(gdb)
 	api := handler.NewAPI(
 		authSvc, productSvc, batchSvc, boardAgg,
 		materialSvc, columnSchemeSvc, attachmentSvc,
 		testParamSvc, dictSvc, testRecordSvc, ncrSvc,
 		reportTemplateSvc, reportInstanceSvc, scheduleSvc,
 		importSvcSvc, syncSvc, importHub, dispatcher,
+		analyticsSvc,
 	)
 
 	// —— 4. 前端 dist ——

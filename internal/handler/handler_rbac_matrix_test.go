@@ -22,6 +22,7 @@ import (
 	"github.com/CPIC/promgr/internal/db"
 	"github.com/CPIC/promgr/internal/middleware"
 	"github.com/CPIC/promgr/internal/model"
+	"github.com/CPIC/promgr/internal/service/analytics"
 	"github.com/CPIC/promgr/internal/service/attachment"
 	"github.com/CPIC/promgr/internal/service/auth"
 	"github.com/CPIC/promgr/internal/service/batch"
@@ -68,6 +69,8 @@ func newMatrixRouter(t *testing.T, gdb *gorm.DB) (*gin.Engine, *auth.Service, st
 		ncr.NewService(gdb),
 		// Phase 6 06-01b append：stubs 让 NewAPI 编译通过；本测试不触 Phase 6 路由
 		nil, nil, nil, nil, nil, nil, nil,
+		// Phase 7 07-02 append：analytics 是 read-only 聚合，真实装配（本测试不触 analytics 路由）
+		analytics.NewService(gdb),
 	)
 	// uploadDir 用临时目录（部分 04-03 测试上传/读取物理文件）；nil dist = SPA fallback 503（不会测这条）
 	r := NewRouter(nil, authSvc, api, t.TempDir())

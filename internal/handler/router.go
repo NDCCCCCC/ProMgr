@@ -443,6 +443,35 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 				middleware.RequirePerm(model.PermSyncWrite),
 				api.HandleRetrySyncLog)
 		}
+
+		// —— Phase 7 07-02 append（D-27：仅末尾追加，不动 Phase 1-6 路由顺序）——
+		// 仪表盘 4 个 read-only 聚合端点 + 问题库检索。每路由组挂 JWT + RequirePerm
+		// 双端 RBAC（T-07-08/09 mitigate）；service 层另有内联 perm check（T-07-01/02）。
+
+		// 7a. Analytics（4 GET；ANLY-01..04：帕累托 / NG 趋势 / 5M1E / 工单阶段）
+		analyticsGroup := v1.Group("/analytics", middleware.JWT(authSvc))
+		{
+			analyticsGroup.GET("/pareto",
+				middleware.RequirePerm(model.PermAnalyticsRead),
+				api.HandlePareto)
+			analyticsGroup.GET("/trend",
+				middleware.RequirePerm(model.PermAnalyticsRead),
+				api.HandleTrend)
+			analyticsGroup.GET("/five-m-one-e",
+				middleware.RequirePerm(model.PermAnalyticsRead),
+				api.HandleFiveMOneE)
+			analyticsGroup.GET("/stage",
+				middleware.RequirePerm(model.PermAnalyticsRead),
+				api.HandleStage)
+		}
+
+		// 7b. Library（1 GET；ANLY-05：问题库 LIKE 检索）
+		library := v1.Group("/library", middleware.JWT(authSvc))
+		{
+			library.GET("/search",
+				middleware.RequirePerm(model.PermLibraryRead),
+				api.HandleSearchLibrary)
+		}
 	}
 
 	// —— 2. /swagger —— OpenAPI UI ——

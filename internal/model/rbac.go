@@ -63,6 +63,11 @@ const (
 	// Phase 6 外部系统集成（06-01b append；06-03b 实装）
 	PermSyncRead  = "sync:read"  // 全员：查看同步配置 + 日志
 	PermSyncWrite = "sync:write" // admin：维护同步配置 + 触发 / 重试
+
+	// Phase 7 仪表盘 / 问题库（D-25-style append；顺序约定：追加在末尾，不插中间）。
+	// analytics:read 全员 —— 仪表盘是 read-only 聚合；library:read 全员 —— 问题库本就是面向全员检索。
+	PermAnalyticsRead = "analytics:read" // 全员：查看仪表盘
+	PermLibraryRead   = "library:read"   // 全员：检索问题库
 )
 
 // AllPermCodes 是全量权限码清单，seed 与测试共用同一份真相源。
@@ -119,6 +124,9 @@ var AllPermCodes = []string{
 	PermImportMaterial,
 	PermSyncRead,
 	PermSyncWrite,
+	// Phase 7 仪表盘 / 问题库（07-02 append）
+	PermAnalyticsRead,
+	PermLibraryRead,
 }
 
 // Permission 是权限码字典表。
@@ -189,6 +197,9 @@ var RolePermissionMatrix = map[Role][]string{
 		PermReportRead,
 		PermReportGenerate,
 		PermImportMaterial,
+		// Phase 7 仪表盘 / 问题库：tester 只读（analytics 是 read-only 聚合）
+		PermAnalyticsRead,
+		PermLibraryRead,
 	},
 	RoleViewer: {
 		PermUserRead,
@@ -213,5 +224,8 @@ var RolePermissionMatrix = map[Role][]string{
 		PermReportRead,
 		// Phase 6 同步：viewer 只读（看配置 + 日志）
 		PermSyncRead,
+		// Phase 7 仪表盘 / 问题库：viewer 只读（全员可看仪表盘 + 检索问题库）
+		PermAnalyticsRead,
+		PermLibraryRead,
 	},
 }
