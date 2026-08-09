@@ -239,16 +239,22 @@ func (s *Service) UpdateTemplate(ctx context.Context, a actor.Actor, id uint, in
 		return &newTpl, nil
 	}
 
-	// 路径 3：content 没改 → 原地 update
+	// 路径 3：content 没改 → 原地 update（WR-01: targeted Updates，不覆盖 enabled/
+	//   version/parent_id/template_hash/content —— 其中 enabled 会被并发的「内容改版」
+	//   路径翻成 false，全行 Save 会把它再翻回 true，构成 lost-update）。
+	updates := map[string]any{"name": newName}
 	old.Name = newName
 	if in.Type != nil {
 		old.Type = *in.Type
+		updates["type"] = *in.Type
 	}
 	if in.Format != nil {
 		old.Format = *in.Format
+		updates["format"] = *in.Format
 	}
-	if err := s.DB.WithContext(ctx).Save(&old).Error; err != nil {
-		return nil, fmt.Errorf("save template: %w", err)
+	if err := s.DB.WithContext(ctx).Model(&model.ReportTemplate{}).
+		Where("id = ?", id).Updates(updates).Error; err != nil {
+		return nil, fmt.Errorf("update template: %w", err)
 	}
 	return &old, nil
 }

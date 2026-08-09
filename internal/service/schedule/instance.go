@@ -144,8 +144,15 @@ func (s *Service) UpdateJob(ctx context.Context, a actor.Actor, jobID uint, in U
 		}
 		return nil, fmt.Errorf("lookup schedule job: %w", err)
 	}
+	// WR-01: 用 targeted column Updates 取代全行 Save，避免覆盖 dispatcher 并发写的
+	// next_run_at / last_run_at / fail_count（lost-update race）。Save 会把 First 读到的
+	// 旧 next_run_at 回写，使 cron tick 刚推进的下次触发时间被回退 → 重复执行。
+	// in-memory 字段仍同步赋值，让返回的 DTO 反映本次编辑结果。
+	updates := map[string]any{}
 	if in.Name != nil {
-		job.Name = strings.TrimSpace(*in.Name)
+		name := strings.TrimSpace(*in.Name)
+		job.Name = name
+		updates["name"] = name
 	}
 	if in.CronSpec != nil {
 		spec := strings.TrimSpace(*in.CronSpec)
@@ -156,23 +163,31 @@ func (s *Service) UpdateJob(ctx context.Context, a actor.Actor, jobID uint, in U
 			return nil, err
 		}
 		job.CronSpec = spec
+		updates["cron_spec"] = spec
 		// 改 cron 后立刻推进 next_run_at，避免旧 spec 留下的远期 next_run_at 让新 spec 推迟生效。
 		next, err := computeNextRun(spec, time.Now())
 		if err == nil {
 			job.NextRunAt = &next
+			updates["next_run_at"] = next
 		}
 	}
 	if in.Payload != nil {
 		job.Payload = *in.Payload
+		updates["payload"] = *in.Payload
 	}
 	if in.Status != nil {
 		job.Status = *in.Status
+		updates["status"] = *in.Status
 	}
 	if in.Remark != nil {
 		job.Remark = *in.Remark
+		updates["remark"] = *in.Remark
 	}
-	if err := s.DB.WithContext(ctx).Save(&job).Error; err != nil {
-		return nil, fmt.Errorf("save schedule job: %w", err)
+	if len(updates) > 0 {
+		if err := s.DB.WithContext(ctx).Model(&model.ScheduleJob{}).
+			Where("id = ?", jobID).Updates(updates).Error; err != nil {
+			return nil, fmt.Errorf("update schedule job: %w", err)
+		}
 	}
 	dto := toJobDTO(&job)
 	return &dto, nil

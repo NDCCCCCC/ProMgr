@@ -136,23 +136,35 @@ func (s *Service) UpdateConfig(ctx context.Context, a actor.Actor, id uint, in U
 		}
 		return nil, fmt.Errorf("lookup sync_config: %w", err)
 	}
+	// WR-01: 用 targeted column Updates 取代全行 Save，避免覆盖 RunConfig 并发写的
+	// last_sync_at（lost-update race）。Save 会把 First 读到的旧 last_sync_at 回写，
+	// 让一次刚完成的同步时间被抹掉。
+	updates := map[string]any{}
 	if in.Name != nil {
 		cfg.Name = *in.Name
+		updates["name"] = *in.Name
 	}
 	if in.Endpoint != nil {
 		cfg.Endpoint = *in.Endpoint
+		updates["endpoint"] = *in.Endpoint
 	}
 	if in.AuthType != nil {
 		cfg.AuthType = *in.AuthType
+		updates["auth_type"] = *in.AuthType
 	}
 	if in.Enabled != nil {
 		cfg.Enabled = *in.Enabled
+		updates["enabled"] = *in.Enabled
 	}
 	if in.Remark != nil {
 		cfg.Remark = *in.Remark
+		updates["remark"] = *in.Remark
 	}
-	if err := s.DB.WithContext(ctx).Save(&cfg).Error; err != nil {
-		return nil, fmt.Errorf("update sync_config: %w", err)
+	if len(updates) > 0 {
+		if err := s.DB.WithContext(ctx).Model(&model.SyncConfig{}).
+			Where("id = ?", id).Updates(updates).Error; err != nil {
+			return nil, fmt.Errorf("update sync_config: %w", err)
+		}
 	}
 	return &cfg, nil
 }
