@@ -70,12 +70,11 @@ const canApproveNow = computed(() => {
   return props.ncr.status === 'pending_disposition' && !props.ncr.signed_at
 })
 
-const canCloseNow = computed(() => {
-  if (!props.ncr) return false
-  return props.ncr.status === 'corrective' && !props.ncr.signed_at === false
-    ? false
-    : props.ncr.status === 'corrective'
-})
+// CR-06: the previous ternary `status==='corrective' && !signed_at === false ? false : ...`
+// parsed as `(status==='corrective') && ((!signed_at)===false)` — `!` binds tighter than
+// `===`, so on the normal signed→corrective path the close button was always disabled.
+// Close is allowed iff status is corrective (signing already advanced us here).
+const canCloseNow = computed(() => !!props.ncr && props.ncr.status === 'corrective')
 
 // 推荐推进状态（最近完成的 D-step 对应的推荐态）
 const recommendedNext = computed<NcrStatus | null>(() => {
