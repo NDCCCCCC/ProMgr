@@ -1472,6 +1472,64 @@ func seedNcrsInto(tx *gorm.DB, stats *SeedStats) error {
 				stats.Inserted++
 			}
 		}
+
+		// Phase 7 07-REVIEW WR-05 fix：honor spec.SignByUsername（仅 NCR#3 设置 "admin"）。
+		// 既有的 NCR#1/#2 未设该字段，行为不变；NCR#3 docstring 描述「已结案 8D 全流程」，
+		// 缺签名会让未来任何「signed_at 必须先于 closed」的状态机校验拒绝该行。
+		// 用 Updates 走 map 避免 GORM 对零值字段的 skip（*uint 指针 + *time.Time）。
+		if spec.SignByUsername != "" {
+			signerID := userID(spec.SignByUsername)
+			if signerID != 0 {
+				signedAt := time.Now()
+				if err := tx.Model(&ncr).Updates(map[string]any{
+					"signed_by_id": signerID,
+					"signed_at":    signedAt,
+				}).Error; err != nil {
+					return fmt.Errorf("sign ncr %s: %w", spec.Code, err)
+				}
+			}
+		}
+
+		// Phase 7 07-REVIEW WR-05 fix：honor spec.HasICA for NCR#3。
+		// seedNcrIcaScopesInto 已硬编码处理 NCR-20260808-002（corrective）；NCR#3（closed）
+		// 在 spec 里也写了 HasICA: true 但既有路径不命中它，导致 spec 是死配置。
+		// 此处对「除 NCR#2 外任何 HasICA=true 的 spec」补 3 段 ICA，让 spec 与 DB 一致。
+		// 段数小于 NCR#2（5/3/2 vs 10/5/3）以反映「已结案」的清理后状态。
+		if spec.HasICA && spec.Code != "NCR-20260808-002" {
+			icaSegments := []struct {
+				Segment model.NcrIcaSegment
+				Qty     int
+				Action  model.NcrIcaAction
+				Note    string
+			}{
+				{model.IcaSegmentStock, 5, model.IcaActionRework, "库存 5 件隔离返工"},
+				{model.IcaSegmentWip, 3, model.IcaActionReworkSelect, "在制 3 件挑选返工"},
+				{model.IcaSegmentShipped, 2, model.IcaActionUseAsIs, "已出货 2 件让步接收"},
+			}
+			icaNow := time.Now()
+			for _, s := range icaSegments {
+				var existingScope model.NcrIcaScope
+				scopeErr := tx.Where("ncr_id = ? AND segment = ?", ncr.ID, s.Segment).First(&existingScope).Error
+				switch {
+				case scopeErr == nil:
+					continue
+				case scopeErr != gorm.ErrRecordNotFound:
+					return fmt.Errorf("lookup ica scope %s/%s: %w", spec.Code, s.Segment, scopeErr)
+				}
+				scope := model.NcrIcaScope{
+					NcrID:       ncr.ID,
+					Segment:     s.Segment,
+					Qty:         s.Qty,
+					Action:      s.Action,
+					EffectiveAt: icaNow,
+					Note:        s.Note,
+				}
+				if err := tx.Create(&scope).Error; err != nil {
+					return fmt.Errorf("create ica scope %s/%s: %w", spec.Code, s.Segment, err)
+				}
+				stats.Inserted++
+			}
+		}
 	}
 	return nil
 }
