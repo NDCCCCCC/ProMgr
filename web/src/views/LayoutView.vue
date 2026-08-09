@@ -22,6 +22,8 @@ const menus = [
   { path: '/reports/generate', title: '生成报告', icon: 'Histogram', perm: 'report:generate' },
   { path: '/schedule', title: '定时任务', icon: 'AlarmClock', perm: 'schedule:read' },
   { path: '/sync/configs', title: '数据同步', icon: 'Connection', perm: 'sync:read' },
+  // Phase 7 dashboard append：质量分析 nav 项（analytics:read 全员授予，D-25）
+  { path: '/analytics', title: '质量分析', icon: 'DataAnalysis', perm: 'analytics:read' },
 ]
 
 function onLogout() {

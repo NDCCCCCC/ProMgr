@@ -4,11 +4,13 @@
 // **禁 import * from 'echarts'**（PITFALLS §tree-shake）。
 // 主题消费 _tokens.css 的 ANSI 安全色 + copper accent（与 02-03 视觉语言一致）。
 import * as echarts from 'echarts/core'
-import { GraphChart } from 'echarts/charts'
+import { BarChart, GraphChart, LineChart, PieChart } from 'echarts/charts'
 import { TitleComponent, TooltipComponent, LegendComponent, ToolboxComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 
-echarts.use([GraphChart, TitleComponent, TooltipComponent, LegendComponent, ToolboxComponent, CanvasRenderer])
+// Phase 7 dashboard append: Bar/Line/Pie 用于 analytics 4 图（Pareto bar+line / Trend line / FiveM1E pie / Stage bar）；
+// GraphChart 保留（物料关系图 04-03 用）。D-27：仅 append，不删既有 use 项。
+echarts.use([BarChart, GraphChart, LineChart, PieChart, TitleComponent, TooltipComponent, LegendComponent, ToolboxComponent, CanvasRenderer])
 
 let registered = false
 

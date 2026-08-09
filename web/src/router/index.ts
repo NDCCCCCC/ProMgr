@@ -180,6 +180,13 @@ const routes: RouteRecordRaw[] = [
         name: 'sync-logs',
         component: () => import('@/views/SyncLogListView.vue'),
         meta: { title: '同步日志', perm: 'sync:read' }
+      },
+      // Phase 7 dashboard append：质量分析仪表盘（D-27：仅 append，不改既有 routes）
+      {
+        path: 'analytics',
+        name: 'analytics',
+        component: () => import('@/views/AnalyticsView.vue'),
+        meta: { title: '质量分析', perm: 'analytics:read' }
       }
     ]
   },

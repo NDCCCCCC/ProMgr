@@ -124,6 +124,20 @@ onMounted(fetchList)
       <el-button v-perm="'ncr:write'" type="primary" @click="goNew">+ 新建 NCR</el-button>
     </div>
 
+    <!-- Phase 7 dashboard append (D-04)：帕累托下钻来源横幅 —— from=analytics 时显示 -->
+    <el-alert
+      v-if="$route.query.from === 'analytics'"
+      type="info"
+      :closable="false"
+      show-icon
+      class="from-banner"
+    >
+      <template #title>
+        来源：质量仪表盘 / 筛选：不良分类 = <b>{{ $route.query.defect }}</b>
+        <el-button text type="primary" @click="router.push('/analytics')">[← 返回仪表盘]</el-button>
+      </template>
+    </el-alert>
+
     <!-- 多维筛选条 -->
     <div class="filters">
       <el-select v-model="filters.status" placeholder="状态" clearable style="width: 140px" @change="onSearch">
@@ -221,5 +235,9 @@ onMounted(fetchList)
   border-radius: var(--border-radius, 2px);
   background: #fff;
   padding: 12px;
+}
+/* Phase 7 dashboard append (D-04)：帕累托下钻来源横幅 */
+.from-banner {
+  margin: 0 0 12px 0;
 }
 </style>
