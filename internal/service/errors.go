@@ -91,6 +91,14 @@ const (
 	CodeImportEmpty        = 10081 // Excel 无数据行（仅表头或全空）
 	CodeImportTooLarge     = 10082 // 超过单次导入行数上限（默认 10000；T-06-03a-4 mitigation）
 	CodeImportJobNotFound  = 10083 // 导入任务 ID 不存在（in-memory job 表查不到）
+
+	// Phase 6 Mock ERP/MES 同步（D-27 append-only；10084-10085 预留给下一个新增模块）。
+	// 占用 10086-10088 3 个连续码：10086 配置不存在 / 10087 配置已禁用 / 10088 日志不存在。
+	// 选 10086 起因：10021-10029 报告 / 10030-10033 物料 / 10040-10042 附件 / 10050-10064 检验+NCR /
+	// 10070-10076 调度+仪表盘 / 10080-10083 导入均已占；10084-10085 留作余量。
+	CodeSyncConfigNotFound = 10086 // 同步配置不存在
+	CodeSyncConfigDisabled = 10087 // 同步配置已禁用，无法触发（POST /run 路径双端校验）
+	CodeSyncLogNotFound    = 10088 // 同步日志不存在（POST /retry 路径查不到 logID）
 )
 
 // 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
@@ -164,6 +172,11 @@ var (
 	ErrImportEmpty        = BusinessError{Code: CodeImportEmpty, Msg: "Excel 无数据行"}
 	ErrImportTooLarge     = BusinessError{Code: CodeImportTooLarge, Msg: "导入行数超过上限"}
 	ErrImportJobNotFound  = BusinessError{Code: CodeImportJobNotFound, Msg: "导入任务不存在"}
+
+	// Phase 6 Mock ERP/MES 同步哨兵（D-27 append-only；与上方 const 段对齐）。
+	ErrSyncConfigNotFound = BusinessError{Code: CodeSyncConfigNotFound, Msg: "同步配置不存在"}
+	ErrSyncConfigDisabled = BusinessError{Code: CodeSyncConfigDisabled, Msg: "同步配置已禁用，无法触发"}
+	ErrSyncLogNotFound    = BusinessError{Code: CodeSyncLogNotFound, Msg: "同步日志不存在"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。
