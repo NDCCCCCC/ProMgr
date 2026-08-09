@@ -127,8 +127,12 @@ func run(cfg config.Config) error {
 	// 之后 dispatcher 持有 adapter 引用直到进程退出，无并发写。
 	dispatcher.SetReportGenerator(report.NewReportServiceAdapter(reportInstanceSvc))
 	scheduleSvc := schedule.NewService(gdb, dispatcher)
-	importSvcSvc := importSvc.NewService(gdb)
+	// 06-03a 落地：importSvc 注入 SSE hub + attachment 服务 + 行数上限（Rule 3 blocking fix：
+	// 06-01b 阶段 NewService(db) 只接 db；本 plan 扩展构造器签名以注入 SSE hub 与附件服务，
+	// 让 StreamMaterials 能 publish 进度事件 + BuildFailureReport 能上传 XLSX）。
+	// importHub 先于 importSvc 构造，因 NewService 需引用 hub。
 	importHub := importSvc.NewHub()
+	importSvcSvc := importSvc.NewService(gdb, importHub, attachmentSvc, 10000)
 	syncSvc := sync.NewService(gdb)
 	// Phase 7 07-02 append（D-27：仅末尾追加，不动 Phase 1-6 装配顺序）
 	analyticsSvc := analytics.NewService(gdb)

@@ -82,6 +82,15 @@ const (
 	CodeRenderFailed          = 10027 // 模板渲染失败（text/template execute 错）
 	CodePdfFontMissing        = 10028 // PDF 渲染字体缺失
 	CodeUnsupportedFormat     = 10029 // 不支持的导出格式
+
+	// Phase 6 物料 Excel 导入（D-27 append-only；10077-10079 预留）。
+	// 占用 10080-10083 4 个连续码：10080 文件非法 / 10081 空表 / 10082 超行上限 / 10083 任务不存在。
+	// 选 10080 起因：10021-10029 报告 / 10030-10033 物料 / 10040-10042 附件 / 10050-10064 检验+NCR /
+	// 10070-10076 调度+仪表盘均已占；10077-10079 留作下一个新增模块的余量。
+	CodeImportInvalidExcel = 10080 // 上传文件不是合法 Excel（excelize.OpenReader 失败）
+	CodeImportEmpty        = 10081 // Excel 无数据行（仅表头或全空）
+	CodeImportTooLarge     = 10082 // 超过单次导入行数上限（默认 10000；T-06-03a-4 mitigation）
+	CodeImportJobNotFound  = 10083 // 导入任务 ID 不存在（in-memory job 表查不到）
 )
 
 // 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
@@ -149,6 +158,12 @@ var (
 	ErrRenderFailed           = BusinessError{Code: CodeRenderFailed, Msg: "模板渲染失败"}
 	ErrPdfFontMissing         = BusinessError{Code: CodePdfFontMissing, Msg: "PDF 字体缺失"}
 	ErrUnsupportedFormat      = BusinessError{Code: CodeUnsupportedFormat, Msg: "不支持的导出格式"}
+
+	// Phase 6 物料 Excel 导入哨兵（D-27 append-only；与上方 const 段对齐）。
+	ErrImportInvalidExcel = BusinessError{Code: CodeImportInvalidExcel, Msg: "文件不是合法 Excel"}
+	ErrImportEmpty        = BusinessError{Code: CodeImportEmpty, Msg: "Excel 无数据行"}
+	ErrImportTooLarge     = BusinessError{Code: CodeImportTooLarge, Msg: "导入行数超过上限"}
+	ErrImportJobNotFound  = BusinessError{Code: CodeImportJobNotFound, Msg: "导入任务不存在"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。
