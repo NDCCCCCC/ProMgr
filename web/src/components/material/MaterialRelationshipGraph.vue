@@ -3,6 +3,7 @@
 //
 // tree-shake 入口（echarts/core，禁 import * from 'echarts'，PITFALLS §tree-shake）。
 // 服务端 BFS 聚合 {nodes,edges}（04-02）；50 节点硬上限 → ErrGraphTooLarge(code=10033) → el-empty 兜底（D-24）。
+// ResizeObserver 驱动 deferred init（懒加载 tab 首屏 clientWidth=0 时不 init，等真实宽度）+ resize + 干净清理（disconnect 先于 dispose）。
 // onBeforeUnmount chart.dispose（PITFALLS §6 内存泄漏）。
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -15,6 +16,12 @@ const props = withDefaults(defineProps<{ materialId: number; depth?: number }>()
 const router = useRouter()
 const chartEl = ref<HTMLElement | null>(null)
 let chart: echarts.ECharts | null = null
+// ResizeObserver 驱动 deferred init：懒加载 tab 首屏 clientWidth=0 时不 init，等真实宽度回调；
+// 后续尺寸变化触发 chart.resize 让 force 布局在新画布内重新迭代力学。
+let resizeObserver: ResizeObserver | null = null
+// init 幂等守卫位 —— ResizeObserver 首次 observe 会立即用当前尺寸（可能为 0）回调一次（spec 允许），
+// 需此守卫位 + width>0 双检查避免以 0 宽 init 或重复 init。
+let didInit = false
 const loading = ref(false)
 // GRAPH_TOO_LARGE 兜底：显示 el-empty（D-24）
 const tooLarge = ref(false)
@@ -107,18 +114,36 @@ async function fetchGraph() {
 
 onMounted(() => {
   registerParchmentTheme()
-  if (chartEl.value) {
-    chart = echarts.init(chartEl.value, 'parchment', { renderer: 'canvas', height: 480 })
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    chart.on('click', (params: any) => {
-      // echarts 事件回调参数为 ECElementEvent（data 形态多变），这里窄取 graph node 点击。
-      const p = params as { dataType?: string; data?: { id?: number } }
-      if (p.dataType === 'node' && p.data?.id) {
-        router.push(`/materials/${p.data.id}?from=graph&material=${props.materialId}`)
-      }
-    })
-    fetchGraph()
-  }
+  if (!chartEl.value) return
+  // 不在 onMounted 同步判断 clientWidth>0 然后 init —— mount 那一帧 clientWidth 仍是 0（懒加载
+  // tab 刚从 display:none 切到 block，下一帧才布局完成）。必须用 ResizeObserver 异步等布局完成拿到
+  // 真实宽度再 init，这是根治「force 布局以 0 宽初始化 → 节点被 gravity 拉到左侧永久挤在左上角」的唯一办法。
+  resizeObserver = new ResizeObserver((entries) => {
+    if (!didInit) {
+      // 首次 init 分支：等真实宽度（ResizeObserver spec 允许首次回调 width=0，必须 width>0 检查）
+      const width = entries[0]?.contentRect.width ?? chartEl.value?.clientWidth ?? 0
+      if (width <= 0) return // 等下一帧布局完成
+      didInit = true
+      // 不传 height: 480 —— 让 ECharts 同时从 DOM 读 width + height（CSS .graph-canvas 已提供 480px 高）。
+      // 旧代码只传 height 让 width 走 DOM fallback=0 正是本 bug 成因之一。
+      chart = echarts.init(chartEl.value, 'parchment', { renderer: 'canvas' })
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      chart.on('click', (params: any) => {
+        // echarts 事件回调参数为 ECElementEvent（data 形态多变），这里窄取 graph node 点击。
+        const p = params as { dataType?: string; data?: { id?: number } }
+        if (p.dataType === 'node' && p.data?.id) {
+          router.push(`/materials/${p.data.id}?from=graph&material=${props.materialId}`)
+        }
+      })
+      fetchGraph()
+    } else if (chart) {
+      // 后续 resize 分支：窗口缩放 / 侧栏折叠导致 .graph-canvas 尺寸变化时，让 ECharts 在新尺寸下
+      // 重新计算 canvas 与布局；force 布局会在新画布内重新迭代力学，节点重新展开（resize 自愈）。
+      chart.resize()
+    }
+  })
+  // observe 的 target 是 .graph-canvas 本身（chartEl.value），不是它的父 .graph-wrap。
+  resizeObserver.observe(chartEl.value)
 })
 
 watch(
@@ -127,9 +152,12 @@ watch(
 )
 
 onBeforeUnmount(() => {
-  // PITFALLS §6：chart.dispose 防内存泄漏
+  // PITFALLS §6：先断观察者再释放图表实例，避免 disconnect 触发最后一次回调命中已 dispose 的 chart。
+  resizeObserver?.disconnect()
+  resizeObserver = null
   chart?.dispose()
   chart = null
+  didInit = false // 组件实例语义上保持幂等（Vue setup 只跑一次，但好习惯）
 })
 </script>
 
