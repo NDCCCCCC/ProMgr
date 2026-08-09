@@ -57,11 +57,17 @@ func (s *Service) SearchLibrary(ctx context.Context, a actor.Actor, filter Analy
 			"problem_library.root_causes_json, problem_library.pca_summary, problem_library.created_at")
 
 	// 全参数化 LIKE（T-07-05 mitigate）：pattern 仅作 ? 占位符的 value，绝不拼 SQL 片段
+	//
+	// Phase 7 07-REVIEW WR-03 fix：escape LIKE 元字符（% _ \）—— 参数化已杜绝 SQL 注入，
+	// 但用户输入里的字面 %/_ 仍会被 LIKE 当作通配符（搜「100%」命中全表、搜「v1.2_b」命中
+	// 「v1X2Xb」）。escape 后用 ESCAPE '\\' 显式声明转义符，SQLite/MySQL 均兼容。
+	// problem_library.defect_code 形如「ELECTRICAL-VOLT」「R-MP-100R-0603」常含下划线/连字符，
+	// 不 escape 会让 part-number 检索结果过宽。
 	kw = strings.TrimSpace(kw)
 	if kw != "" {
-		pattern := "%" + kw + "%"
+		pattern := "%" + escapeLike(kw) + "%"
 		q = q.Where(
-			"problem_library.defect_code LIKE ? OR problem_library.root_causes_json LIKE ? OR problem_library.pca_summary LIKE ?",
+			"problem_library.defect_code LIKE ? ESCAPE '\\' OR problem_library.root_causes_json LIKE ? ESCAPE '\\' OR problem_library.pca_summary LIKE ? ESCAPE '\\'",
 			pattern, pattern, pattern,
 		)
 	}
@@ -90,4 +96,17 @@ func (s *Service) SearchLibrary(ctx context.Context, a actor.Actor, filter Analy
 		})
 	}
 	return out, nil
+}
+
+// escapeLike 转义 SQL LIKE 元字符（\ % _），让用户输入里的字面 %/_ 不被当作通配符。
+//
+// 配合 LIKE ? ESCAPE '\\' 使用：SQLite 在声明 ESCAPE 后会把 \ 视为转义符；MySQL 默认同样
+// 行为。注意：必须先转义 \ 自身，否则输入「a\b」会变成「a\b」→「a\\b」（正确）而非漏转。
+//
+// 不防 SQL 注入（参数化已防），只防「搜 100% 命中全表」这类语义异常。
+func escapeLike(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, `%`, `\%`)
+	s = strings.ReplaceAll(s, `_`, `\_`)
+	return s
 }
