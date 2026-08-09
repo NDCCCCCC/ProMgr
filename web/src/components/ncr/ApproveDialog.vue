@@ -12,7 +12,7 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as ncrApi from '@/api/ncr'
-import type { NcrDisposition } from '@/api/ncr'
+import { NCR_CODES, type NcrDisposition } from '@/api/ncr'
 
 const props = defineProps<{
   modelValue: boolean
@@ -56,7 +56,9 @@ async function onSubmit(): Promise<void> {
     resetForm()
   } catch (e: unknown) {
     const err = e as { code?: number; message?: string }
-    if (err.code === 10059 || /signed|已签/i.test(err.message || '')) {
+    // CR-04: AlreadySigned = 10063 (was hardcoded 10059 = NoWhy5). Match the
+    // actual server message '处置会签已签核，不可重复签'.
+    if (err.code === NCR_CODES.AlreadySigned || /已签|签核|signed/i.test(err.message || '')) {
       ElMessage.error('已签核，不可重复签')
     } else {
       // http interceptor 已弹通用 ElMessage

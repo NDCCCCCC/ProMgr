@@ -12,7 +12,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as ncrApi from '@/api/ncr'
-import type { NcrTeamMember } from '@/api/ncr'
+import { NCR_CODES, type NcrTeamMember } from '@/api/ncr'
 
 const props = defineProps<{
   ncrId: number
@@ -73,7 +73,9 @@ async function onSubmit(): Promise<void> {
     emit('saved')
   } catch (e: unknown) {
     const err = e as { code?: number; message?: string }
-    if (err.code === 10061 || /exist|重复/i.test(err.message || '')) {
+    // CR-04: ErrNcrTeamMemberExists maps to ErrConflict = 10005 (was 10061 =
+    // NoVerificationRecord). Server message is '该用户已在小组中'.
+    if (err.code === NCR_CODES.Conflict || /已在小组中|exist|重复/i.test(err.message || '')) {
       ElMessage.error('该用户已在小组中')
     } else {
       // http interceptor 已弹通用 ElMessage

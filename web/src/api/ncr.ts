@@ -63,6 +63,31 @@ export type NcrIcaAction = 'rework' | 'rework_select' | 'use_as_is' | 'scrap' | 
 export type DStep = 'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 'D7' | 'D8'
 
 // ============================================================
+// 后端 NCR 业务错误码（单一真相源，逐字对齐 internal/service/errors.go）
+// ============================================================
+//
+// 组件里**禁止**裸写数字错误码——一律引用 NCR_CODES.X。Phase 5 code-review CR-04
+// 的根因就是 5 个组件各自写死了偏移过的码（执行期把 10050–10060 挪到 10054–10064，
+// 前端却仍用旧码）→ 每个 catch 都 off-by-N。集中后再重排就不会悄悄错位。
+export const NCR_CODES = {
+  NotFound: 10054,
+  InvalidStatus: 10055,
+  TeamEmpty: 10056,
+  NoLeader: 10057,
+  NoRootCause: 10058,
+  NoWhy5: 10059,
+  IcaMissingSegment: 10060,
+  NoVerificationRecord: 10061,
+  FishboneTooLarge: 10062,
+  AlreadySigned: 10063,
+  CauseHasChildren: 10064,
+  /** 命名别名：ErrNcrTeamMemberExists 映射到通用 ErrConflict (10005)。 */
+  Conflict: 10005,
+  /** 命名别名：ErrNcrIcaSegmentInvalid 映射到通用 ErrValidation (10003)。 */
+  Validation: 10003,
+} as const
+
+// ============================================================
 // 接口契约（snake_case 对齐后端 DTO）
 // ============================================================
 

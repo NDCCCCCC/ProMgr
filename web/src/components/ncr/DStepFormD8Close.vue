@@ -11,7 +11,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as ncrApi from '@/api/ncr'
-import type { NcrStep } from '@/api/ncr'
+import { NCR_CODES, type NcrStep } from '@/api/ncr'
 
 const props = defineProps<{
   ncrId: number
@@ -54,9 +54,12 @@ async function onSubmit(): Promise<void> {
     emit('saved')
   } catch (e: unknown) {
     const err = e as { code?: number; message?: string }
-    if (err.code === 10054 || /root cause|根因/i.test(err.message || '')) {
+    // CR-04: NoRootCause = 10058 (was 10054 = NotFound); InvalidStatus = 10055
+    // (was 10051 = TestParamCodeConflict). Match the real server messages
+    // 'D4 必填：至少 1 个根本原因' and '状态机非法跳转'.
+    if (err.code === NCR_CODES.NoRootCause || /root cause|根因/i.test(err.message || '')) {
       ElMessage.error('请先完成 D4 根本原因录入')
-    } else if (err.code === 10051 || /status/i.test(err.message || '')) {
+    } else if (err.code === NCR_CODES.InvalidStatus || /非法跳转|状态机|status/i.test(err.message || '')) {
       ElMessage.error('当前状态不允许结案，请先推进至 corrective')
     } else {
       // http interceptor 已弹通用 ElMessage

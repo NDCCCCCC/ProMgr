@@ -12,6 +12,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as ncrApi from '@/api/ncr'
+import { NCR_CODES } from '@/api/ncr'
 import * as testrecordApi from '@/api/testrecord'
 import { useNcrStore } from '@/stores/ncr'
 import { filterTestRecords, type TestRecordLite } from './_dstep-helpers'
@@ -105,7 +106,8 @@ async function onSubmit(): Promise<void> {
     emit('saved')
   } catch (e: unknown) {
     const err = e as { code?: number; message?: string }
-    if (err.code === 10057 || /verification/i.test(err.message || '')) {
+    // CR-04: NoVerificationRecord = 10061 (was 10057 = NoLeader).
+    if (err.code === NCR_CODES.NoVerificationRecord || /verification|验证/i.test(err.message || '')) {
       ElMessage.error('请选择同批次的有效检验记录')
     }
     // 其他错误由 http interceptor 弹
