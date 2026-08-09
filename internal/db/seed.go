@@ -250,6 +250,10 @@ func SeedBusinessIfEmpty(db *gorm.DB, base SeedStats) (SeedStats, error) {
 		if err := seedScheduleJobsInto(tx, &stats); err != nil {
 			return err
 		}
+		// Phase 6 06-03b Mock ERP/MES 同步配置（D-27 append-only：2 built-in configs，幂等）
+		if err := seedSyncConfigsInto(tx, &stats); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
@@ -1658,4 +1662,82 @@ func computeNextRunAt(spec string, from time.Time) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("parse cron %q: %w", spec, err)
 	}
 	return sched.Next(from), nil
+}
+
+// —— Phase 6 06-03b Mock ERP/MES 同步配置种子（D-27 append-only，与 06-01a schedule 同款模式）——
+
+// seedSyncConfigSpec 描述一个内置 Mock ERP/MES 同步配置。
+type seedSyncConfigSpec struct {
+	Code      string
+	Name      string
+	System    string
+	Direction model.SyncDirection
+	Endpoint  string
+	AuthType  string
+	Enabled   bool
+	Remark    string
+}
+
+// seedSyncConfigSpecs 是 06-03b must_haves 锁定的 2 个内置 Mock ERP/MES 配置：
+//
+//	erp_mock_inbound   ERP inbound，启用 —— 主演示载体（admin 触发后立即生成 demo payload）
+//	mes_mock_inbound   MES inbound，禁用 —— 备用通道（admin 启用后可演示）
+//
+// Endpoint 走 mock:// scheme，明示这是 Mock 而非真实 URL（避免被误读为真实集成）。
+// AuthType 用 api_key（占位；Mock 永远不会发出真实 HTTP 请求）。
+var seedSyncConfigSpecs = []seedSyncConfigSpec{
+	{
+		Code:      "erp_mock_inbound",
+		Name:      "Mock ERP 同步（演示）",
+		System:    "erp",
+		Direction: model.SyncDirectionInbound,
+		Endpoint:  "mock://erp.local/api/v1",
+		AuthType:  "api_key",
+		Enabled:   true,
+		Remark:    "Mock ERP/MES 同步切片：演示 admin 触发后从 ncrs + batches 表派生 ERP 响应负载（06-03b Q3 locked Option A）",
+	},
+	{
+		Code:      "mes_mock_inbound",
+		Name:      "Mock MES 同步（演示）",
+		System:    "mes",
+		Direction: model.SyncDirectionInbound,
+		Endpoint:  "mock://mes.local/api/v1",
+		AuthType:  "api_key",
+		Enabled:   false,
+		Remark:    "Mock ERP/MES 同步切片：MES 通道默认禁用；admin 启用后可手动触发演示",
+	},
+}
+
+// seedSyncConfigsInto 注入 2 个内置 Mock ERP/MES 同步配置（按 code 幂等）。
+//
+// 与 seedScheduleJobsInto 同款模式：查 code 唯一 → 有跳过 / 无插入。
+// 失败容忍：insert 失败直接返 err 让上层事务回滚（与 schedule 一致；与 schedule 不同，
+// sync_config 没有 cron spec 需要解析，不会失败容忍 skip）。
+func seedSyncConfigsInto(tx *gorm.DB, stats *SeedStats) error {
+	for _, spec := range seedSyncConfigSpecs {
+		var existing model.SyncConfig
+		err := tx.Where("code = ?", spec.Code).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup sync config %s: %w", spec.Code, err)
+		}
+		cfg := model.SyncConfig{
+			Code:      spec.Code,
+			Name:      spec.Name,
+			System:    spec.System,
+			Direction: spec.Direction,
+			Endpoint:  spec.Endpoint,
+			AuthType:  spec.AuthType,
+			Enabled:   spec.Enabled,
+			Remark:    spec.Remark,
+		}
+		if err := tx.Create(&cfg).Error; err != nil {
+			return fmt.Errorf("create sync config %s: %w", spec.Code, err)
+		}
+		stats.Inserted++
+	}
+	return nil
 }

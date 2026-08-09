@@ -6,14 +6,12 @@
 //
 // 业务错误以 service.BusinessError 形式表达；handler 层把 sentinel 映射到 HTTP/code。
 // 错误哨兵 re-export 在 errors.go；本文件提供 Service 聚合根 + 配置 CRUD。
-//
-// **RED 阶段（本提交）**：所有被测方法返 errRedPhase；4 plan-named 测试均失败。
-// GREEN 阶段替换为真实实装（CRUD + MockRun + RetryLog）。
 package sync
 
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"gorm.io/gorm"
 
@@ -21,12 +19,6 @@ import (
 	"github.com/CPIC/promgr/internal/service"
 	"github.com/CPIC/promgr/internal/service/actor"
 )
-
-// errRedPhase 是 RED 阶段的占位错误；GREEN 阶段被真实业务逻辑替换。
-//
-// 用非哨兵 error（非 service.ErrValidation 等）避免 RED 测试因 sentinel 巧合
-// 假 GREEN（同款 04-02 deviation #4 教训）。
-var errRedPhase = errors.New("sync: RED phase stub — pending GREEN implementation")
 
 // Service 是外部系统集成业务用例聚合根（Mock ERP/MES）。
 //
@@ -62,47 +54,128 @@ type UpdateConfigInput struct {
 }
 
 // CreateConfig 新建同步配置。权限 sync:write；code 唯一。
-//
-// RED stub：返 errRedPhase。GREEN 阶段实装 CRUD（mirror material.Service.Create）。
 func (s *Service) CreateConfig(ctx context.Context, a actor.Actor, in CreateConfigInput) (*model.SyncConfig, error) {
-	_ = ctx
-	_ = a
-	_ = in
-	return nil, errRedPhase
+	if !a.HasPerm(model.PermSyncWrite) {
+		return nil, service.ErrForbidden
+	}
+	if in.Code == "" || in.Name == "" || in.System == "" {
+		return nil, service.Validation(map[string]string{
+			"code":    "required",
+			"name":    "required",
+			"system":  "required",
+		})
+	}
+	// direction 兜底（空值默认 inbound）
+	dir := in.Direction
+	if dir == "" {
+		dir = model.SyncDirectionInbound
+	}
+
+	// code 唯一
+	var existing model.SyncConfig
+	err := s.DB.WithContext(ctx).Where("code = ?", in.Code).First(&existing).Error
+	switch {
+	case err == nil:
+		return nil, service.ErrCodeExists
+	case !errors.Is(err, gorm.ErrRecordNotFound):
+		return nil, fmt.Errorf("lookup sync_config: %w", err)
+	}
+
+	cfg := model.SyncConfig{
+		Code:      in.Code,
+		Name:      in.Name,
+		System:    in.System,
+		Direction: dir,
+		Endpoint:  in.Endpoint,
+		AuthType:  in.AuthType,
+		Enabled:   in.Enabled,
+		Remark:    in.Remark,
+	}
+	if err := s.DB.WithContext(ctx).Create(&cfg).Error; err != nil {
+		return nil, fmt.Errorf("create sync_config: %w", err)
+	}
+	return &cfg, nil
 }
 
-// ListConfigs 列出所有同步配置（含禁用）。权限 sync:read。
+// ListConfigs 列出所有同步配置（含禁用），按 id ASC。权限 sync:read。
 func (s *Service) ListConfigs(ctx context.Context, a actor.Actor) ([]model.SyncConfig, error) {
-	_ = ctx
-	_ = a
-	return nil, errRedPhase
+	if !a.HasPerm(model.PermSyncRead) {
+		return nil, service.ErrForbidden
+	}
+	var items []model.SyncConfig
+	if err := s.DB.WithContext(ctx).Order("id ASC").Find(&items).Error; err != nil {
+		return nil, fmt.Errorf("list sync_configs: %w", err)
+	}
+	return items, nil
 }
 
 // GetConfig 取单个同步配置。权限 sync:read。
 func (s *Service) GetConfig(ctx context.Context, a actor.Actor, id uint) (*model.SyncConfig, error) {
-	_ = ctx
-	_ = a
-	_ = id
-	return nil, errRedPhase
+	if !a.HasPerm(model.PermSyncRead) {
+		return nil, service.ErrForbidden
+	}
+	var cfg model.SyncConfig
+	if err := s.DB.WithContext(ctx).First(&cfg, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, service.ErrSyncConfigNotFound
+		}
+		return nil, fmt.Errorf("lookup sync_config: %w", err)
+	}
+	return &cfg, nil
 }
 
 // UpdateConfig 更新同步配置。权限 sync:write；id 必须存在。
 func (s *Service) UpdateConfig(ctx context.Context, a actor.Actor, id uint, in UpdateConfigInput) (*model.SyncConfig, error) {
-	_ = ctx
-	_ = a
-	_ = id
-	_ = in
-	return nil, errRedPhase
+	if !a.HasPerm(model.PermSyncWrite) {
+		return nil, service.ErrForbidden
+	}
+	var cfg model.SyncConfig
+	if err := s.DB.WithContext(ctx).First(&cfg, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, service.ErrSyncConfigNotFound
+		}
+		return nil, fmt.Errorf("lookup sync_config: %w", err)
+	}
+	if in.Name != nil {
+		cfg.Name = *in.Name
+	}
+	if in.Endpoint != nil {
+		cfg.Endpoint = *in.Endpoint
+	}
+	if in.AuthType != nil {
+		cfg.AuthType = *in.AuthType
+	}
+	if in.Enabled != nil {
+		cfg.Enabled = *in.Enabled
+	}
+	if in.Remark != nil {
+		cfg.Remark = *in.Remark
+	}
+	if err := s.DB.WithContext(ctx).Save(&cfg).Error; err != nil {
+		return nil, fmt.Errorf("update sync_config: %w", err)
+	}
+	return &cfg, nil
 }
 
-// DeleteConfig 删除同步配置。权限 sync:write；id 必须存在。
+// DeleteConfig 删除同步配置（物理删；BaseModel 无 DeletedAt）。权限 sync:write；id 必须存在。
+//
+// MVP 简化：同步配置数量极少（admin 自定义 + 2 内置），无外键级联复杂度；
+// 删除后历史 sync_logs 的 ConfigID 字段会指向不存在的行（foreign key RESTRICT
+// 会阻止删除 —— 见 model/sync.go SyncLog Config FK OnDelete:RESTRICT）。
+// 调用方应先确认该配置无日志关联（前端 UI 隐藏删除按钮 / 后续可加 service-level check）。
 func (s *Service) DeleteConfig(ctx context.Context, a actor.Actor, id uint) error {
-	_ = ctx
-	_ = a
-	_ = id
-	return errRedPhase
+	if !a.HasPerm(model.PermSyncWrite) {
+		return service.ErrForbidden
+	}
+	var cfg model.SyncConfig
+	if err := s.DB.WithContext(ctx).First(&cfg, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return service.ErrSyncConfigNotFound
+		}
+		return fmt.Errorf("lookup sync_config: %w", err)
+	}
+	if err := s.DB.WithContext(ctx).Delete(&cfg).Error; err != nil {
+		return fmt.Errorf("delete sync_config: %w", err)
+	}
+	return nil
 }
-
-// Compile-time guard: ensure Service stays in sync with the constructor signature
-// expected by main.go (06-01b 已装配 sync.NewService(gdb))。
-var _ = service.ErrForbidden
