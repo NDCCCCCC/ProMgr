@@ -78,11 +78,15 @@ type stepDTO struct {
 	Step        string `json:"step"`
 	Content     string `json:"content"`
 	Conclusion  string `json:"conclusion"`
+	DueAt       string `json:"due_at,omitempty"`
 	CompletedAt string `json:"completed_at,omitempty"`
 }
 
 func toStepDTO(s *model.NcrStep) stepDTO {
 	dto := stepDTO{Step: string(s.Step), Content: s.Content, Conclusion: s.Conclusion}
+	if s.DueAt != nil {
+		dto.DueAt = s.DueAt.Format("2006-01-02T15:04:05Z07:00")
+	}
 	if s.CompletedAt != nil {
 		dto.CompletedAt = s.CompletedAt.Format("2006-01-02T15:04:05Z07:00")
 	}
@@ -613,16 +617,31 @@ func (h *API) HandleUpdateStep(c *gin.Context) {
 	var req struct {
 		Content    string `json:"content"`
 		Conclusion string `json:"conclusion"`
+		DueAt      string `json:"due_at"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		Fail(c, service.CodeValidation, "请求参数校验失败")
 		return
 	}
+	// CR-05: persist D5 计划完成日. Accept date-only (YYYY-MM-DD, from the
+	// el-date-picker) or full RFC3339.
+	var dueAt *time.Time
+	if req.DueAt != "" {
+		t, perr := time.Parse("2006-01-02", req.DueAt)
+		if perr != nil {
+			t, perr = time.Parse(time.RFC3339, req.DueAt)
+			if perr != nil {
+				Fail(c, service.CodeValidation, "due_at 格式非法")
+				return
+			}
+		}
+		dueAt = &t
+	}
 	a, _ := middleware.FromGin(c)
 	// Delegated to Service.SaveStep: whitelist {D1..D8}, D-26 ownership, tx with
 	// validate-before-complete so a failing RequiredFields check rolls the write
 	// back instead of persisting a half-finished step as complete (CR-02).
-	step, err := h.Ncr.SaveStep(c.Request.Context(), a, id, stepKey, req.Content, req.Conclusion)
+	step, err := h.Ncr.SaveStep(c.Request.Context(), a, id, stepKey, req.Content, req.Conclusion, dueAt)
 	if err != nil {
 		writeNcrError(c, err)
 		return

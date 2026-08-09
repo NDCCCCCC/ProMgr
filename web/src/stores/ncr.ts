@@ -184,7 +184,7 @@ export const useNcrStore = defineStore('ncr', () => {
 
   async function updateStep(
     step: DStep,
-    payload: { content: string; conclusion?: string; owner_id?: number }
+    payload: { content: string; conclusion?: string; due_at?: string; owner_id?: number }
   ): Promise<void> {
     if (!currentNcr.value) throw new Error('NCR 未加载')
     await ncrApi.updateStep(currentNcr.value.id, step, payload)

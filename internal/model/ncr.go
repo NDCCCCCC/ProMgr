@@ -122,6 +122,9 @@ type NcrStep struct {
 	Content     string     `gorm:"type:text" json:"content"`
 	Conclusion  string     `gorm:"type:text" json:"conclusion"`
 	OwnerID     *uint      `gorm:"index:idx_ncr_step_owner" json:"owner_id"`
+	// DueAt 是该步骤的计划完成日（D-11：D5 = Content + owner + 计划完成日）。Phase 5
+	// code-review CR-05：之前前端收集 + 校验了 due_at 却从不出现在 payload 里，UI 死字段。
+	DueAt       *time.Time `json:"due_at,omitempty"`
 	CompletedAt *time.Time `json:"completed_at"`
 
 	Ncr   *Ncr  `gorm:"foreignKey:NcrID;constraint:OnDelete:RESTRICT,OnUpdate:CASCADE" json:"ncr,omitempty"`

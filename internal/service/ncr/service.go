@@ -556,7 +556,9 @@ var allowedDSteps = map[model.DStep]bool{
 // Replaces the old handler-side FirstOrCreate-then-validate path which persisted
 // CompletedAt before validation and accepted arbitrary step keys (e.g. "D9").
 // step MUST be in {D1..D8}; D-26 ownership enforced via assertCanMutate (WR-01).
-func (s *Service) SaveStep(ctx context.Context, a actor.Actor, ncrID uint, step, content, conclusion string) (*model.NcrStep, error) {
+// dueAt persists the step's planned completion date (D-11 D5; CR-05) — nil clears
+// it; only D5 currently sends it.
+func (s *Service) SaveStep(ctx context.Context, a actor.Actor, ncrID uint, step, content, conclusion string, dueAt *time.Time) (*model.NcrStep, error) {
 	if !a.HasPerm(model.PermNcrWrite) {
 		return nil, service.ErrForbidden
 	}
@@ -587,7 +589,8 @@ func (s *Service) SaveStep(ctx context.Context, a actor.Actor, ncrID uint, step,
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		existing = model.NcrStep{
-			NcrID: ncrID, Step: stepKey, Content: content, Conclusion: conclusion, OwnerID: ownerID,
+			NcrID: ncrID, Step: stepKey, Content: content, Conclusion: conclusion,
+			OwnerID: ownerID, DueAt: dueAt,
 		}
 		if err := tx.Create(&existing).Error; err != nil {
 			tx.Rollback()
@@ -599,6 +602,7 @@ func (s *Service) SaveStep(ctx context.Context, a actor.Actor, ncrID uint, step,
 	default:
 		existing.Content = content
 		existing.Conclusion = conclusion
+		existing.DueAt = dueAt
 		if ownerID != nil {
 			existing.OwnerID = ownerID
 		}

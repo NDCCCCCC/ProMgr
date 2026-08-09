@@ -151,6 +151,8 @@ export interface NcrStep {
   content: string
   conclusion: string
   owner_id: number | null
+  /** D-step 计划完成日（D5；RFC3339 或 null）。 */
+  due_at: string | null
   completed_at: string | null
 }
 
@@ -226,6 +228,8 @@ export interface CloseNcrPayload {
 export interface UpdateStepPayload {
   content: string
   conclusion?: string
+  /** D5 计划完成日（YYYY-MM-DD 或 RFC3339；CR-05）。 */
+  due_at?: string
   owner_id?: number
 }
 

@@ -62,6 +62,10 @@ async function loadExisting(): Promise<void> {
     const d5 = (env.data || []).find((s: NcrStep) => s.step === 'D5')
     if (d5) {
       form.content = d5.content || ''
+      // CR-05: reload the persisted 计划完成日 (RFC3339 → YYYY-MM-DD for the
+      // el-date-picker value-format).
+      form.due_at = d5.due_at ? d5.due_at.slice(0, 10) : ''
+      form.owner_id = d5.owner_id ?? form.owner_id
     }
     // 已有 post_pca scopes
     const icaEnv = await ncrApi.listIcaScopes(props.ncrId)
@@ -88,6 +92,8 @@ async function onSubmit(): Promise<void> {
     await ncrApi.updateStep(props.ncrId, 'D5', {
       content: form.content,
       owner_id: form.owner_id,
+      // CR-05: actually persist the 计划完成日 (D-11 D5 required field).
+      due_at: form.due_at,
       conclusion: '',
     })
     // 可选 post_pca 行（若启用且有数据）
