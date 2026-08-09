@@ -65,6 +65,23 @@ func (s *Service) CreateConfig(ctx context.Context, a actor.Actor, in CreateConf
 			"system":  "required",
 		})
 	}
+	// WR-08: 枚举值校验。原实现只查非空，不查是否在合法集合内 —— admin 可存
+	// Direction="sideways" / System="fake-system" 等垃圾值，污染列表视图与未来真实集成。
+	// System 取值集对齐 model.SyncConfig 字段注释（erp / mes / plm，比 REVIEW.md 列举的
+	// {erp,mes} 多一个文档化的 plm，避免误拒合法配置）；Direction 对齐 model.SyncDirection
+	// 两个常量（空值允许，下方兜底为 inbound）。
+	switch in.Direction {
+	case "", model.SyncDirectionInbound, model.SyncDirectionOutbound:
+		// ok（空值在下方兜底为 inbound）
+	default:
+		return nil, service.Validation(map[string]string{"direction": "must be inbound or outbound"})
+	}
+	switch in.System {
+	case "erp", "mes", "plm":
+		// ok
+	default:
+		return nil, service.Validation(map[string]string{"system": "must be one of: erp, mes, plm"})
+	}
 	// direction 兜底（空值默认 inbound）
 	dir := in.Direction
 	if dir == "" {
