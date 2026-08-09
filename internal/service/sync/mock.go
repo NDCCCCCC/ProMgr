@@ -166,7 +166,14 @@ func (s *Service) MockRun(ctx context.Context, a actor.Actor, cfg model.SyncConf
 	// 用一个固定的「纪元」时间戳（不动态），让相同 cfg.ID 永远生成相同 payload。
 	// 业务上：演示同步发生在「现在」，但 mock 的目的是展示 shape 而非真实时间；
 	// 真正的 SyncLog.StartedAt/FinishedAt 是 DB 里的真实时间戳。
-	payload.Timestamp = "2026-08-09T00:00:00Z"
+	//
+	// IN-03: 早期实现把 timestamp 钉死到「写代码当天的 2026-08-09T00:00:00Z」，那之后
+	// 几个月，UI 上 surfaced 的 mock timestamp 就会显得明显 stale（reviewer 指出的
+	// long-term UX oddity）。改钉到 Unix epoch（1970-01-01T00:00:00Z）：一眼可识别为
+	// 占位/合成值，不会随时间推移变得「stale」，且与 SyncLog.StartedAt/FinishedAt（DB
+	// wall-clock）的对比更直观地告诉读者「payload 里的 timestamp 是 shape demo，不是
+	// 真实运行时间」。同样保留严格确定性。
+	payload.Timestamp = "1970-01-01T00:00:00Z"
 
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {
