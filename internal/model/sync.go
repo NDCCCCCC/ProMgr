@@ -43,6 +43,17 @@ type SyncLog struct {
 	Result     SyncResult `gorm:"type:varchar(16);not null;index:idx_sync_log_result" json:"result"`
 	RecordsIn  int        `gorm:"not null;default:0" json:"records_in"`
 	RecordsOut int        `gorm:"not null;default:0" json:"records_out"`
+	// Message 是 polymorphic free-text 列，承载两种 shape（按调用路径区分，无类型 discriminator）：
+	//
+	//   1. RunConfig 路径（internal/service/sync/retry.go RunConfig）：Message = MockRun.PayloadJSON
+	//      —— 纯 JSON 字符串，能被 json.Unmarshal 直接解析（mockPayload shape）。
+	//
+	//   2. RetryLog 路径（retry.go RetryLog）：Message = fmt.Sprintf("[retry of #%d] %s", origLogID, PayloadJSON)
+	//      —— 带 "[retry of #X] " 前缀的 JSON。json.Unmarshal 直接解析会 fail（前缀不是合法 JSON）；
+	//        必须先剥前缀。前缀里的 X 是原始 SyncLog.ID（uint）。
+	//
+	// 该 polymorphic 是设计权衡（06-03b plan invariant "no new column"），解析方应使用
+	// internal/service/sync.ParseLogMessage 而非裸 json.Unmarshal，以透明处理两种 shape。
 	Message    string     `gorm:"type:text" json:"message"`
 	StartedAt  time.Time  `gorm:"index:idx_sync_log_started_at" json:"started_at"`
 	FinishedAt *time.Time `json:"finished_at"`
