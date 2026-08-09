@@ -41,7 +41,7 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 			api.HandleMe,
 		)
 
-		// —— Products（4 endpoints）——
+		// —— Products（6 endpoints）——
 		products := v1.Group("/products", middleware.JWT(authSvc))
 		{
 			products.GET("",
@@ -50,12 +50,19 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 			products.POST("",
 				middleware.RequirePerm(model.PermProductWrite),
 				api.HandleCreateProduct)
+			products.GET("/:id",
+				middleware.RequirePerm(model.PermProductRead),
+				api.HandleGetProduct)
 			products.PUT("/:id",
 				middleware.RequirePerm(model.PermProductWrite),
 				api.HandleUpdateProduct)
 			products.POST("/:id/deactivate",
 				middleware.RequirePerm(model.PermProductDeactivate),
 				api.HandleDeactivateProduct)
+			// activate 复用 PermProductDeactivate（启停同属产品生命周期管理；不扩 RBAC 矩阵）
+			products.POST("/:id/activate",
+				middleware.RequirePerm(model.PermProductDeactivate),
+				api.HandleActivateProduct)
 		}
 
 		// —— Batches（3 endpoints + 3 board sub-routes，Phase 2）——

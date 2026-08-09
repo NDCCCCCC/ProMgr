@@ -123,6 +123,31 @@ func (h *API) HandleListProducts(c *gin.Context) {
 	}})
 }
 
+// HandleGetProduct GET /api/v1/products/:id
+//
+// @Summary    获取产品型号详情
+// @Tags       Products
+// @Security   BearerAuth
+// @Produce    json
+// @Param      id  path  int  true  "产品 ID"
+// @Success    200 {object} Envelope{data=productDTO}
+// @Failure    200 {object} APIError  "业务错误（FORBIDDEN/VALIDATION 等）"
+// @Router     /products/{id} [get]
+func (h *API) HandleGetProduct(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		Fail(c, service.CodeValidation, "id 非法")
+		return
+	}
+	a, _ := middleware.FromGin(c)
+	p, err := h.Product.Get(c.Request.Context(), a, uint(id))
+	if err != nil {
+		writeProductError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, Envelope{Code: 0, Message: "ok", Data: toProductDTO(p)})
+}
+
 // updateProductRequest 是 PUT /products/:id 的入参。
 type updateProductRequest struct {
 	Name        *string `json:"name"`
@@ -183,6 +208,30 @@ func (h *API) HandleDeactivateProduct(c *gin.Context) {
 	}
 	a, _ := middleware.FromGin(c)
 	p, err := h.Product.Deactivate(c.Request.Context(), a, uint(id))
+	if err != nil {
+		writeProductError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, Envelope{Code: 0, Message: "ok", Data: toProductDTO(p)})
+}
+
+// HandleActivateProduct POST /api/v1/products/:id/activate
+//
+// @Summary    重新启用产品型号
+// @Tags       Products
+// @Security   BearerAuth
+// @Produce    json
+// @Param      id  path  int  true  "产品 ID"
+// @Success    200 {object} Envelope{data=productDTO}
+// @Router     /products/{id}/activate [post]
+func (h *API) HandleActivateProduct(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		Fail(c, service.CodeValidation, "id 非法")
+		return
+	}
+	a, _ := middleware.FromGin(c)
+	p, err := h.Product.Activate(c.Request.Context(), a, uint(id))
 	if err != nil {
 		writeProductError(c, err)
 		return

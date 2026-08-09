@@ -50,3 +50,7 @@ export function updateProduct(id: number, payload: UpdateProductPayload): Promis
 export function deactivateProduct(id: number): Promise<ApiEnvelope<Product>> {
   return http.post<ApiEnvelope<Product>>(`/products/${id}/deactivate`).then((r) => r.data)
 }
+
+export function activateProduct(id: number): Promise<ApiEnvelope<Product>> {
+  return http.post<ApiEnvelope<Product>>(`/products/${id}/activate`).then((r) => r.data)
+}

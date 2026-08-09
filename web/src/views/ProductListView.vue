@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listProducts, deactivateProduct, type Product } from '@/api/product'
+import { listProducts, deactivateProduct, activateProduct, type Product } from '@/api/product'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -69,6 +69,23 @@ async function onDeactivate(row: Product) {
   fetchData()
 }
 
+// onActivate 补齐 D-22 单向停用设计的反向路径：停用产品可重新启用。
+// 复用 product:deactivate 权限码（启停同属产品生命周期管理，不扩 RBAC 矩阵）。
+async function onActivate(row: Product) {
+  try {
+    await ElMessageBox.confirm(`确定启用产品 ${row.code}?启用后可重新在该产品下创建试制批次。`, '启用确认', {
+      confirmButtonText: '启用',
+      cancelButtonText: '取消',
+      type: 'info'
+    })
+  } catch {
+    return
+  }
+  await activateProduct(row.id)
+  ElMessage.success('已启用')
+  fetchData()
+}
+
 function statusTagType(s: string) {
   return s === 'active' ? 'success' : 'info'
 }
@@ -114,14 +131,25 @@ onMounted(fetchData)
         <template #default="{ row }">
           <el-button size="small" @click="onDetail(row)">详情</el-button>
           <el-button v-perm="'product:write'" size="small" @click="onEdit(row)">编辑</el-button>
+          <!-- 启停互斥：active 行显示「停用」(danger)；inactive 行显示「启用」(primary)。
+               v-perm 双向均用 product:deactivate（启停复用同权，不扩 RBAC 矩阵）。 -->
           <el-button
+            v-if="row.status === 'active'"
             v-perm="'product:deactivate'"
             size="small"
             type="danger"
-            :disabled="row.status === 'inactive'"
             @click="onDeactivate(row)"
           >
             停用
+          </el-button>
+          <el-button
+            v-else
+            v-perm="'product:deactivate'"
+            size="small"
+            type="primary"
+            @click="onActivate(row)"
+          >
+            启用
           </el-button>
         </template>
       </el-table-column>

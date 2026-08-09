@@ -69,3 +69,40 @@ func TestRouterNoRouteSPAFallback(t *testing.T) {
 	require.True(t, strings.Contains(w4.Header().Get("Content-Type"), "application/json"))
 	require.Contains(t, w4.Body.String(), "NOT_FOUND")
 }
+
+// TestRouterProductsDetailRouteRegistered 验证 GET /api/v1/products/:id 已注册（regression
+// for product-detail-404：修复前请求落入 NoRoute → 404 "NOT_FOUND"；修复后命中 products 组
+// JWT 中间件 → 401 code:10001）。本测试只校验路由注册，不需要真实 service —— 缺 Bearer 头
+// 时 JWT() 在 ParseToken 之前就 abort（jwt.go:88-92），故 NewAPI(nil, ...) 安全。
+func TestRouterProductsDetailRouteRegistered(t *testing.T) {
+	r := NewRouter(distFS(), nil, NewAPI(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil), "")
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/api/v1/products/1", nil)
+	r.ServeHTTP(w, req)
+
+	// 修复前：404 + NOT_FOUND（NoRoute）；修复后：401 + code:10001（JWT 守卫）。
+	require.NotEqual(t, http.StatusNotFound, w.Code, "GET /products/1 不应再落入 NoRoute；body=%s", w.Body.String())
+	require.NotContains(t, w.Body.String(), "NOT_FOUND", "GET /products/1 不应再返 NoRoute 信封；body=%s", w.Body.String())
+	require.Equal(t, http.StatusUnauthorized, w.Code, "应被 products 组 JWT 守卫拦下；body=%s", w.Body.String())
+	require.Contains(t, w.Body.String(), "10001", "应返未登录业务码；body=%s", w.Body.String())
+}
+
+// TestRouterProductsActivateRouteRegistered 验证 POST /api/v1/products/:id/activate 已注册
+// （regression for product-activate-missing：修复前请求落入 NoRoute → 404 NOT_FOUND；
+// 修复后命中 products 组 JWT 中间件 → 401 code:10001）。本测试只校验路由注册，不需要
+// 真实 service —— 缺 Bearer 头时 JWT() 在 ParseToken 之前就 abort（jwt.go:88-92），
+// 故 NewAPI(nil, ...) 安全。
+func TestRouterProductsActivateRouteRegistered(t *testing.T) {
+	r := NewRouter(distFS(), nil, NewAPI(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil), "")
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/api/v1/products/1/activate", nil)
+	r.ServeHTTP(w, req)
+
+	// 修复前：404 + NOT_FOUND（NoRoute）；修复后：401 + code:10001（JWT 守卫）。
+	require.NotEqual(t, http.StatusNotFound, w.Code, "POST /products/1/activate 不应落入 NoRoute；body=%s", w.Body.String())
+	require.NotContains(t, w.Body.String(), "NOT_FOUND", "POST /products/1/activate 不应再返 NoRoute 信封；body=%s", w.Body.String())
+	require.Equal(t, http.StatusUnauthorized, w.Code, "应被 products 组 JWT 守卫拦下；body=%s", w.Body.String())
+	require.Contains(t, w.Body.String(), "10001", "应返未登录业务码；body=%s", w.Body.String())
+}

@@ -109,6 +109,24 @@ func (s *Service) Update(ctx context.Context, a actor.Actor, id uint, in UpdateP
 	return &p, nil
 }
 
+// Get 返回单个产品型号详情。
+//
+// 权限：actor.HasPerm("product:read")；否则 ErrForbidden（与 List 一致）。
+// 不存在：ErrNotFound。
+func (s *Service) Get(ctx context.Context, a actor.Actor, id uint) (*model.Product, error) {
+	if !a.HasPerm(model.PermProductRead) {
+		return nil, service.ErrForbidden
+	}
+	var p model.Product
+	if err := s.DB.WithContext(ctx).First(&p, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, service.ErrNotFound
+		}
+		return nil, fmt.Errorf("lookup product: %w", err)
+	}
+	return &p, nil
+}
+
 // ListFilter 是 List 的过滤条件。
 type ListFilter struct {
 	Status   string
@@ -171,6 +189,35 @@ func (s *Service) Deactivate(ctx context.Context, a actor.Actor, id uint) (*mode
 		Where("id = ?", id).
 		Update("status", model.ProductStatusInactive).Error; err != nil {
 		return nil, fmt.Errorf("deactivate product: %w", err)
+	}
+	return &p, nil
+}
+
+// Activate 重新启用产品（补齐 D-22 单向停用设计的反向路径）。
+//
+// 权限：actor.HasPerm("product:deactivate")（**复用停用权限码**，启停同属产品生命周期管理，
+// 避免扩张 RBAC 矩阵）；否则 ErrForbidden。
+// 行为：status → active。幂等：已 active 返原对象。
+func (s *Service) Activate(ctx context.Context, a actor.Actor, id uint) (*model.Product, error) {
+	if !a.HasPerm(model.PermProductDeactivate) {
+		return nil, service.ErrForbidden
+	}
+	var p model.Product
+	if err := s.DB.WithContext(ctx).First(&p, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, service.ErrNotFound
+		}
+		return nil, fmt.Errorf("lookup product: %w", err)
+	}
+	if p.Status == model.ProductStatusActive {
+		return &p, nil // 幂等：已启用返原对象
+	}
+	p.Status = model.ProductStatusActive
+	p.UpdatedAt = time.Now()
+	if err := s.DB.WithContext(ctx).Model(&model.Product{}).
+		Where("id = ?", id).
+		Update("status", model.ProductStatusActive).Error; err != nil {
+		return nil, fmt.Errorf("activate product: %w", err)
 	}
 	return &p, nil
 }

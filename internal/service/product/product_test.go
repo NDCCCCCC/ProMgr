@@ -141,6 +141,52 @@ func TestProductDeactivate(t *testing.T) {
 	assert.Equal(t, model.ProductStatusInactive, out2.Status)
 }
 
+// TestProductActivate 验证启用后状态恢复（镜像 TestProductDeactivate；补齐 D-22 单向设计的反向路径）。
+//
+// 覆盖：
+//   - tester/viewer → ErrForbidden（activate 复用 PermProductDeactivate，启停同属产品生命周期管理）
+//   - admin 成功 → status=active + 返回对象
+//   - 幂等：已 active 返原对象
+//   - 不存在 id → ErrNotFound
+func TestProductActivate(t *testing.T) {
+	gdb := newTestDB(t)
+	svc := NewService(gdb)
+	a := adminActor()
+
+	// 先建并停用，作为 Activate 测试的起点
+	p, err := svc.Create(context.Background(), a, CreateProductInput{
+		Code: "PRJ001", Name: "x", Category: "A",
+	})
+	require.NoError(t, err)
+	_, err = svc.Deactivate(context.Background(), a, p.ID)
+	require.NoError(t, err)
+
+	// tester 调 Activate → ErrForbidden（无 product:deactivate；activate 复用同 perm）
+	_, err = svc.Activate(context.Background(), testerActor(), p.ID)
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, service.ErrForbidden))
+
+	// viewer 调 Activate → ErrForbidden
+	_, err = svc.Activate(context.Background(), viewerActor(), p.ID)
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, service.ErrForbidden))
+
+	// admin 调 Activate → 200，status 恢复 active
+	out, err := svc.Activate(context.Background(), a, p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, model.ProductStatusActive, out.Status)
+
+	// 二次启用 → 幂等返 active（不变）
+	out2, err := svc.Activate(context.Background(), a, p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, model.ProductStatusActive, out2.Status)
+
+	// 不存在的 id → ErrNotFound
+	_, err = svc.Activate(context.Background(), a, 99999)
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, service.ErrNotFound))
+}
+
 // TestProductList_WithFilter 验证 List + 过滤。
 func TestProductList_WithFilter(t *testing.T) {
 	gdb := newTestDB(t)
