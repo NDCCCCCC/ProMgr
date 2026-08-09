@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready_to_execute
-last_updated: "2026-08-09T01:59:31.661Z"
+status: executing
+last_updated: "2026-08-09T02:25:00.000Z"
 progress:
-  total_phases: 7
-  completed_phases: 5
-  total_plans: 26
-  completed_plans: 16
-  percent: 62
+  total_phases: 1
+  completed_phases: 0
+  total_plans: 6
+  completed_plans: 1
+  percent: 17
 ---
 
 # Project State — ProMgr
@@ -26,8 +26,10 @@ progress:
 
 ## Current Position
 
-Phase: 05 (NCR/8D) — **COMPLETE** ✅ (verified 2026-08-09 + code-reviewed + golang-pro hardened)
-Plan: 3/3 done. Next: `/gsd:plan-phase 6` (Report/Sched) 或 `/gsd:plan-phase 7` (Dashboard)。
+Phase: 06 (report-sched) — EXECUTING
+Plan: 2 of 6 (06-01a complete)
+
+**Phase 6 06-01a status**: 调度引擎后端切片（Wave 1 slice A 已交付 a318df1 实现 + f39d9c4 测试）。robfig/cron @every 1m dispatcher + bounded worker pool (cap 4) + atomic next_run_at claim（T-06-01a/b mitigations）+ panic-safe handler invocation + 3 built-in handlers（attachment_gc / overdue_task_reminder / auto_report_completed_batch）+ ReportGenerator 接口（D-T-DI，06-02a 通过 SetReportGenerator 注入）+ 5 SCHED sentinels 10070-10074 + 2 RBAC perms（PermScheduleRead 全员 / PermScheduleWrite admin）+ 3 schedule_jobs 种子；28 测试 PASS（5 plan-named + 23 边界）+ layering + cross-compile 绿；5 偏差（result.go 类型 home / dispatcher 内部装 attSvc / seed_test 计数更新 / invokeForManual 双调 bug 修复 / NoReportImport 用 reflect 而非 source-scan）。Backend slice integration-ready for 06-01b。
 
 **Phase 5 verdict**: PASS — 4/4 Success Criteria verified; 14/14 NCR REQ covered. 质量闭环脊柱端到端可演示：admin 登录 → NG 检验项 → 一键创建 NCR → D1-D8 逐步推进 → 处置会签 → D8 沉淀问题库。
 
@@ -86,6 +88,7 @@ Plan: 3/3 done. Next: `/gsd:plan-phase 6` (Report/Sched) 或 `/gsd:plan-phase 7`
 | 05-01 | ~80 min | 3 | 35 | NCR backend vertical slice: 3 schema 增量（ncr_ica_scopes 新表 + verification_record_id/signed_by_id/signed_at ALTER）+ 11 sentinels 10054..10064 + 6 RBAC perms admin 35/tester 26/viewer 12 + 6-status state machine 字典序流转 + 8 D-step required-field guards + 50-node fishbone cap + 5Why 三级 + delete-with-children refusal + 单签 pending-disposition + ICA 三段 + idempotent problem library sink + 25 HTTP endpoints; 30+ 新测试 PASS; vue-tsc 0 err; layering+cross-compile 41 MB; 6 偏差（sentinel 起始码 10054 / audit 唯一索引 / NCR seed 批次 PRJ001-INSP-01 / close+sink 双事务 / cascade delete NCR 子树 / D1 leader 角色名）|
 | 05-02 | ~28 min | 2 | 12 | NCR frontend shell + Fishbone SVG: 24 endpoint typed wrappers（含 Fix 3.1 listAttachments）+ parseHandoffFromQuery 纯函数（Fix 2.2 0 Phase-3 依赖）+ listDefectCategories（Fix 3.3）+ Pinia useNcrStore（snapshot begin/commit/rollback + lockstep helper）+ FishboneDiagram.vue 手写 SVG（60° 几何 + 24px hit-area + 根因高亮 + 折叠 + PNG 导出）+ 3 路由 + NcrListView/NcrNewView/NcrDetailView + LayoutView nav; 10 Node --test cases（6 layout + 4 handoff）全 PASS; vue-tsc 0 err; 0 新增依赖; 5 偏差（TS2322/2339 修复 / URL key 别名 / test 断言修正 / numAliases 重构 / deepEqual 空对象语义）|
 | 03-04 | ~12 min | 3 | 13 | Phase 3 inspection IA closure: ProductDetailView 4-tab dossier（基本信息/检验项/供应商/替代料 锁定顺序）+ TestRecordListView（批次检验记录 newest-first + task-picker 新建流程复用 getBoard）+ BatchDetailView 检验 tab 实装 + DictTestCategoryView（树形 parent-first 16px 缩进 + 启用/禁用 ANSI badge + admin CRUD）+ TestParamEditorDialog + DictTestCategoryEditDialog + useTestParamStore（D-19 独立）+ testparam/dict API 全 CRUD + 3 append 路由 + LayoutView nav + _tokens.css Phase 3 EP overrides; vue-tsc 0 err; build PASS; 0 新依赖; 3 偏差（Rule-3 dict DTO 增 id+parent_code / Globe→Connection icon / el-table row any cast）+ 1 scope-omission（TestParam category 列缺失，dialog 暂不渲染）|
+| 06-01a | ~10 min | 2 | 15 | Phase 6 scheduler backend slice: robfig/cron @every 1m dispatcher + bounded worker pool (cap 4) + atomic next_run_at claim（T-06-01a/b）+ panic-safe safeInvoke + 3 built-in handlers（attachment_gc wraps RunGC / overdue_task_reminder JOIN board_columns 7d staleness / auto_report_completed_batch 通过 ReportGenerator 接口委托 06-02a）+ ReportGenerator late binding via SetReportGenerator + 5 SCHED sentinels 10070-10074 + 2 RBAC perms（tester+viewer:read / admin:write）+ 3 schedule_jobs 种子（next_run_at 在 seed 时按 cron 解析推进）; 28 测试 PASS（5 plan-named + 23 边界 / panic-safe / ValidateCronSpec 9 cases / BuildSystemActor）+ layering 绿 + CGO_ENABLED=0 linux/amd64 cross-compile 绿；5 偏差（Rule-3 jobs/result.go 类型 home / Rule-3 dispatcher 内部装 attSvc 空 UploadDir GC-only 安全 / Rule-3 seed_test hardcoded 计数更新 35→37 / Rule-1 invokeForManual 双调 bug 修复 / Rule-2 NoReportImport 用 reflect 替代 source-scan）|
 
 ## Accumulated Context
 
@@ -218,6 +221,8 @@ None.
 
 ## Session Continuity
 
+- **Last action (Phase 6 06-01a)**: 06-01a committed (2 commits a318df1 feat + f39d9c4 test) — scheduler backend slice delivered; robfig/cron @every 1m dispatcher + bounded worker pool (cap 4) + atomic next_run_at claim (T-06-01a/b) + panic-safe safeInvoke + 3 built-in handlers + ReportGenerator interface (D-T-D-I) + SetReportGenerator late binding + 5 SCHED sentinels 10070-10074 + 2 RBAC perms + 3 schedule_jobs 种子; 28 tests PASS (5 plan-named + 23 edge) + layering + cross-compile 绿; 5 偏差 (Rule-3 jobs/result.go 类型 home / Rule-3 dispatcher 内部装 attSvc / Rule-3 seed_test 计数更新 35→37 / Rule-1 invokeForManual 双调 bug / Rule-2 NoReportImport 用 reflect)
+- **Next action (Phase 6)**: dispatch 06-01b executor (cross-cutting wiring: handler/router/main.go + schedule HTTP handler + frontend UI). 06-01b 直接消费本 plan 提供的 Service.ListJobs/TriggerManual/UpdateJob/ListLogs + Dispatcher.SetReportGenerator 入口
 - **Last action (Phase 5 05-02)**: 05-02 committed (3 commits dddb0a8 API/store/SVG + ab7d8bc views/router/nav + f37c72c SUMMARY.md) — NCR frontend shell + Fishbone SVG delivered; 24 endpoint wrappers + parseHandoffFromQuery pure func + listDefectCategories + Pinia useNcrStore snapshot pattern + 3 routes + 3 views + LayoutView nav; 10 Node --test cases (6 layout + 4 handoff) PASS; vue-tsc 0 err; 0 new deps (CLAUDE.md hard constraint honored); 5 deviations (TS2322/2339 fixes, URL key aliases record→record_id, test assertion relaxation, numAliases refactor, deepEqual empty semantics)
 - **Next action (Phase 5)**: dispatch 05-03 executor (DStepForm*D1..D8 child components + ApproveDialog + NCR attachments + cause add-cause dialog + verification record remote search); 05-03 can directly inline child components behind v-if/v-else-if on ncr.currentDStep ref (already wired by 05-02)
 - **Last action (Phase 5 05-01)**: 05-01 committed (3 commits 5eacb31 NCR schema+6 perms+11 sentinels / 8901c4c service layer / 1f6f9eb handlers+25 endpoints) — backend NCR service + RBAC matrix + state machine + fishbone cap + 5Why + ICA + problem sink live; 30+ tests PASS; cross-compile 41 MB; 6 deviations
@@ -247,3 +252,10 @@ None.
 - [Phase 03 03-04]: Independent useTestParamStore (D-19) for ProductDetail 检验项 tab — decoupled from testRecord/board/material stores; CRUD after write auto loadMerged() refresh. Phase 3 (Test) now fully closed: 4/4 plans (03-01 dict+RBAC / 03-02 record service / 03-03 form+detail+handoff / 03-04 IA+admin).
 - [Phase 03 03-04]: dictTestCategoryNodeDTO augmented with id + parent_code (Rule-3 backend fix in internal/handler/dict.go) — admin PUT/DELETE /dict/test-categories/:id require a row id the 03-01 DTO omitted; append-only struct change, no migration. GET /dict/test-categories returns a direct tree array (not {items,total}).
 - [Phase 03 03-04]: TestParamEditorDialog omits UI-SPEC §5.6 category dropdown — TestParam model has NO category column (03-01 schema), so linkage is non-persistable; deferred to a future backend plan (scope-respecting omission, not a deviation). Standalone DictTestCategoryView (category tree admin) IS fully implemented.
+- [Phase 6 06-01a]: Dispatcher 用 robfig/cron @every 1m 触发 + DB-scan 真相表（schedule_jobs.next_run_at 决定执行），而非 cron 直接调任务 —— 重启不丢任务，任务可在 UI 增删改（架构不变量，与 model/schedule.go 注释锁定一致）
+- [Phase 6 06-01a]: atomic UPDATE WHERE next_run_at<=now 是 manual-trigger 与 cron-tick 防双触发的最低层防线（T-06-01b）；manual-trigger 走独立 invokeForManual 路径不 claim next_run_at，避免与 cron 互相干扰调度规律
+- [Phase 6 06-01a]: ReportGenerator 接口定义在 jobs 子包（非 parent schedule 包），NewDispatcher 接受 jobs.ReportGenerator（plan 的 unqualified ReportGenerator 是简写）—— 避免 schedule→report→schedule 潜在依赖环；06-02a 落地后 main.go 用 SetReportGenerator late binding 注入具体 report.Service
+- [Phase 6 06-01a]: Dispatcher 内部构造 attachment.NewService(db, "", time.Hour) —— RunGC 只读 DB + att.StoredPath 全路径，UploadDir/TempTTL 仅 Upload 路径读，GC 路径不读；空串+零值是 GC-only 安全的（保住 plan 的 NewDispatcher(db, reportGen) 二参签名）
+- [Phase 6 06-01a]: overdue_task_reminder 用 updated_at 7d staleness 而非 due_at —— TestTask 无 due_at 列（model/board.go 已验证）；JOIN board_columns.is_terminal=false 过滤掉终态卡；7d 阈值与试制周期对齐（1d 太短噪声大，30d 太长失去预警价值）
+- [Phase 6 06-01a]: ValidateCronSpec 字符串前缀检查拒 @every <60s（T-06-01c）—— cron 库本身接受 @every 30s，调度引擎按设计只跑分钟级（与 @every 1m 扫描频率对齐）
+- [Phase 6 06-01a]: panic-safe safeInvoke（defer recover）保证单 handler panic 不污染调度循环 —— fault isolation，每个任务独立故障域（与 microservices 的 bulkhead 模式同思想）
