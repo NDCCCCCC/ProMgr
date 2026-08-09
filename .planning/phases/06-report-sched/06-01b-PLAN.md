@@ -118,8 +118,8 @@ Append to internal/handler/router.go (D-27 — append BEFORE the closing brace o
   GET "", POST "/:id/retry" (PermSyncRead/PermSyncWrite)
 
 Create stub handler files so all router-referenced symbols compile in 06-01b (T-06-01b-3 mitigation — stubs return HTTP 501, owning plans overwrite with real implementations):
-- internal/handler/report.go: stub methods on *API — HandleListReportTemplates, HandleCreateReportTemplate, HandleUpdateReportTemplate, HandleDeleteReportTemplate, HandleGenerateReport, HandlePreviewReport, HandleExportReportPDF, HandleExportReportExcel. Overwritten by 06-02a.
-- internal/handler/import.go: stub methods — HandleStartImport, HandleImportStream (must set Content-Type: text/event-stream + WriteHeader(200) then return; SSE impl in 06-03a), HandleDownloadImportFailures. Overwritten by 06-03a.
+- internal/handler/report.go: stub methods on *API — HandleListReportTemplates, HandleCreateReportTemplate, HandleGetReportTemplate, HandleUpdateReportTemplate, HandleDeleteReportTemplate, HandleGenerateReport, HandleGetReportInstance (preview), HandleExportPDF, HandleExportExcel. Method names aligned with owning plan 06-02a + PATTERNS.md router canonical block (lines 690-701). Overwritten by 06-02a.
+- internal/handler/import.go: stub methods — HandleImportMaterials, HandleGetImportJob, HandleImportStream (must set Content-Type: text/event-stream + WriteHeader(200) then return; SSE impl in 06-03a), HandleDownloadImportFailures. Method names aligned with owning plan 06-03a + PATTERNS.md (lines 717-718). Overwritten by 06-03a.
 - internal/handler/sync.go: stub methods — HandleListSyncConfigs, HandleCreateSyncConfig, HandleUpdateSyncConfig, HandleDeleteSyncConfig, HandleRunSync, HandleListSyncLogs, HandleRetrySyncLog. Overwritten by 06-03b.
 Each stub body: `c.JSON(http.StatusNotImplemented, handler.Envelope{Code: <placeholder>, Message: "not implemented — pending <owning-plan>"})`. This keeps `go build ./...` green at end of 06-01b (Task 1 verify); owning plans replace these files with real implementations.
 
