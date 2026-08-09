@@ -111,13 +111,8 @@ func (h *Hub) Unsubscribe(jobID uint, ch chan ProgressEvent) {
 // 慢订阅者策略（T-06-03a-1 mitigation）：buffered channel 已满 → drop 该事件保命。
 // 选择 drop 而非阻塞，是为了让 import 主流程不被某个慢浏览器 tab 拖死；
 // 前端漏一两个 progress 事件不影响最终 done 事件交付（done 是最终态，必然带 status）。
-//
-// **06-03a RED stub**：本方法是 no-op，TestHub_PublishSubscribe 因此失败（fail-fast RED gate）。
-// GREEN 阶段实装真实广播逻辑。
 func (h *Hub) Publish(jobID uint, ev ProgressEvent) {
-	// RED stub —— 故意不广播。
-	_ = jobID
-	_ = ev
+	h.publishLocked(jobID, ev)
 }
 
 // publishLocked 是 Publish 的真实实现（GREEN 阶段从 Publish 调用）。

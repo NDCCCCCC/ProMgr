@@ -106,9 +106,9 @@ func TestStreamImport_Batch100(t *testing.T) {
 		}
 	}
 
-	// 校验 DB
+	// 校验 DB：只数本测试新建的 M-% 物料（避开 seed 的 30 条 LTB 物料）
 	var n int64
-	if err := gdb.Table("materials").Count(&n).Error; err != nil {
+	if err := gdb.Table("materials").Where("code LIKE ?", "M-%").Count(&n).Error; err != nil {
 		t.Fatalf("count materials: %v", err)
 	}
 

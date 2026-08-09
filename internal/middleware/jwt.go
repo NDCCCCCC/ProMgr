@@ -63,6 +63,22 @@ func InvalidateCache() {
 	})
 }
 
+// LookupActor 按 userID 从 jwtCache 取 actor。
+//
+// 用途：06-03a SSE handler 的 EventSource auth 路径 —— 中间件层用 JWT()，但
+// EventSource 不支持自定义 header，06-03a 把 token 放 ?token= query，handler 内部
+// 解析后需要查同样的缓存以注入 actor。本函数是 jwtCache 的「只读 export」。
+//
+// 返回 (zeroActor, false) 当 userID 不在缓存（用户不存在 / 已停用）。
+func LookupActor(userID uint) (actor.Actor, bool) {
+	v, ok := jwtCache.Load(userID)
+	if !ok {
+		return actor.Actor{}, false
+	}
+	a, ok := v.(actor.Actor)
+	return a, ok
+}
+
 // JWT gin.HandlerFunc —— 解析 Authorization: Bearer <token>，注入 actor。
 //
 // 失败统一 401 + 信封 `{code:10001, message:"未登录或登录已过期"}`。
