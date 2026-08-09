@@ -2,14 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-last_updated: "2026-08-09T05:05:36.502Z"
+status: ready_to_plan
+last_updated: 2026-08-09T07:32:35.555Z
 progress:
   total_phases: 1
   completed_phases: 1
   total_plans: 4
-  completed_plans: 4
+  completed_plans: 26
   percent: 100
+stopped_at: Phase 06 complete (6/6) — ready to discuss Phase 07
 ---
 
 # Project State — ProMgr
@@ -26,8 +27,8 @@ progress:
 
 ## Current Position
 
-Phase: 06 (report-sched) — CLOSED ✓✓✓✓✓✓ (06-01a + 06-01b + 06-02a + 06-02b + 06-03a + 06-03b all done)
-Plan: 6 of 6 (Phase 6 ready for verification)
+Phase: 07
+Plan: Not started
 
 **Phase 6 06-03a status**: 物料 Excel 导入 + SSE 进度 + 失败报告切片（Wave 3 slice A 已交付 9982bd5 RED + 845fe9d GREEN + 374d213 FE，3 commits / ~28min / 15 files）。Task 1 BE TDD RED→GREEN：4 sentinels 10080-10083（D-27 append-only；10077-10079 留余量给下一个模块）+ Hub pub/sub（buffered chan cap=64 + maxSubscribersPerJob=16 + drop-on-slow-subscriber + 不 close channel 避免 Publish/Unsubscribe race）+ StreamMaterials（excelize.OpenReader + Rows iterator 流式 100-row CreateInBatches + per-batch ProgressEvent publish + ctx.Done() 取消 + MaxRows=10000 + parseMaterialRow 公式注入防御 T-06-03a-2 cell 起始 ∈ {=,+,-,@,TAB,CR} → 整行拒绝 + failure report）+ 失败报告 XLSX（excelize.NewFile sheet "Failures" + 4 列 行号/列/原始值/失败原因 + attachment.Upload state=temp → ConfirmBatchTx state=confirmed biz_type=import_task biz_id=jobID GC-immune）+ in-memory ImportJob 表（sync.RWMutex + map[uint]*ImportJob；进程重启丢失可接受）+ 4 handler 覆写 06-01b 501 stubs（HandleImportMaterials 同步 POST / HandleGetImportJob / HandleImportStream SSE ?token= query auth Q-locked option a + 15s keepalive + authFromQueryOrHeader ParseToken + LookupActor cache hit + defer Unsubscribe + select{ctx.Done/heartbeat.C/event} + terminal status auto-exit / HandleDownloadImportFailures c.File）+ middleware.LookupActor append（jwtCache read-only export for SSE handler auth path）+ main.go importSvc.NewService signature extended (db, hub, attSvc, maxRows) Rule 3 blocking fix + stub.go DELETED replaced by real impls。4 plan-named tests PASS：TestStreamImport_Batch100（100 行 Excel → 流式导入 + per-batch events + 终态 completed）/ TestHub_PublishSubscribe（subscribe/publish fan-out + Unsubscribe 不再收）/ TestFailureReport（failures → XLSX → attachment biz_type=import_task state=confirmed 落 DB）/ TestFormulaInjectionPrefix（=cmd 行被拒 + 进 NORMAL-1 行）。Task 2 FE：web/src/api/import.ts 4 typed wrappers + IMPORT_CODES 10080-10083 + 别名 10001/10003 + openImportStream(jobId, token, callbacks) 返 cancel fn + EventSource URL 含 ?token=<jwt> Q-locked option a + extractFilename RFC 6266；web/src/stores/importJob.ts Pinia setup store 无 snapshot（W1 exception SSE event-driven 服务端推 truth）+ startUpload/openStream/closeStream/downloadFailures/reset + triggerBrowserDownload helper；2 leaf components ImportProgressBar（el-progress + percentage + status mapping + ANSI tokens 无新 token）+ ImportFailureDownloader（路径 /components/import/ImportFailureDownloader.vue 对齐 PATTERNS.md W2）；MaterialImportView 覆写 06-01b 占位（路由不变 router/index.ts 无改）：el-upload :http-request customUpload + accept=.xlsx,.xls + 20MiB client cap + 一次性 ElMessageBox clear-history 警告（sessionStorage-tracked，T-06-03a-3 UI mitigation）+ ImportProgressBar + ImportFailureDownloader + onBeforeUnmount store.closeStream 防 goroutine 泄漏。零新依赖（excelize/v2 v2.8.1 已 06-02a pre-approved；package.json 0 变更 CGO_ENABLED=0 cross-compile PASS）。4 plan-named tests + full go test ./... PASS 无回归 + layering + cross-compile + vue-tsc 0 err + npm build（MaterialImportView 7.71 kB）全绿。3 偏差（Rule-3 NewService 签名扩展保 build / Rule-3 middleware.LookupActor append for SSE auth / Rule-1 test DB count filter 用 M-% 避开 seed 30 物料）。DATA-01..03 端到端可演示（admin 选 .xlsx → 同步导入 → SSE 推 progress 0-100% → 失败行可下载报告）。
 
