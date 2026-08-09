@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/robfig/cron/v3"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
@@ -82,6 +83,9 @@ var permDescriptions = map[string]string{
 	model.PermNcrTeamWrite:  "维护异常单小组",
 	model.PermNcrCauseWrite: "维护鱼骨图原因",
 	model.PermNcrClose:      "结案异常单",
+	// Phase 6 调度（D-26：06-01a only — report/import/sync perms 由各自 owning plan 追加）
+	model.PermScheduleRead:  "查看定时任务",
+	model.PermScheduleWrite: "维护定时任务",
 }
 
 // seedProduct 描述一个演示产品型号。
@@ -226,6 +230,10 @@ func SeedBusinessIfEmpty(db *gorm.DB, base SeedStats) (SeedStats, error) {
 			return err
 		}
 		if err := seedNcrIcaScopesInto(tx, &stats); err != nil {
+			return err
+		}
+		// Phase 6 调度内置任务（06-01a / D-26：3 built-in jobs，幂等）
+		if err := seedScheduleJobsInto(tx, &stats); err != nil {
 			return err
 		}
 		return nil
@@ -1467,4 +1475,102 @@ func seedNcrIcaScopesInto(tx *gorm.DB, stats *SeedStats) error {
 		stats.Inserted++
 	}
 	return nil
+}
+
+// —— Phase 6 调度引擎种子（06-01a / D-26）——
+
+// seedScheduleJobSpec 描述一个内置调度任务。
+type seedScheduleJobSpec struct {
+	Code     string
+	Name     string
+	CronSpec string
+	Handler  string
+	Remark   string
+}
+
+// seedScheduleJobSpecs 是 06-01a must_haves 锁定的 3 个内置任务：
+//
+//	attachment_gc              "0 3 * * *"  每日 03:00 清理 temp+过期附件（Phase 4 已有 RunGC，此处只挂调度）
+//	overdue_task_reminder      "0 9 * * *"  每日 09:00 扫描非终态、超过 staleThreshold 未更新的工单
+//	auto_report_completed_batch "0 9 * * *" 每日 09:00 给完工批次自动生成测试报告（Q5 default cadence）
+//
+// auto_report 与 overdue_task_reminder 共用 09:00 是 Q5 的默认决议（06-VALIDATION.md）。
+// 修改任一 cron_spec 走 UI/PATCH 端点（06-01b），不是改 seed。
+var seedScheduleJobSpecs = []seedScheduleJobSpec{
+	{
+		Code:     "attachment_gc",
+		Name:     "附件清理（temp + 过期）",
+		CronSpec: "0 3 * * *",
+		Handler:  "attachment_gc",
+		Remark:   "每日 03:00 扫描 state=temp 且 temp_until 已过期的附件，DB+物理文件双删",
+	},
+	{
+		Code:     "overdue_task_reminder",
+		Name:     "工单停滞扫描",
+		CronSpec: "0 9 * * *",
+		Handler:  "overdue_task_reminder",
+		Remark:   "每日 09:00 扫描停留在非终态列且 7 天未更新的工单（TestTask 无 due_at，以 updated_at 计 staleness）",
+	},
+	{
+		Code:     "auto_report_completed_batch",
+		Name:     "完工批次自动出报告",
+		CronSpec: "0 9 * * *",
+		Handler:  "auto_report_completed_batch",
+		Remark:   "每日 09:00 给 status=completed 批次套默认模板生成测试报告（Q5 default cadence；06-02a 提供 ReportGenerator 实现）",
+	},
+}
+
+// seedScheduleJobsInto 注入 3 个内置调度任务（按 code 幂等）。
+//
+// next_run_at 在种入时按 cron_spec 解析出下一次执行时间（cron.ParseStandard + Next），
+// 避免「种入立即触发」让每日任务在重启时多跑一次。
+//
+// 失败容忍：若 cron_spec 解析失败（不应发生 —— 三条 spec 都是硬编码合法 cron），
+// 返 nil 而非 err，让上层 seed 完成 —— 不让调度种子阻塞业务 seed。
+func seedScheduleJobsInto(tx *gorm.DB, stats *SeedStats) error {
+	for _, spec := range seedScheduleJobSpecs {
+		var existing model.ScheduleJob
+		err := tx.Where("code = ?", spec.Code).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup schedule job %s: %w", spec.Code, err)
+		}
+
+		nextRun, pErr := computeNextRunAt(spec.CronSpec, time.Now())
+		if pErr != nil {
+			slog.Warn("seed schedule job: skip bad cron_spec (hardcoded spec — should not happen)",
+				"code", spec.Code, "cron", spec.CronSpec, "err", pErr)
+			continue
+		}
+		job := model.ScheduleJob{
+			Code:      spec.Code,
+			Name:      spec.Name,
+			CronSpec:  spec.CronSpec,
+			Handler:   spec.Handler,
+			Status:    model.JobStatusEnabled,
+			NextRunAt: &nextRun,
+			Remark:    spec.Remark,
+		}
+		if err := tx.Create(&job).Error; err != nil {
+			return fmt.Errorf("create schedule job %s: %w", spec.Code, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}
+
+// computeNextRunAt 用 robfig/cron v3 的标准 5-field parser 解析 spec，返回 from 之后下一次执行时间。
+//
+// 调度器与 seed 共用此 helper（避免 seed 静默内联一份 cron 解析逻辑）。
+// 与 dispatcher.go 中的 computeNextRun 函数实现一致 —— 此处独立一份避免 seed→schedule 的依赖环
+// （db 包不依赖 service 包）。D-27 不变量：seed 不能 import internal/service/...。
+func computeNextRunAt(spec string, from time.Time) (time.Time, error) {
+	sched, err := cron.ParseStandard(spec)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("parse cron %q: %w", spec, err)
+	}
+	return sched.Next(from), nil
 }

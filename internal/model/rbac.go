@@ -48,6 +48,11 @@ const (
 	PermNcrTeamWrite  = "ncr:team:write"
 	PermNcrCauseWrite = "ncr:cause:write"
 	PermNcrClose      = "ncr:close"
+
+	// Phase 6 报告/调度（D-26）。本 plan（06-01a）只 append 2 个调度权限码；
+	// 报告/导入/同步权限码由各自 owning plan 追加（06-02a/06-03a/06-03b）。
+	PermScheduleRead  = "schedule:read"  // 全员：查看定时任务与执行日志
+	PermScheduleWrite = "schedule:write" // admin：启停 / 改 cron / 手动触发（含 audit log）
 )
 
 // AllPermCodes 是全量权限码清单，seed 与测试共用同一份真相源。
@@ -94,6 +99,9 @@ var AllPermCodes = []string{
 	PermNcrTeamWrite,
 	PermNcrCauseWrite,
 	PermNcrClose,
+	// Phase 6 调度（D-26：仅 06-01a 拥有的 2 码；报告/导入/同步由后续 plan append）
+	PermScheduleRead,
+	PermScheduleWrite,
 }
 
 // Permission 是权限码字典表。
@@ -158,6 +166,8 @@ var RolePermissionMatrix = map[Role][]string{
 		PermNcrWrite,
 		PermNcrTeamWrite,
 		PermNcrCauseWrite,
+		// Phase 6 调度：tester 只读（看任务状态 / 执行日志），调度本身是 admin 操作（类比 attachment:gc）
+		PermScheduleRead,
 	},
 	RoleViewer: {
 		PermUserRead,
@@ -176,5 +186,7 @@ var RolePermissionMatrix = map[Role][]string{
 		PermTestRecordRead,
 		// Phase 5 NCR read-only access.
 		PermNcrRead,
+		// Phase 6 调度：viewer 只读（看任务列表与执行日志）
+		PermScheduleRead,
 	},
 }

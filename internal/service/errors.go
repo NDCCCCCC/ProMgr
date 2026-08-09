@@ -51,6 +51,16 @@ const (
 	CodeNcrFishboneTooLarge     = 10062
 	CodeNcrAlreadySigned        = 10063
 	CodeNcrCauseHasChildren     = 10064
+
+	// Phase 6 调度引擎（D-27：仅 append，NCR 10054-10064 / Report 10020 / Record 10050-10053 段全保留）。
+	// SCHED 哨兵按 06-01a threat model T-06-01b/c 缓解路径使用：
+	//   - 10072 cron 表达式非法（T-06-01c mitigation: ParseStandard 拒绝亚分钟粒度）
+	//   - 10073 任务已禁用（manual trigger 路径双端校验：service + middleware）
+	CodeScheduleJobNotFound     = 10070 // 定时任务不存在
+	CodeScheduleJobAlreadyRun   = 10071 // 任务刚被其它路径触发（atomic claim 已被占用，本次跳过）
+	CodeScheduleCronSpecInvalid = 10072 // cron 表达式非法或粒度过细（T-06-01c mitigation）
+	CodeScheduleJobDisabled     = 10073 // 任务已禁用，无法手动触发（double-end 校验）
+	CodeScheduleLogNotFound     = 10074 // 调度日志不存在
 )
 
 // 通用 sentinel 错误。Service 层用 errors.Is 判别，handler 层翻译成 JSON。
@@ -96,6 +106,13 @@ var (
 	// 命名别名：业务上「同一 NCR 用户重复」「段位非法」映射到既有 ErrConflict / ErrValidation。
 	ErrNcrTeamMemberExists = BusinessError{Code: CodeConflict, Msg: "该用户已在小组中"}
 	ErrNcrIcaSegmentInvalid = BusinessError{Code: CodeValidation, Msg: "ICA 段位非法"}
+
+	// Phase 6 调度引擎哨兵（D-27：append-only，错误码与上方 const 段对齐）。
+	ErrScheduleJobNotFound     = BusinessError{Code: CodeScheduleJobNotFound, Msg: "定时任务不存在"}
+	ErrScheduleJobAlreadyRun   = BusinessError{Code: CodeScheduleJobAlreadyRun, Msg: "任务刚被触发，已跳过本次执行"}
+	ErrScheduleCronSpecInvalid = BusinessError{Code: CodeScheduleCronSpecInvalid, Msg: "cron 表达式非法"}
+	ErrScheduleJobDisabled     = BusinessError{Code: CodeScheduleJobDisabled, Msg: "任务已禁用，无法手动触发"}
+	ErrScheduleLogNotFound     = BusinessError{Code: CodeScheduleLogNotFound, Msg: "调度日志不存在"}
 )
 
 // BusinessError 是带业务码的 error，能沿途携带数据。
