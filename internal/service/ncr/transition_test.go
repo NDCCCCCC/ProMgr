@@ -2,6 +2,7 @@ package ncr
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -52,8 +53,19 @@ func TestTransitionStatus_AdminOnly(t *testing.T) {
 	assert.True(t, errors.Is(err, service.ErrForbidden))
 }
 
+// TestIsAllowedTransition 用表驱动遍历全部 6 态 × 6 态组合：allowedTransitions[from]
+// 中的 to → true，其余 → false。新增状态时自动覆盖，无需手补断言。
 func TestIsAllowedTransition(t *testing.T) {
-	assert.True(t, IsAllowedTransition(model.NcrStatusOpen, model.NcrStatusContainment))
-	assert.False(t, IsAllowedTransition(model.NcrStatusOpen, model.NcrStatusClosed))
-	assert.False(t, IsAllowedTransition(model.NcrStatusClosed, model.NcrStatusCorrective))
+	for _, from := range model.AllNcrStatuses {
+		allowed := map[model.NcrStatus]bool{}
+		for _, to := range allowedTransitions[from] {
+			allowed[to] = true
+		}
+		for _, to := range model.AllNcrStatuses {
+			to := to
+			t.Run(fmt.Sprintf("%s→%s", from, to), func(t *testing.T) {
+				assert.Equal(t, allowed[to], IsAllowedTransition(from, to))
+			})
+		}
+	}
 }
