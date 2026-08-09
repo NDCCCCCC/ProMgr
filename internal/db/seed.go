@@ -1049,15 +1049,36 @@ func ensurePhase3DemoBatchAndTask(tx *gorm.DB) (batchID, taskID uint, err error)
 		First(&t).Error
 	switch {
 	case err == nil:
-		// 已存在
+		// 已存在：若旧库的演示任务未指派（live-smoke ISSUE-E），补指派给 tester1，
+		// 保证 SubmitRecordTx 的 ownership 校验对 tester1 通过。幂等：已指派则不动。
+		if t.AssigneeID == nil {
+			var u model.User
+			if e := tx.Where("username = ?", "tester1").First(&u).Error; e == nil {
+				if e := tx.Model(&model.TestTask{}).Where("id = ?", t.ID).
+					Update("assignee_id", u.ID).Error; e != nil {
+					return 0, 0, fmt.Errorf("backfill phase3 demo task assignee: %w", e)
+				}
+			}
+		}
 	case err == gorm.ErrRecordNotFound:
 		descCol := colByName["测试中"]
+		// 演示任务指派给 tester1：SubmitRecordTx 强制 ownership（D-18，admin 旁路、
+		// tester 必须是 assignee）。早期版本未指派 → tester1 提交 403，演示主线断在
+		// 提交环节（live-smoke ISSUE-E）。指派后 tester1 即可走通完整检验上报闭环。
+		tester1ID := func() *uint {
+			var u model.User
+			if e := tx.Where("username = ?", "tester1").First(&u).Error; e != nil {
+				return nil
+			}
+			return &u.ID
+		}()
 		t = model.TestTask{
-			BatchID:   b.ID,
-			ColumnID:  descCol,
-			SortOrder: 0,
-			Title:     phase3DemoTaskTitle,
-			Priority:  model.TaskPriorityNormal,
+			BatchID:    b.ID,
+			ColumnID:   descCol,
+			SortOrder:  0,
+			Title:      phase3DemoTaskTitle,
+			Priority:   model.TaskPriorityNormal,
+			AssigneeID: tester1ID,
 		}
 		if err := tx.Create(&t).Error; err != nil {
 			return 0, 0, fmt.Errorf("create phase3 demo task: %w", err)

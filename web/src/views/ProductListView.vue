@@ -47,6 +47,13 @@ function onEdit(row: Product) {
   router.push(`/products/${row.id}/edit`)
 }
 
+// onDetail 跳产品详情（4-Tab：基本信息/检验项/供应商/替代料）。
+// 检验项 Tab 是 admin 维护 TestParam 字典的唯一入口（INSP-01），早期版本列表
+// 只有 编辑/停用，导致 ProductDetailView 孤立、检验项管理 UI 不可达（live-smoke ISSUE-A）。
+function onDetail(row: Product) {
+  router.push(`/products/${row.id}`)
+}
+
 async function onDeactivate(row: Product) {
   try {
     await ElMessageBox.confirm(`确定停用产品 ${row.code}?停用后不可在该产品下创建新批次。`, '停用确认', {
@@ -103,8 +110,9 @@ onMounted(fetchData)
       <el-table-column prop="created_at" label="创建时间" width="200">
         <template #default="{ row }">{{ new Date(row.created_at).toLocaleString() }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="200">
+      <el-table-column label="操作" width="240">
         <template #default="{ row }">
+          <el-button size="small" @click="onDetail(row)">详情</el-button>
           <el-button v-perm="'product:write'" size="small" @click="onEdit(row)">编辑</el-button>
           <el-button
             v-perm="'product:deactivate'"

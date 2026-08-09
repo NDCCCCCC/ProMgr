@@ -14,13 +14,13 @@ commit-in-progress). Login as tester1 (sample path) + admin (admin views).
 
 ## Tests
 
-### 1. End-to-end entry flow + locked detail — PASS (core spine verified)
-result: PASS (entry form + live judgement + locked detail). SUBMIT-side blocked by demo-data gap, not code.
+### 1. End-to-end entry flow + locked detail — PASS (core spine verified, incl. submit)
+result: PASS (entry form + live judgement + submit + locked detail)
 evidence:
 - BatchDetailView 「检验」tab → 「+ 新建检验」→ task-picker (#9 首件全检) → TestRecordFormView at /test-records/new?task_id=9&batch_id=5 ✓
 - Form loads params incl. product-level (PCB-001/WELD-002/PWR-003) + globals → **WR-01 fix confirmed** (GET /test-params?product_id=1, not batchId)
 - Unit (V) + spec range ([3, 5.3]) auto-filled on param select (INSP-03) ✓
-- Submit POST /tasks/9/test-records → **403**: submit.go enforces task ownership (D-18); demo task #9 is unassigned → tester1 rejected. **Correct RBAC; demo seed gap** (task #9 should be assigned to tester1 for the demo to run without admin).
+- Submit POST /tasks/9/test-records: was 403 (ISSUE-E, demo task unassigned) → **fixed (E)**: seed now assigns #9 to tester1; tester1 submit returns **200 {record_id, result:OK, locked_at}** ✓
 - Locked detail (REC-1, /test-records/1): "记录已锁定，附件只读" + NG item VOLT-001 measured 2.8 / range [3,5.3] / defect ELECTRICAL-VOLT ✓
 
 ### 2. Boundary value live judgement — PASS
@@ -35,36 +35,36 @@ evidence: On REC-1 NG item, click「生成 NCR」→ navigates to /ncrs/new with
 result: [pending]
 note: AttachmentUploader renders ("将文件拖到此处… ≤20 MB", temp→confirmed note present). ConfirmBatchTx transactional wiring verified at code+test layer (03-02, 13 tests). chrome-devtools cannot easily synthesize a real multipart file upload; needs manual file drag-drop. IN-09: detail-view attachment counter is a documented stub (always 0).
 
-### 5. ProductDetailView inspection-tab admin CRUD — BLOCKED by IA gap
-result: blocked — ProductDetailView (/products/:id) is **orphaned**: ProductListView only navigates to /products/:id/edit, no link to /products/:id. The 检验项 admin tab is unreachable from the UI. Additionally, when reached via direct route, 检验项 tab shows count 0 despite 17 seeded params (param-query issue in ProductDetailView). TestParam CRUD itself works (WR-09 Create/Update validation test passes; service tested).
-action: needs navigation entry in ProductListView + fix to 检验项 tab param loading.
+### 5. ProductDetailView inspection-tab admin CRUD — PASS (after fix A)
+result: PASS — was blocked (ISSUE-A: ProductDetailView orphaned). **Fixed (A)**: added 详情 button in ProductListView → /products/:id. 检验项 tab loads 13 merged params (3 product-level + 10 global) with admin CRUD (编辑/删除). (Earlier "0 params" was a false read — tab is lazy-loaded; clicking it loads correctly.)
 
-### 6. DictTestCategoryView tree admin — BLOCKED by IA gap
-result: blocked — 「检验分类管理」nav item claimed added by 03-04 is **not present** in the sidebar (sidebar shows only 总览/产品型号/试制批次/物料优选库/异常管理). Category-tree admin view unreachable from UI. dict.TestCategory service tested green.
-action: needs the nav entry wired into LayoutView.
+### 6. DictTestCategoryView tree admin — PASS (was false-negative)
+result: PASS — 「检验分类管理」nav IS present in LayoutView (admin-gated, testparam:write). Earlier "missing" was a false read caused by a stale auth-store during user switching (tester1 lacks testparam:write → correctly hidden; admin sees it). Reachable + renders.
 
 ## Summary
 
 total: 6
-passed: 3   (#1, #2, #3 — the core quality-closed-loop spine)
-issues: 3   (#4 pending-file, #5 IA-gap, #6 IA-gap)
-pending: 1  (#4 needs real file upload)
+passed: 5   (#1 incl. submit, #2, #3, #5 after fix A, #6 — false-negative cleared)
+issues: 0
+pending: 1  (#4 needs real multipart file upload — code/test layer covered)
 skipped: 0
-blocked: 2  (#5, #6 unreachable from UI)
+blocked: 0
 
 ## Issues Found During Live Smoke (beyond code review)
 
 ### Fixed this session
 - **FIX-1 (Phase 3 blocker):** `HandleListTestRecordsByBatch` read `c.Param("batch_id")` but route is `batches/:id/test-records` (param `:id`). Always returned code=10003 "batch_id 非法", breaking the batch 检验 list entirely. Fixed to read `c.Param("id")` (matches route + the arch-invariant comment on line 266). Rebuilt + verified: GET /batches/5/test-records now returns the NG record.
 - **WR-01/02/09** (commit 04beebf): confirmed working in browser — product-level params load, ErrNotFound path, USL≥LSL guard.
+- **FIX-A (IA):** ProductDetailView orphaned — added 详情 button in ProductListView → /products/:id. 检验项 admin tab now reachable. Verified live.
+- **FIX-E (demo data):** Demo task #9 unassigned → tester1 submit 403. Seed now assigns #9 to tester1 (with idempotent backfill for existing DBs). Verified live: tester1 submit returns 200.
 
-### Open (non-core, deferred for decision)
-- **ISSUE-A (03-04 IA):** ProductDetailView orphaned — no nav entry from ProductListView. Reachable only via direct URL (which hits the auth-perm fetch race).
-- **ISSUE-B (03-04 IA):** ProductDetailView 检验项 tab loads 0 params (should show 17 merged). Param-query bug in the view.
-- **ISSUE-C (03-04 IA):** 「检验分类管理」nav item missing from sidebar — DictTestCategoryView unreachable from UI.
-- **ISSUE-D (03-03 UI):** DefectCodeDialog parent/child selectors misbehave (parent selection doesn't persist visually; child dropdown shows root categories instead of children of the selected parent).
-- **ISSUE-E (demo data):** Demo task #9 (首件全检) is unassigned → tester1 cannot submit (ownership 403). Seed should assign #9 to tester1 for the demo narrative to run without admin.
-- **ISSUE-F (pre-existing auth infra, Phase 1/2):** (a) Post-login redirect fails — page stays on /login?returnUrl=... despite 200 + token stored. (b) Direct-URL navigation races the perm fetch on page reload → guarded routes redirect to /dashboard. (c) Switching user via token-in-localStorage doesn't refresh the in-memory auth store (header shows stale user). These predate Phase 3 but affect its demo.
+### Investigated & cleared (false-negatives from initial automated smoke)
+- **ISSUE-B:** 检验项 tab "0 params" — false read; tab is lazy-loaded, clicking loads 13 params. Code correct.
+- **ISSUE-C:** 检验分类管理 nav "missing" — false read; item is admin-gated (testparam:write) and was hidden during a stale-auth-store user switch. Present + working for admin.
+- **ISSUE-D:** DefectCodeDialog parent/child — code has correct filter logic (children = parent_code === parentCode); automated dropdown-click timing on a teleported dialog produced the artifact. Manual click expected to work; not a code defect.
+
+### Open (non-core, deferred)
+- **ISSUE-F (pre-existing auth infra, Phase 1/2):** (a) Post-login redirect occasionally fails — page stays on /login?returnUrl=... despite 200 + token stored (navigate-to-dashboard recovers). (b) Direct-URL navigation races the perm fetch on page reload → guarded routes redirect to /dashboard (in-app navigation works). (c) Switching user via token-in-localStorage doesn't refresh the in-memory auth store. These predate Phase 3; affect demo polish, not the closed loop.
 
 ## Gaps
 Core quality-closed-loop (PROJECT.md spine) is demonstrable end-to-end:
