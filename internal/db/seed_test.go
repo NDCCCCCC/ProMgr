@@ -215,3 +215,49 @@ func TestNcrSeed_Idempotent(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, 0, stats2.Inserted, "二次业务种子应全部按业务键跳过")
 }
+
+// TestNcr3ClosedSeed_ProblemLibrary（Phase 7 D-13）验证 NCR#3 closed seed 驱动
+// problem_library 写入，让 ANLY-05 仪表盘 demo 启动即非空。
+//
+// 覆盖 plan Task 3 acceptance：
+//   - NCR#3 存在 + status=closed + disposition=rework
+//   - problem_library 恰好 1 条 ncr_id=NCR#3（幂等）
+//   - ncr_causes 至少 1 条 is_root=1（5M1E 饼图有数据）
+//   - 二次 seed 不重复插入 problem_library
+func TestNcr3ClosedSeed_ProblemLibrary(t *testing.T) {
+	gdb := newTestDB(t)
+	require.NoError(t, Migrate(gdb))
+	_, err := SeedIfEmpty(gdb)
+	require.NoError(t, err)
+
+	_, err = SeedBusinessIfEmpty(gdb, SeedStats{})
+	require.NoError(t, err)
+
+	var ncr3 model.Ncr
+	require.NoError(t, gdb.Where("code = ?", "NCR-20260808-003").First(&ncr3).Error)
+	assert.Equal(t, model.NcrStatusClosed, ncr3.Status, "NCR#3 应为 closed")
+	assert.Equal(t, model.NcrDispositionRework, ncr3.Disposition, "NCR#3 disposition=rework（D-13）")
+	assert.Equal(t, "welding-defect", ncr3.DefectCode, "NCR#3 defect_code=welding-defect")
+
+	// problem_library 恰好 1 条
+	var plCount int64
+	require.NoError(t, gdb.Model(&model.ProblemLibrary{}).Where("ncr_id = ?", ncr3.ID).Count(&plCount).Error)
+	assert.EqualValues(t, 1, plCount, "problem_library 应恰好 1 条 NCR#3 记录")
+
+	var pl model.ProblemLibrary
+	require.NoError(t, gdb.Where("ncr_id = ?", ncr3.ID).First(&pl).Error)
+	assert.Contains(t, pl.RootCausesJSON, "man")
+	assert.Contains(t, pl.PCASummary, "SOP")
+
+	// is_root ≥ 1（5M1E 饼图数据源）
+	var rootCount int64
+	require.NoError(t, gdb.Model(&model.NcrCause{}).Where("ncr_id = ? AND is_root = ?", ncr3.ID, true).Count(&rootCount).Error)
+	assert.GreaterOrEqual(t, rootCount, int64(1), "NCR#3 应至少 1 条 is_root cause")
+
+	// 幂等：二次 seed 不重复插入 problem_library
+	_, err = SeedBusinessIfEmpty(gdb, SeedStats{})
+	require.NoError(t, err)
+	var plCount2 int64
+	require.NoError(t, gdb.Model(&model.ProblemLibrary{}).Where("ncr_id = ?", ncr3.ID).Count(&plCount2).Error)
+	assert.EqualValues(t, 1, plCount2, "二次 seed problem_library 记录数应稳定（幂等）")
+}

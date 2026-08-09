@@ -242,6 +242,10 @@ func SeedBusinessIfEmpty(db *gorm.DB, base SeedStats) (SeedStats, error) {
 		if err := seedNcrIcaScopesInto(tx, &stats); err != nil {
 			return err
 		}
+		// Phase 7 D-13: NCR#3 closed → 沉淀 problem_library（ANLY-05 demo 启动即非空，幂等）
+		if err := seedProblemLibraryForNcr3(tx, &stats); err != nil {
+			return err
+		}
 		// Phase 6 调度内置任务（06-01a / D-26：3 built-in jobs，幂等）
 		if err := seedScheduleJobsInto(tx, &stats); err != nil {
 			return err
@@ -1288,6 +1292,25 @@ var seedNcrSpecs = []seedNcrSpec{
 		HasICA:         true,
 		DueOffsetDays:  -3,
 	},
+	// Phase 7 D-13: NCR#3 closed — drives problem_library non-empty for ANLY-05 demo。
+	// 已结案的 8D 全流程演示 NCR：welding-defect + critical + closed + rework 处置；
+	// seedProblemLibraryForNcr3 据此 NCR 沉淀一条 problem_library 记录（重启幂等）。
+	{
+		Code:           "NCR-20260808-003",
+		Title:          "焊点虚焊批量不良（已结案）",
+		Description:    "EVT-DEMO 焊点虚焊批量不良，已 8D 全流程结案并沉淀进问题库。",
+		DefectCode:     "welding-defect",
+		Severity:       "critical",
+		Status:         model.NcrStatusClosed,
+		OwnerUsername:  "admin",
+		ReporterUsername: "tester1",
+		HasTeam:        true,
+		HasCauses:      true,
+		HasICA:         true,
+		SignByUsername: "admin",
+		Disposition:    model.NcrDispositionRework,
+		DueOffsetDays:  -30,
+	},
 }
 
 // seedNcrsInto inserts the two demo NCRs along with team, causes, and 8D steps
@@ -1321,6 +1344,13 @@ func seedNcrsInto(tx *gorm.DB, stats *SeedStats) error {
 		reporter := userID(spec.ReporterUsername)
 		due := time.Now().Add(time.Duration(spec.DueOffsetDays) * 24 * time.Hour)
 
+		// Phase 7 07-02：honor spec.Disposition when set（非空用 spec 值；空则回退 Undecided）。
+		// 既有 NCR#1/#2 未设 Disposition（零值 ""），行为不变；NCR#3 显式设 Rework。
+		disposition := model.NcrDispositionUndecided
+		if spec.Disposition != "" {
+			disposition = spec.Disposition
+		}
+
 		batchID := demoBatchID
 		taskID := demoTaskID
 		ncr := model.Ncr{
@@ -1329,7 +1359,7 @@ func seedNcrsInto(tx *gorm.DB, stats *SeedStats) error {
 			Description:  spec.Description,
 			Status:       spec.Status,
 			Severity:     model.NcrSeverity(spec.Severity),
-			Disposition:  model.NcrDispositionUndecided,
+			Disposition:  disposition,
 			BatchID:      &batchID,
 			TaskID:       &taskID,
 			DefectCode:   spec.DefectCode,
@@ -1484,6 +1514,51 @@ func seedNcrIcaScopesInto(tx *gorm.DB, stats *SeedStats) error {
 		}
 		stats.Inserted++
 	}
+	return nil
+}
+
+// —— Phase 7 仪表盘 / 问题库种子（07-02 / D-13）——
+
+// seedProblemLibraryForNcr3 把 NCR#3（closed）沉淀一条 problem_library 记录，让 ANLY-05
+// 仪表盘 demo 启动即非空（D-13）。
+//
+// 幂等：先查 NCR#3 是否存在（不存在返 nil —— seed 顺序容忍），再查 problem_library 是否已有
+// 该 ncr_id（已有则 Skipped++ 返 nil）；否则 Create 一条 + Inserted++。
+//
+// 不走 service 层（seed 是系统级写入，绕过 service 与 state machine；与既有 seedNcrsInto 同模式）。
+// root_causes_json / pca_summary 是硬编码演示内容（演示叙事：虚焊 → SOP 升级 + FMEA RPN 下降）。
+func seedProblemLibraryForNcr3(tx *gorm.DB, stats *SeedStats) error {
+	var ncr model.Ncr
+	if err := tx.Where("code = ?", "NCR-20260808-003").First(&ncr).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			// NCR#3 不存在 —— seed 顺序未到或部分种；幂等跳过（不阻断其它 seed）
+			return nil
+		}
+		return fmt.Errorf("lookup NCR#3 for problem_library: %w", err)
+	}
+
+	var existing model.ProblemLibrary
+	err := tx.Where("ncr_id = ?", ncr.ID).First(&existing).Error
+	switch {
+	case err == nil:
+		stats.Skipped++
+		return nil
+	case err != gorm.ErrRecordNotFound:
+		return fmt.Errorf("lookup problem_library for NCR#3: %w", err)
+	}
+
+	rootJSON := `[{"id":1,"category":"man","content":"操作员未确认治具就绪"},{"id":2,"category":"machine","content":"主轴端跳动超差"},{"id":3,"category":"material","content":"来料轴杆硬度偏低"}]`
+	entry := model.ProblemLibrary{
+		NcrID:          ncr.ID,
+		DefectCode:     ncr.DefectCode,
+		Severity:       string(ncr.Severity),
+		RootCausesJSON: rootJSON,
+		PCASummary:     "seed: 已更新焊接 SOP v3.2（预热温度 180℃ → 200℃），FMEA RPN 从 32 降至 8，控制计划新增 AOI 自动复检项",
+	}
+	if err := tx.Create(&entry).Error; err != nil {
+		return fmt.Errorf("create problem_library for NCR#3: %w", err)
+	}
+	stats.Inserted++
 	return nil
 }
 
