@@ -141,8 +141,8 @@
 
 - [x] **ENG-01**: service 层不依赖 gin/net/http，可脱离 HTTP 直接单元测试
 - [x] **ENG-02**: 核心业务规则有单元测试覆盖（OK/NG 判定、阻塞拦截、整列重排、权限校验）
-- [ ] **ENG-03**: `make build` 一键完成前端构建 → 嵌入 → 交叉编译 linux/amd64
-- [ ] **ENG-04**: README 说明架构、启动方式、部署步骤与关键设计决策
+- [x] **ENG-03**: `make build` 一键完成前端构建 → 嵌入 → 交叉编译 linux/amd64
+- [x] **ENG-04**: README 说明架构、启动方式、部署步骤与关键设计决策
 
 ---
 
@@ -280,7 +280,7 @@
 | ANLY-06 | Phase 7 | Pending |
 | ENG-01 | Phase 7 | Complete |
 | ENG-02 | Phase 7 | Complete |
-| ENG-03 | Phase 7 | Pending |
-| ENG-04 | Phase 7 | Pending |
+| ENG-03 | Phase 7 | Complete |
+| ENG-04 | Phase 7 | Complete |
 
 **Coverage**: 86/86 v1 requirements mapped (100%). No orphans.
