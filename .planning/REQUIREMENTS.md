@@ -107,11 +107,11 @@
 
 ### 报告 (RPT)
 
-- [ ] **RPT-01**: admin 可创建/编辑报告模板（HTML + 占位符 + 循环段），支持版本
-- [ ] **RPT-02**: 用户可选择批次/检验记录 + 模板，生成报告并在线预览
-- [ ] **RPT-03**: 用户可将报告导出为 PDF
-- [ ] **RPT-04**: 用户可将报告导出为 Excel
-- [ ] **RPT-05**: 报告含公司抬头、产品信息、检验项表格、结论、签核栏
+- [x] **RPT-01**: admin 可创建/编辑报告模板（HTML + 占位符 + 循环段），支持版本
+- [x] **RPT-02**: 用户可选择批次/检验记录 + 模板，生成报告并在线预览
+- [x] **RPT-03**: 用户可将报告导出为 PDF
+- [x] **RPT-04**: 用户可将报告导出为 Excel
+- [x] **RPT-05**: 报告含公司抬头、产品信息、检验项表格、结论、签核栏
 
 ### 调度 (SCHED)
 
@@ -258,11 +258,11 @@
 | NCR-12 | Phase 5 | Complete |
 | NCR-13 | Phase 5 | Complete |
 | NCR-14 | Phase 5 | Complete |
-| RPT-01 | Phase 6 | Pending |
-| RPT-02 | Phase 6 | Pending |
-| RPT-03 | Phase 6 | Pending |
-| RPT-04 | Phase 6 | Pending |
-| RPT-05 | Phase 6 | Pending |
+| RPT-01 | Phase 6 | Complete |
+| RPT-02 | Phase 6 | Complete |
+| RPT-03 | Phase 6 | Complete |
+| RPT-04 | Phase 6 | Complete |
+| RPT-05 | Phase 6 | Complete |
 | SCHED-01 | Phase 6 | Pending |
 | SCHED-02 | Phase 6 | Pending |
 | SCHED-03 | Phase 6 | Pending |
