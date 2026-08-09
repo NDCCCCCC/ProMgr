@@ -1,6 +1,7 @@
 ---
 phase: 07-dashboard
 reviewed: 2026-08-09T00:00:00Z
+fixed: 2026-08-09T00:00:00Z
 depth: standard
 files_reviewed: 38
 files_reviewed_list:
@@ -47,15 +48,43 @@ findings:
   warning: 5
   info: 3
   total: 12
-status: issues_found
+fixes_applied:
+  - id: CR-01
+    commit: 1765ceb
+    status: fixed
+  - id: CR-02
+    commit: f24822e
+    status: fixed
+  - id: CR-03
+    status: false_positive  # vue-tsc exit 0 confirmed by orchestrator; v-model as-cast is valid
+  - id: CR-04
+    commit: 93cedce
+    status: fixed
+  - id: WR-01
+    commit: 8aaf6d0
+    status: fixed  # ErrLibrarySearchFailed wired into all 5 service DB error paths; ErrAnalyticsEmpty documented as reserved
+  - id: WR-02
+    commit: a11683f
+    status: fixed
+  - id: WR-03
+    commit: d4ff359
+    status: fixed
+  - id: WR-04
+    commit: 80f0303
+    status: fixed
+  - id: WR-05
+    commit: 434b40d
+    status: fixed
+status: fixes_applied
 ---
 
 # Phase 7: Code Review Report
 
 **Reviewed:** 2026-08-09
+**Fixed:** 2026-08-09
 **Depth:** standard
 **Files Reviewed:** 38
-**Status:** issues_found
+**Status:** fixes_applied (CR-01/02/04 + WR-01..05 fixed; CR-03 confirmed false positive; IN-01..03 not in --fix scope)
 
 ## Summary
 
@@ -79,6 +108,8 @@ script that fails open, and dead seed-spec fields.
 ## Critical Issues
 
 ### CR-01: ECharts color values pass unresolved CSS-variable strings to the Canvas renderer (all 4 charts)
+
+> **Resolution (2026-08-09, commit `1765ceb`):** Exported `readToken` + a shared `analyticsPalette` ({copper, red, amber, blue, green, grey, fiveMOneE[6]}) from `_echarts-theme.ts`. All 4 chart components now `import { analyticsPalette as PAL }` and feed hex values to `itemStyle`/`lineStyle`/`areaStyle`. Same module-load resolution pattern as `registerParchmentTheme`. `vue-tsc --noEmit` exit 0.
 
 **File:** `web/src/components/analytics/ParetoChart.vue:48-50`, `TrendChart.vue:38-40`, `FiveMOneEChart.vue:25-32,56-58`, `StageChart.vue:28`
 **Issue:** Every analytics chart feeds raw CSS-variable strings into ECharts color options,
@@ -108,6 +139,8 @@ Apply the same fix to `lineStyle`/`areaStyle` in `TrendChart`, the `PALETTE` arr
 `FiveMOneEChart`, and `itemStyle` in `StageChart`.
 
 ### CR-02: ECharts tree-shake bundle omits `GridComponent` and `MarkLineComponent` — cartesian charts cannot render
+
+> **Resolution (2026-08-09, commit `f24822e`):** Added `GridComponent, MarkLineComponent` to the imports from `echarts/components` and to the `echarts.use([...])` array in `_echarts-theme.ts`. Pareto/Trend/Stage cartesian axes + Pareto 80% markLine now render.
 
 **File:** `web/src/styles/_echarts-theme.ts:7-13`
 **Issue:** The theme module registers only `[BarChart, GraphChart, LineChart, PieChart,
@@ -144,6 +177,8 @@ echarts.use([
 
 ### CR-03: `v-model="localFilter.time_range as TimeRangePreset"` is an invalid `v-model` expression — fails `vue-tsc`, breaking the production build
 
+> **Resolution (2026-08-09):** Confirmed **false positive**. The orchestrator ran `npx vue-tsc --noEmit` against the unmodified tree → exit 0; the production build (`npm run build`) also succeeds. The Vue 3 SFC compiler accepts the `as` assertion in this `v-model` position. Line left untouched to avoid churn. Re-confirmed during this fix pass: `npx vue-tsc --noEmit` exit 0 with the line intact.
+
 **File:** `web/src/components/analytics/AnalyticsFilterBar.vue:107`
 **Issue:** `v-model` takes a reactive property path; the template instead supplies a TypeScript
 `as` assertion (`v-model="localFilter.time_range as TimeRangePreset"`). The Vue 3 SFC compiler
@@ -160,6 +195,8 @@ frontend** (and therefore the `//go:embed all:web/dist` single-binary delivery p
 ```
 
 ### CR-04: Pareto drilldown navigates to `/ncrs?defect=X&from=analytics` but `NcrListView` never applies the defect filter — the D-04 loop is broken
+
+> **Resolution (2026-08-09, commit `93cedce`):** Imported `useRoute`, added `syncDefectFromQuery()` that seeds `filters.defect_code` from `route.query.defect` when `from=analytics` (and clears it on non-analytics entries to prevent stale residue). Called from `onMounted` before the first `fetchList()`; also wrapped in `watch(() => route.query.defect)` so clicking another Pareto bar while already on the list re-filters. `vue-tsc --noEmit` exit 0.
 
 **File:** `web/src/views/NcrListView.vue:127-139` (banner), `:156` (filter input), `onMounted(fetchList)` at `:117`
 **Issue:** `ParetoChart.onClick` pushes `{ path: '/ncrs', query: { defect: code, from: 'analytics' } }`
@@ -191,6 +228,10 @@ already on the list updates the filter.
 
 ### WR-01: `ErrAnalyticsEmpty` / `ErrLibrarySearchFailed` are never returned by any analytics service method — handler mapping is dead code, DB errors fall through to HTTP 500
 
+> **Resolution (2026-08-09, commit `8aaf6d0`):** Wired `ErrLibrarySearchFailed` (code 10076) into the DB error path of all 5 service methods (Pareto/Trend/FiveM1E/Stage/Library): each now returns `service.BusinessError{Code: CodeLibrarySearchFailed, Msg: fmt.Sprintf("aggregate X: %v", err)}` instead of `fmt.Errorf(...)`. `errors.Is` matches via `BusinessError.Is` by Code, so the handler's `case errors.Is(err, analytics.ErrLibrarySearchFailed)` branch now fires and emits HTTP 200 + envelope code=10076 (instead of the previous default HTTP 500).
+>
+> `ErrAnalyticsEmpty` (10075) is intentionally left as a **reserved sentinel**: the D-12 contract mandates empty aggregations return `[]T{}` so frontend charts / `el-empty` render naturally; wiring 10075 would surface a misleading toast on every fresh analytics load with no NCRs. Doc comments in `internal/service/analytics/errors.go` and `internal/handler/analytics.go:writeAnalyticsError` updated to explain the policy. Future "dashboard health-check" endpoints can return `BusinessError{Code: CodeAnalyticsEmpty}` to activate the existing handler branch without code changes.
+
 **File:** `internal/service/analytics/errors.go:11-16`, `internal/handler/analytics.go:181-194`, all five service methods
 **Issue:** The scope contract states "service returns sentinel errors; handler maps to envelope.code
 (analytics codes 10075=ErrAnalyticsEmpty, 10076=ErrLibrarySearchFailed)". But tracing every
@@ -215,6 +256,8 @@ mapping wired for a signal that never arrives.
 
 ### WR-02: `AnalyticsFilterBar` cascade race emits a filter carrying a stale, orphaned `batch_id`
 
+> **Resolution (2026-08-09, commit `a11683f`):** Added an inline `commit()` call inside the `watch(localFilter.product_id)` watcher, fired right after nulling `batch_id`. The parent now receives two emissions in the same tick — `(newProduct, oldBatch)` from `el-select @change` followed immediately by `(newProduct, null)` from the watcher — and the second one wins, so the analytics query is no longer AND-ed against an orphaned batch_id. `vue-tsc --noEmit` exit 0.
+
 **File:** `web/src/components/analytics/AnalyticsFilterBar.vue:64-80,90`
 **Issue:** When the user changes product, Vue fires `@change="commit"` on the product select
 **before** the `watch(() => localFilter.value.product_id, ...)` watcher runs. `commit()` does
@@ -238,6 +281,8 @@ watch(() => localFilter.value.product_id, (prodId) => {
 ```
 
 ### WR-03: `SearchLibrary` LIKE pattern does not escape `%` / `_` wildcard metacharacters in user input
+
+> **Resolution (2026-08-09, commit `d4ff359`):** Added an `escapeLike(s string) string` helper in `library.go` that escapes `\`, `%`, `_` in that order. The WHERE clause now reads `... LIKE ? ESCAPE '\\' OR ... LIKE ? ESCAPE '\\' OR ... LIKE ? ESCAPE '\\'` with the escaped pattern. Verified all 3 existing library tests still pass (kw="" returns all 3 / kw="虚焊" hits 1 / kw="buzz" hits 3 — none contain literal `%`/`_`, so escape is a no-op for them).
 
 **File:** `internal/service/analytics/library.go:60-67`
 **Issue:** The query is fully parameterized (no SQL injection — good), but `pattern := "%" + kw + "%"`
@@ -265,6 +310,8 @@ q = q.Where(
 
 ### WR-04: `scripts/check_no_net_http.sh` fails open when `go list` errors
 
+> **Resolution (2026-08-09, commit `80f0303`):** Separated the `go list` failure path from the grep result. The script now captures `list_out="$(go list -deps ./internal/service/... 2>&1)"` and, if `go list` itself exits non-zero, prints "VIOLATION: go list 失败" + the failure message and exits 1 (fail-closed). Only on `go list` success does it grep for `^net/http$`. Verified all 3 branches: clean tree → exit 0 + OK; synthetic `net/http` import in `internal/service/_test_violation` → exit 1 + VIOLATION; removed `go.mod` (forces `go list` error) → exit 1 + VIOLATION.
+
 **File:** `scripts/check_no_net_http.sh:19-26`
 **Issue:** The guard runs `service_with_nethttp="$(go list -deps ./internal/service/... 2>/dev/null | grep -E '^net/http$' || true)"`.
 If `go list` fails (compile errors anywhere in the dependency graph, missing go.mod, wrong
@@ -287,7 +334,13 @@ fi
 
 ### WR-05: `seedNcrSpec` for NCR#3 sets `SignByUsername` and `HasICA` but `seedNcrsInto` never reads them — misleading dead config
 
-**File:** `internal/db/seed.go:1302-1317` (spec), `:1336-1476` (seedNcrsInto)
+> **Resolution (2026-08-09, commit `434b40d`):** Added two new branches inside the `seedNcrsInto` spec loop:
+> 1. **`spec.SignByUsername != ""`**: looks up the user, sets `signed_by_id` + `signed_at` on the NCR via `tx.Model(&ncr).Updates(map[string]any{...})` (map form to avoid GORM skipping pointer zero-values). Only fires for NCR#3 today.
+> 2. **`spec.HasICA && spec.Code != "NCR-20260808-002"`**: seeds 3 ICA scope rows (stock/wip/shipped; qty 5/3/2 to reflect post-cleanup state) for any HasICA=true spec other than NCR#2 (which remains owned by the dedicated `seedNcrIcaScopesInto`).
+>
+> Existing tests (`TestNcrSeed_Idempotent`, `TestNcr3ClosedSeed_ProblemLibrary`) continue to pass; the NCR#3 row now matches its docstring.
+
+**File:** `internal/db/seed.go:1302-1317` (spec), `:1336-1476` (seedNcrsInto)`
 **Issue:** NCR#3's spec is declared with `SignByUsername: "admin"` and `HasICA: true`, and the
 docstring describes it as "已结案" (closed) with the full 8D flow. But `seedNcrsInto` only honors
 `HasTeam` and `HasCauses` — there is no branch that reads `SignByUsername` (so `signed_by` /
@@ -341,3 +394,9 @@ in `NGTrend`.
 _Reviewed: 2026-08-09_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
+
+_Fixed: 2026-08-09_
+_Fixer: Claude (gsd-code-fixer)_
+_Fix commits: CR-02 `f24822e`, CR-01 `1765ceb`, CR-04 `93cedce`, WR-02 `a11683f`, WR-03 `d4ff359`, WR-04 `80f0303`, WR-01 `8aaf6d0`, WR-05 `434b40d`._
+_Verification: `npx vue-tsc --noEmit` exit 0; `npm run build` exit 0; `CGO_ENABLED=0 go build ./...` exit 0; `CGO_ENABLED=0 go test ./...` exit 0 (no regressions); `bash scripts/check_no_net_http.sh` exit 0 on clean tree._
+_Unfixed: CR-03 (false positive, confirmed by `vue-tsc`); IN-01..03 (Info-tier, not in `--fix` default scope)._
