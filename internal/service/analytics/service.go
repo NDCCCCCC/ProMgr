@@ -154,50 +154,54 @@ var AllCauseCategories = []string{
 // CumPct 是该类目及之前所有类目的累计百分比（保留 2 位小数）。
 // CumFillEighty=true 仅打在「CumPct 严格 > 80 的第一根柱」上 ——
 // 前端据此高亮「80% 补足」类目（关键少数），让用户一眼看出哪些 defect 占了主要不良。
+//
+// json tags（Phase 7 07-03 Rule 1 修正）：与 materialDTO/ncrDTO 走线约定一致，
+// 强制 snake_case；缺省 Go 反射会输出 PascalCase（Code/Count/CumPct/CumFillEighty），
+// 与前端 types/analytics.ts 的 snake_case 契约不匹配。
 type ParetoPoint struct {
-	Code           string
-	Count          int64
-	CumPct         float64
-	CumFillEighty  bool
+	Code          string  `json:"code"`
+	Count         int64   `json:"count"`
+	CumPct        float64 `json:"cum_pct"`
+	CumFillEighty bool    `json:"cum_fill_eighty"`
 }
 
 // TrendPoint 是 NG 率趋势图的一个日期点。
 //
 // NgRate = NgCount / TotalCount * 100，保留 2 位小数；TotalCount==0 时 NgRate=0（避免除零）。
 type TrendPoint struct {
-	Date       string // YYYY-MM-DD（来自 strftime('%Y-%m-%d', test_records.tested_at)）
-	NgCount    int64
-	TotalCount int64
-	NgRate     float64
+	Date       string  `json:"date"`        // YYYY-MM-DD（来自 strftime('%Y-%m-%d', test_records.tested_at)）
+	NgCount    int64   `json:"ng_count"`
+	TotalCount int64   `json:"total_count"`
+	NgRate     float64 `json:"ng_rate"`
 }
 
 // CauseBucket 是 5M1E 分布的一类根因（man/machine/material/method/measurement/environment）。
 type CauseBucket struct {
-	Category string
-	Count    int64
+	Category string `json:"category"`
+	Count    int64  `json:"count"`
 }
 
 // StageBucket 是工单阶段分布的一桶（进行中 / 已完结，按 board_columns.is_terminal 分组）。
 //
 // 用 is_terminal 而非列名（Phase 1 invariant #3）—— 列改名后报表不崩。
 type StageBucket struct {
-	Terminal bool
-	Label    string // "进行中" / "已完结"
-	Count    int64
+	Terminal bool   `json:"terminal"`
+	Label    string `json:"label"` // "进行中" / "已完结"
+	Count    int64  `json:"count"`
 }
 
 // LibraryEntry 是问题库检索的一条结果。
 //
 // CreatedAt 是 ISO 8601 字符串（time.Time → RFC3339），避免前端再处理时区。
 type LibraryEntry struct {
-	ID             uint
-	NcrID          uint
-	NcrCode        string
-	DefectCode     string
-	Severity       string
-	RootCausesJSON string
-	PCASummary     string
-	CreatedAt      string
+	ID             uint   `json:"id"`
+	NcrID          uint   `json:"ncr_id"`
+	NcrCode        string `json:"ncr_code"`
+	DefectCode     string `json:"defect_code"`
+	Severity       string `json:"severity"`
+	RootCausesJSON string `json:"root_causes_json"`
+	PCASummary     string `json:"pca_summary"`
+	CreatedAt      string `json:"created_at"`
 }
 
 // 编译期断言：确保本子包通过 service 包的 ErrForbidden 完成鉴权错误表达（不直接走 net/http）。
