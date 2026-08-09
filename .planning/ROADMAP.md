@@ -17,3 +17,25 @@
 - [ ] 06-03a-PLAN.md — 导入 BE+FE slice（Wave 3, depends_on [06-01b]）：Q-locked option (a) EventSource token via ?token= query param + service/import/{material,hub,failure_report,errors}.go (excelize StreamReader + 100-row batch + sync.Map hub + formula injection prefix + 15s heartbeat) + handler/import.go + 4 DATA sentinels (10080-10083) + api/store/view + 2 components (ImportProgressBar/ImportFailureDownloader)
 - [ ] 06-03b-PLAN.md — Mock 同步 BE+FE slice（Wave 3, depends_on [06-01b]）：Q3 mock data shape gate + service/sync/{config,mock,retry,errors}.go (sha256 deterministic seed + NCR/批次真实样例 + retry log with retry_of_log_id) + handler/sync.go + 3 SYNC sentinels (10086-10088) + 2 sync_config 种子 + api/store + 2 views (SyncConfigListView/SyncLogListView with retry action)
 **UI hint**: yes
+
+---
+
+### Phase 7: Dashboard
+
+**Goal**: 用户可在 /analytics 仪表盘查看帕累托/NG 趋势/5M1E/工单阶段四类质量图表（点击帕累托柱下钻 NCR 列表）+ 检索问题库；工程化收口：make build 一键 release、net/http import 守卫、完整 README。
+**Mode:** standard（4 plans 按 horizontal layer 切分：BE service → BE handler/wiring/seed → FE 全集 → 构建管线 + README；wave 顺序执行）
+**Depends on**: Phase 5 NCR + 问题库 sink（已完成）；Phase 1 架构不变量（已完成）。Phase 6 非依赖，但 README 须明示其未交付状态。
+**Requirements**: ANLY-01, ANLY-02, ANLY-03, ANLY-04, ANLY-05, ENG-01, ENG-02, ENG-03, ENG-04（ANLY-06 相似案例推荐按范围削减顺序 #2 砍掉，本期不交付；README 交代）
+**Success Criteria** (what must be TRUE):
+  1. 用户访问 /analytics 看到 2×2 图网格（帕累托主图含 80% 参考线 + NG 趋势线 + 5M1E 饼图 + 工单阶段柱图）+ 顶部全局筛选（产品/批次/时间范围）+ 底部问题库检索栏（ANLY-01, ANLY-02, ANLY-03, ANLY-04, ANLY-05）
+  2. 点击帕累托某根柱跳转 /ncrs?defect={code}&from=analytics，NCR 列表顶部显示「来源：质量仪表盘」横幅可点回；5M1E 仅统计 is_root=true；阶段统计依据 is_terminal 语义标记而非列名（ANLY-01 下钻, ANLY-03, ANLY-04）
+  3. analytics service 子包零 gin/net/http import，≥6 边界单测覆盖（帕累托空/单类/多类 80% 补足、5M1E is_root 过滤、NG 趋势空批次、LIKE root_causes_json、BatchID filter）（ENG-01, ENG-02）
+  4. `make build` 一键完成 web-build → 嵌入 → CGO_ENABLED=0 交叉编译 linux/amd64；`make verify` 串跑 test + layering + check-no-net-http + cross-build-linux 全绿（ENG-03 + ENG-01 守卫）
+  5. README 含 mermaid 架构图 + 9 已锁决策叙事 + 一键启动 + 部署 + 演示三走 + Phase 6 状态明示（本期未交付）（ENG-04）
+**Plans**: 4 plans（horizontal layer，wave 1→2→3→4 顺序）
+**Plan list**:
+- [ ] 07-01-PLAN.md — BE analytics service slice（Wave 1, depends_on []）：internal/service/analytics/{service,pareto,trend,five_m_one_e,stage,library,errors}.go + 5 *_test.go（≥7 测试覆盖 D-12）+ errors.go append CodeAnalyticsEmpty=10070/CodeLibrarySearchFailed=10071；零 gin/net/http import
+- [ ] 07-02-PLAN.md — BE handler + router + RBAC + main wiring + seed slice（Wave 2, depends_on [07-01]）：internal/handler/analytics.go（6 GET handler + writeAnalyticsError + parseUintPtr）+ router.go append /analytics/* + /library/search + api.go append Analytics field + rbac.go append PermAnalyticsRead/PermLibraryRead（全员）+ main.go append analyticsSvc 装配 + seed.go append NCR#3 closed + seedProblemLibraryForNcr3（D-13 让 problem_library 非空）
+- [ ] 07-03-PLAN.md — FE 全集 slice（Wave 3, depends_on [07-02]）：web/src/{types,api,stores}/analytics.ts + views/AnalyticsView.vue + components/analytics/{AnalyticsFilterBar,ParetoChart,TrendChart,FiveMOneEChart,StageChart,LibrarySearch}.vue + router append /analytics + LayoutView nav + NcrListView from=analytics 横幅（D-04）+ _echarts-theme.ts append Bar/Line/Pie；vue-tsc 0 错；零新 npm 依赖
+- [ ] 07-04-PLAN.md — 构建管线 + 守卫 + README slice（Wave 4, depends_on [07-03]）：Makefile D-09 改造（build=release + build-dev + run→build-dev + cross-build→web-build）+ scripts/check_no_net_http.sh 新建（D-10 net/http 守卫，与 check_layering.sh 互补）+ make verify 串跑 4 步 + README D-11 扩写（架构图 + 9 决策叙事 + 一键启动 + 部署 + 演示三走 + Phase 6 状态明示）
+**UI hint**: yes（2×2 ECharts 图网格 + 全局筛选 + 下钻交互，视觉验收需 phase verifier 通读）
