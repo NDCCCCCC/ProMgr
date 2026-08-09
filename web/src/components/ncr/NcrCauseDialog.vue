@@ -8,12 +8,17 @@
 //   - 提交时调 ncrApi.addCause 三次（一次性串行；level=1 大骨 → level=2 中骨 → level=3 小骨）
 //   - 5Why 警告：level ≥4 时 tooltip「5Why 通常不超过 5 层」
 //   - ROOT 勾选：is_root switch，提交时若勾选则调 toggleCauseRoot
+//   - WR-08：链式 addCause 没有事务，中途失败会留下「大骨已建、子骨半拉」的脏状态；
+//     catch 块里 reload store 的 causes 同步服务端真值，避免 UI 仍显示干净的空白表单。
 //
-// 依赖：Element Plus + ncrApi + ElMessage；不引 store，由父组件 DStepFormD4Fishbone 接管事务回滚。
+// 依赖：Element Plus + ncrApi + ElMessage + ncrStore（仅 catch 块 reload 用）。
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as ncrApi from '@/api/ncr'
 import type { NcrCauseCategory } from '@/api/ncr'
+import { useNcrStore } from '@/stores/ncr'
+
+const causeStore = useNcrStore()
 
 const props = defineProps<{
   modelValue: boolean
@@ -103,7 +108,14 @@ async function onSubmit(): Promise<void> {
     emit('submitted')
     emit('update:modelValue', false)
   } catch (e) {
-    // http interceptor 已弹 ElMessage
+    // WR-08：链式 addCause 非事务，中途失败会留下「大骨已建、子骨半拉」的脏状态。
+    // 重新拉一次 causes 同步服务端真值，避免对话框表单看着干净、鱼骨图却已落了半条。
+    try {
+      await causeStore.reloadLight()
+    } catch {
+      // reload 自身失败由 http interceptor 弹，忽略以保留原始错误上下文
+    }
+    ElMessage.warning('部分原因保存失败，已同步服务端最新状态，请检查鱼骨图后重试')
   } finally {
     submitting.value = false
   }
