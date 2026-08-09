@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: milestone_complete
-last_updated: 2026-08-09T08:28:27.706Z
+last_updated: 2026-08-09T12:50:44.831Z
 progress:
   total_phases: 1
   completed_phases: 1
@@ -244,10 +244,17 @@ Docker/K8s · 真实 ERP/MES · MySQL 生产部署 · 移动端 · 多租户 · 
 
 None.
 
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 260809-sni | 修复 MaterialRelationshipGraph 力导向图懒加载 tab 首屏 clientWidth=0 致节点挤左上角 + 补齐 resize 机制（ResizeObserver deferred init，不传 height:480 让 DOM 同源读宽高；disconnect 先于 dispose） | 2026-08-09 | 149ca84 | [260809-sni-relation-graph-layout-fix](./quick/260809-sni-relation-graph-layout-fix/) |
+
 ---
 
 ## Session Continuity
 
+- **Last action (quick 260809-sni)**: 149ca84 committed — MaterialRelationshipGraph force 布局修复（懒加载 tab 首屏 clientWidth=0 致节点挤左上角 + 无 resize 机制不自愈）。单文件 +41/-13：onMounted 同步 echarts.init 改 ResizeObserver deferred init（首次 contentRect.width>0 才 init，didInit 守卫位 + width>0 双检查过滤 spec 允许的首次 width=0 回调），echarts.init 不再传 height:480 让 ECharts 从 DOM 同时读 width+height，后续回调 chart.resize() 自愈窗口缩放，onBeforeUnmount 先 disconnect 再 dispose 避免最后一次回调命中已 dispose 的 chart。force 参数（repulsion:200/gravity:0.05/edgeLength:80/friction:0.3，parchment 主题 UI-SPEC §0.2 锁定）+ 其他 4 个 cartesian 图表组件 0 改动。vue-tsc 0 err + npm run build PASS（MaterialDetailView chunk 17.15 kB 未变）。待人工验证：图谱 tab 首屏节点铺满 + 窗口缩放自愈 + 节点点击跳转 + unmount/remount 干净。
 - **Last action (Phase 6 06-03b)**: 06-03b committed (3 commits e38256e RED + 60f2c4e GREEN + 321af1a FE) — Mock ERP/MES 同步切片 delivered; Task 1 BE TDD RED→GREEN 4 plan-named tests PASS（TestMockRun_Determinism / TestMockRun_OptionARealShapedPayload / TestRetryLog_NewLogReferencingOriginal / TestConfigCRUD_FullCycle）；3 sentinels 10086-10088（D-27 append-only；10084-10085 预留）+ config.go（CRUD mirror material.Service，含 RunConfig enabled gate T-06-03b-2）+ mock.go（Q3 user-approved Option A 真实 shape：sha256(cfg.ID) seed → 拉真实 NCR rows [3-7] + Batch rows [1-3] → JSON payload {summary, erp_records[id/code/status/severity], batch_records[id/code/stage/product_id], timestamp: 固定 "2026-08-09T00:00:00Z" 保严格确定性}）+ retry.go（RetryLog 通过 Message prefix "[retry of #X] " 编码链接，无新 FK 列；ListLogs + GetLog + RunConfig 三个辅助方法）+ errors.go re-export + 7 handler 覆写 06-01b 501 stubs（writeSyncError maps 10086-10088 + ErrForbidden/CodeExists/Validation）+ seed.go append seedSyncConfigsInto（2 built-in Mock configs: erp_mock_inbound enabled + mes_mock_inbound disabled）+ stub.go DELETED；Task 3 FE: api/sync.ts 7 typed wrappers + SYNC_CODES 10086-10088 + parseMockPayload helper（剥 [retry of #X] 前缀）+ stores/syncConfig.ts 两个 store（useSyncConfigStore snapshot begin/commit/rollback T-06-03b-4 mitigation + useSyncLogStore read-only W1 exception）；SyncConfigListView.vue 覆写 06-01b 占位（路由不变）：el-table admin CRUD（code/name/system/direction/endpoint/enabled el-switch/last_sync_at/actions）+ 内联 el-dialog create/edit form + Run button (disabled if !enabled) + Delete (seed-protected) + nav to logs with config_id query；SyncLogListView.vue 覆写 06-01b 占位：filter row (config_id select + result select) + el-table (id/config/result tag ANSI records_in/records_out/payload summary+expand JSON/started_at/finished_at/actions) + per-row Retry button (仅 failed 行 + canWrite) + 行内 JSON 展开 viewer；零新依赖（math/rand + crypto/sha256 stdlib + 前端 pre-pinned element-plus/pinia）；go test ./... PASS 无回归 + layering + cross-compile + vue-tsc 0 err + npm build（SyncConfigListView 7.50 kB）全绿；3 偏差（Rule-3 el-table 非 ElTableV2 对齐 admin CRUD 惯例 / Rule-1 fixed timestamp 保严格确定性 / Rule-3 ListLogs+GetLog service 方法修复 handler DB abstraction leak）；DATA-04/05 端到端可演示（admin /sync/configs → 触发同步 → 看到 mock JSON payload → 失败日志点 Retry → 看到新 log 行带 [retry of #X] 前缀）
 - **Next action**: Phase 6 全部 6 plans 交付完毕（06-01a/01b/02a/02b/03a/03b 全绿）。Phase 6 ready for verification。可选：(a) `/gsd:verify-work 6` 触发 phase verifier 跑 `make verify` 全套（含 npm ci + cross-build-linux 5-10 min）+ admin 登录走 DATA-04/05 人工烟测（触发 Mock ERP 同步 + 看日志 + 重试失败行）；(b) `/gsd:complete-milestone` 合并主线（web/dist rebuild + DB rename + seed 合并）；(c) 启动新阶段（Phase 6 全 CLOSED）。
 
