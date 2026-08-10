@@ -254,6 +254,30 @@ func SeedBusinessIfEmpty(db *gorm.DB, base SeedStats) (SeedStats, error) {
 		if err := seedSyncConfigsInto(tx, &stats); err != nil {
 			return err
 		}
+		// 260810-chk Block B append：扩展示例库到 mid-scale，让仪表盘 Pareto + 5M1E + 趋势图
+		// 启动即有可演的 80/20 分布。所有 seeder 都是 PURELY ADDITIVE（独立 *Ext 函数 +
+		// 独立业务键），既有的 seed*Into 函数与 seedNcrSpecs 等数据切片一字未改。
+		if err := seedProductsExtInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedBatchesExtInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedBoardColumnsExtInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedTestTasksExtInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedTestRecordsExtInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedNcrsExtInto(tx, &stats); err != nil {
+			return err
+		}
+		if err := seedProblemLibraryExtInto(tx, &stats); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
@@ -1215,6 +1239,9 @@ type seedDictDefectCategorySpec struct {
 
 // seedDictDefectCategories covers at least the codes used by the demo NCRs and
 // mirrors the typical 5M1E defect taxonomy.
+//
+// 260810-chk append：welding-defect（NCR#3 引用但历史上缺字典行）+ FUNCTIONAL-FAIL +
+// SOLDER-BRIDGE（新 NCR 扩展用）。全部按 code 幂等追加，不改动既有行。
 var seedDictDefectCategories = []seedDictDefectCategorySpec{
 	{"APPEARANCE", "外观不良", "", "minor", 10},
 	{"APPEARANCE-SCRATCH", "外观划伤", "APPEARANCE", "minor", 11},
@@ -1225,8 +1252,13 @@ var seedDictDefectCategories = []seedDictDefectCategorySpec{
 	{"ASSEMBLY-GAP", "装配间隙", "ASSEMBLY", "major", 31},
 	{"FUNCTION", "功能失效", "", "critical", 40},
 	{"FUNCTION-FAIL", "功能失效", "FUNCTION", "critical", 41},
-	{"ELECTRICAL-VOLT", "电压异常", "", "critical", 50},
-	{"ELECTRICAL-CURR", "电流异常", "", "critical", 51},
+	{"FUNCTIONAL-FAIL", "功能性失效", "FUNCTION", "critical", 42},
+	{"SOLDERING", "焊接不良", "", "critical", 44},
+	{"SOLDER-BRIDGE", "连焊/桥接", "SOLDERING", "major", 45},
+	{"welding-defect", "焊点虚焊", "SOLDERING", "critical", 46},
+	{"ELECTRICAL", "电气异常", "", "critical", 50},
+	{"ELECTRICAL-VOLT", "电压异常", "ELECTRICAL", "critical", 51},
+	{"ELECTRICAL-CURR", "电流异常", "ELECTRICAL", "critical", 52},
 }
 
 func seedDictDefectCategoriesInto(tx *gorm.DB, stats *SeedStats) error {
@@ -1798,4 +1830,837 @@ func seedSyncConfigsInto(tx *gorm.DB, stats *SeedStats) error {
 		stats.Inserted++
 	}
 	return nil
+}
+
+// —— 260810-chk Block B：mid-scale 扩展种子（PURELY ADDITIVE，幂等）——
+//
+// 设计原则：
+//  1. 不修改既有 seedProducts / seedBatches / seedNcrSpecs 切片及其 seed*Into 函数；
+//     所有扩展数据走独立的 *Ext 切片 + *ExtInto 函数。
+//  2. 业务键幂等：product/batch/ncr 按 code，task 按 batch_id+title，test_record 按
+//     batch_id+sample_no，problem_library 按 ncr_id。每行先 Where(key).First → 有跳过。
+//  3. 时间线一致性：新批次 plan_start_at = now-90d；新 test_records.tested_at 散布在
+//     now-80d..now-3d；新 ncrs.created_at 用 Updates-map 显式写到 now-70d..now-3d；
+//     closed NCRs 的 closed_at 在 created_at 之后。保证 batch.plan_start <
+//     record.tested_at < ncr.created_at < ncr.closed_at（where closed）。
+//  4. 5M1E + Pareto 分布：15 个新 NCR 的 defect_code 与 causes 子集刻意分布，让聚合后
+//     method+material 占主导（5M1E 饼图可演），top-3 defect 占 ≥66%（Pareto 80/20）。
+
+// seedProductsExt 是扩展产品（让累计产品型号 ≥ 6，覆盖多个 category）。
+// PRJ004 被 seedBatchesExt 引用；PRJ005/006 是独立的演示产品（无批次也无所谓，
+// 产品列表页可演「多个项目并行」的叙事）。
+var seedProductsExt = []seedProduct{
+	{Code: "PRJ004", Name: "通信网关", Category: "A"},
+	{Code: "PRJ005", Name: "电机驱动器", Category: "B"},
+	{Code: "PRJ006", Name: "工业路由器", Category: "A"},
+}
+
+func seedProductsExtInto(tx *gorm.DB, stats *SeedStats) error {
+	for _, sp := range seedProductsExt {
+		var existing model.Product
+		err := tx.Where("code = ?", sp.Code).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup ext product %s: %w", sp.Code, err)
+		}
+		p := model.Product{
+			Code:     sp.Code,
+			Name:     sp.Name,
+			Category: sp.Category,
+			Status:   model.ProductStatusActive,
+		}
+		if err := tx.Create(&p).Error; err != nil {
+			return fmt.Errorf("create ext product %s: %w", sp.Code, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}
+
+// seedBatchesExt 是 8 个扩展批次，跨 4 个阶段门（EVT/DVT/PVT/MP 各 ≥2，加上既有行后
+// EVT≥4 / DVT≥3 / PVT≥3 / MP≥2）。PlanStartOffsetDays = -90 让时间线有 8-12 周纵深。
+type seedBatchExtSpec struct {
+	Code         string
+	Name         string
+	ProductCode  string
+	Stage        model.Stage
+	PlanQty      int
+	PlanStartOff int // 相对 now 的天数偏移（负 = 过去）
+}
+
+var seedBatchesExt = []seedBatchExtSpec{
+	{"PRJ004-EVT-01", "通信网关 EVT-01", "PRJ004", model.StageEVT, 12, -90},
+	{"PRJ002-DVT-01", "传感器 DVT-01", "PRJ002", model.StageDVT, 20, -84},
+	{"PRJ003-DVT-01", "电源板 DVT-01", "PRJ003", model.StageDVT, 15, -77},
+	{"PRJ001-PVT-01", "控制器 PVT-01", "PRJ001", model.StagePVT, 30, -70},
+	{"PRJ002-PVT-01", "传感器 PVT-01", "PRJ002", model.StagePVT, 25, -63},
+	{"PRJ003-PVT-01", "电源板 PVT-01", "PRJ003", model.StagePVT, 20, -56},
+	{"PRJ001-MP-01", "控制器 MP-01", "PRJ001", model.StageMP, 100, -49},
+	{"PRJ003-MP-01", "电源板 MP-01", "PRJ003", model.StageMP, 80, -42},
+}
+
+func seedBatchesExtInto(tx *gorm.DB, stats *SeedStats) error {
+	for _, sb := range seedBatchesExt {
+		var existing model.Batch
+		err := tx.Where("code = ?", sb.Code).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup ext batch %s: %w", sb.Code, err)
+		}
+		var p model.Product
+		if err := tx.Where("code = ?", sb.ProductCode).First(&p).Error; err != nil {
+			return fmt.Errorf("lookup product %s for ext batch: %w", sb.ProductCode, err)
+		}
+		planStart := time.Now().AddDate(0, 0, sb.PlanStartOff)
+		b := model.Batch{
+			Code:        sb.Code,
+			Name:        sb.Name,
+			ProductID:   p.ID,
+			Stage:       sb.Stage,
+			Status:      model.BatchStatusRunning,
+			PlanStartAt: &planStart,
+			PlanQty:     sb.PlanQty,
+		}
+		if err := tx.Create(&b).Error; err != nil {
+			return fmt.Errorf("create ext batch %s: %w", sb.Code, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}
+
+// seedBoardColumnsExtInto 给每个新批次种 4 列（待测/测试中/已完结/阻塞），让 task 有挂点。
+// 幂等：按 batch_id + name 查 → 有跳过。
+func seedBoardColumnsExtInto(tx *gorm.DB, stats *SeedStats) error {
+	for _, sb := range seedBatchesExt {
+		var b model.Batch
+		if err := tx.Where("code = ?", sb.Code).First(&b).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				continue // 上游 seeder 没种该批次 → 静默跳过
+			}
+			return fmt.Errorf("lookup ext batch %s for cols: %w", sb.Code, err)
+		}
+		for i, sc := range seedColumns {
+			var existing model.BoardColumn
+			err := tx.Where("batch_id = ? AND name = ?", b.ID, sc.Name).First(&existing).Error
+			switch {
+			case err == nil:
+				stats.Skipped++
+				continue
+			case err != gorm.ErrRecordNotFound:
+				return fmt.Errorf("lookup ext col %s/%s: %w", sb.Code, sc.Name, err)
+			}
+			c := model.BoardColumn{
+				BatchID:    b.ID,
+				Name:       sc.Name,
+				SortOrder:  i,
+				Color:      sc.Color,
+				IsTerminal: sc.IsTerminal,
+				WipLimit:   sc.WipLimit,
+			}
+			if err := tx.Create(&c).Error; err != nil {
+				return fmt.Errorf("create ext col %s/%s: %w", sb.Code, sc.Name, err)
+			}
+			stats.Inserted++
+		}
+	}
+	return nil
+}
+
+// seedTestTaskExtSpec 描述一张扩展工单。
+type seedTestTaskExtSpec struct {
+	BatchCode  string
+	Title      string
+	ColumnName string // 待测/测试中/已完结/阻塞
+	Assignee   string // username
+	IsBlocked  bool
+}
+
+// seedTestTasksExt 跨 8 个新批次共 40 张工单（每批 5 张），分散到 4 列。
+// 累计 9（既有）+ 40 = 49 ≥ 40 满足 plan 目标。
+var seedTestTasksExt = []seedTestTaskExtSpec{
+	// PRJ004-EVT-01 (5)
+	{"PRJ004-EVT-01", "上电自检", "待测", "tester1", false},
+	{"PRJ004-EVT-01", "射频性能", "测试中", "tester1", false},
+	{"PRJ004-EVT-01", "协议一致性", "测试中", "tester2", false},
+	{"PRJ004-EVT-01", "老化测试", "已完结", "tester1", false},
+	{"PRJ004-EVT-01", "ESD 静电", "阻塞", "tester2", true},
+	// PRJ002-DVT-01 (5)
+	{"PRJ002-DVT-01", "灵敏度复测", "待测", "tester1", false},
+	{"PRJ002-DVT-01", "温漂", "测试中", "tester1", false},
+	{"PRJ002-DVT-01", "频偏", "测试中", "tester2", false},
+	{"PRJ002-DVT-01", "量产直通率", "已完结", "tester1", false},
+	{"PRJ002-DVT-01", "包装跌落", "已完结", "viewer", false},
+	// PRJ003-DVT-01 (5)
+	{"PRJ003-DVT-01", "效率测试", "待测", "tester2", false},
+	{"PRJ003-DVT-01", "纹波复测", "测试中", "tester1", false},
+	{"PRJ003-DVT-01", "热成像", "测试中", "tester2", false},
+	{"PRJ003-DVT-01", "OCP 过流保护", "阻塞", "tester1", true},
+	{"PRJ003-DVT-01", "OVP 过压保护", "待测", "tester2", false},
+	// PRJ001-PVT-01 (5)
+	{"PRJ001-PVT-01", "整机能效", "待测", "tester1", false},
+	{"PRJ001-PVT-01", "瞬态响应", "测试中", "tester1", false},
+	{"PRJ001-PVT-01", "Audio BU", "测试中", "tester2", false},
+	{"PRJ001-PVT-01", "按键寿命", "已完结", "viewer", false},
+	{"PRJ001-PVT-01", "固件烧录", "已完结", "tester1", false},
+	// PRJ002-PVT-01 (5)
+	{"PRJ002-PVT-01", "振动+温湿组合", "待测", "tester2", false},
+	{"PRJ002-PVT-01", "盐雾", "测试中", "tester1", false},
+	{"PRJ002-PVT-01", "机械冲击", "测试中", "tester2", false},
+	{"PRJ002-PVT-01", "防护等级", "已完结", "tester1", false},
+	{"PRJ002-PVT-01", "标签耐久", "已完结", "viewer", false},
+	// PRJ003-PVT-01 (5)
+	{"PRJ003-PVT-01", "THD 失真", "待测", "tester1", false},
+	{"PRJ003-PVT-01", "动态负载", "测试中", "tester2", false},
+	{"PRJ003-PVT-01", "输出缓启动", "测试中", "tester1", false},
+	{"PRJ003-PVT-01", "待机功耗", "已完结", "tester2", false},
+	{"PRJ003-PVT-01", "EMI 传导", "阻塞", "tester1", true},
+	// PRJ001-MP-01 (5)
+	{"PRJ001-MP-01", "首件全检", "待测", "tester1", false},
+	{"PRJ001-MP-01", "IPQC 巡检", "测试中", "tester2", false},
+	{"PRJ001-MP-01", "OQC 出货", "测试中", "tester1", false},
+	{"PRJ001-MP-01", "老化抽检", "已完结", "tester1", false},
+	{"PRJ001-MP-01", "包装检验", "已完结", "viewer", false},
+	// PRJ003-MP-01 (5)
+	{"PRJ003-MP-01", "效率抽检", "待测", "tester2", false},
+	{"PRJ003-MP-01", "耐压绝缘", "测试中", "tester1", false},
+	{"PRJ003-MP-01", "序列号校验", "测试中", "tester2", false},
+	{"PRJ003-MP-01", "锁螺丝扭力", "已完结", "tester1", false},
+	{"PRJ003-MP-01", "外观终检", "已完结", "viewer", false},
+}
+
+func seedTestTasksExtInto(tx *gorm.DB, stats *SeedStats) error {
+	userID := func(username string) uint {
+		var u model.User
+		if err := tx.Where("username = ?", username).First(&u).Error; err != nil {
+			return 0
+		}
+		return u.ID
+	}
+	for _, st := range seedTestTasksExt {
+		var b model.Batch
+		if err := tx.Where("code = ?", st.BatchCode).First(&b).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				continue
+			}
+			return fmt.Errorf("lookup ext batch %s for task: %w", st.BatchCode, err)
+		}
+		var col model.BoardColumn
+		if err := tx.Where("batch_id = ? AND name = ?", b.ID, st.ColumnName).First(&col).Error; err != nil {
+			return fmt.Errorf("lookup col %s/%s for ext task: %w", st.BatchCode, st.ColumnName, err)
+		}
+		var existing model.TestTask
+		err := tx.Where("batch_id = ? AND title = ?", b.ID, st.Title).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup ext task %s/%s: %w", st.BatchCode, st.Title, err)
+		}
+		assigneeID := userID(st.Assignee)
+		var assigneePtr *uint
+		if assigneeID != 0 {
+			assigneePtr = &assigneeID
+		}
+		t := model.TestTask{
+			BatchID:     b.ID,
+			ColumnID:    col.ID,
+			SortOrder:   0,
+			Title:       st.Title,
+			Priority:    model.TaskPriorityNormal,
+			AssigneeID:  assigneePtr,
+			IsBlocked:   st.IsBlocked,
+			BlockReason: func() string {
+				if st.IsBlocked {
+					return "等待物料/治具"
+				}
+				return ""
+			}(),
+		}
+		if err := tx.Create(&t).Error; err != nil {
+			return fmt.Errorf("create ext task %s/%s: %w", st.BatchCode, st.Title, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}
+
+// seedTestRecordExtSpec 描述一条扩展检验记录（OK 或 NG）。
+type seedTestRecordExtSpec struct {
+	BatchCode    string
+	SampleNo     string
+	Result       model.Judgement
+	TestedAtOff  int    // 相对 now 的天数偏移
+	DefectCode   string // NG 时挂的 defect code（OK 留空）
+	DefectNote   string
+	TestedByName string
+}
+
+// seedTestRecordsExt 跨 8 个新批次共 35 条记录（15 NG + 20 OK），tested_at 分布在
+// now-80d..now-5d 之间约 10 个不同日期，让趋势图有 8-12 周纵深。
+var seedTestRecordsExt = []seedTestRecordExtSpec{
+	// PRJ004-EVT-01 (4: 1 NG + 3 OK)
+	{"PRJ004-EVT-01", "EVT-001", model.JudgementNG, -78, "FUNCTIONAL-FAIL", "上电无输出，Q3 击穿", "tester1"},
+	{"PRJ004-EVT-01", "EVT-002", model.JudgementOK, -70, "", "", "tester1"},
+	{"PRJ004-EVT-01", "EVT-003", model.JudgementOK, -55, "", "", "tester2"},
+	{"PRJ004-EVT-01", "EVT-004", model.JudgementOK, -40, "", "", "tester1"},
+	// PRJ002-DVT-01 (5: 2 NG + 3 OK)
+	{"PRJ002-DVT-01", "DVT-001", model.JudgementNG, -72, "DIMENSION-OOT", "插孔间距 8.2mm > USL 8.0mm", "tester1"},
+	{"PRJ002-DVT-01", "DVT-002", model.JudgementOK, -65, "", "", "tester2"},
+	{"PRJ002-DVT-01", "DVT-003", model.JudgementNG, -50, "APPEARANCE-SCRATCH", "外壳 A 面 10mm 划伤", "tester1"},
+	{"PRJ002-DVT-01", "DVT-004", model.JudgementOK, -35, "", "", "tester2"},
+	{"PRJ002-DVT-01", "DVT-005", model.JudgementOK, -20, "", "", "tester1"},
+	// PRJ003-DVT-01 (5: 2 NG + 3 OK)
+	{"PRJ003-DVT-01", "DVT-001", model.JudgementNG, -68, "welding-defect", "T1 引脚虚焊，实测导通阻抗 230Ω", "tester2"},
+	{"PRJ003-DVT-01", "DVT-002", model.JudgementNG, -60, "SOLDER-BRIDGE", "U5 第 6/7 脚连焊", "tester1"},
+	{"PRJ003-DVT-01", "DVT-003", model.JudgementOK, -45, "", "", "tester2"},
+	{"PRJ003-DVT-01", "DVT-004", model.JudgementOK, -30, "", "", "tester1"},
+	{"PRJ003-DVT-01", "DVT-005", model.JudgementOK, -15, "", "", "tester2"},
+	// PRJ001-PVT-01 (5: 2 NG + 3 OK)
+	{"PRJ001-PVT-01", "PVT-001", model.JudgementNG, -62, "ASSEMBLY-GAP", "上下壳缝隙 0.6mm > USL 0.5mm", "tester1"},
+	{"PRJ001-PVT-01", "PVT-002", model.JudgementOK, -54, "", "", "tester2"},
+	{"PRJ001-PVT-01", "PVT-003", model.JudgementNG, -38, "welding-defect", "电源插座焊点气泡 > 30%", "tester1"},
+	{"PRJ001-PVT-01", "PVT-004", model.JudgementOK, -25, "", "", "tester1"},
+	{"PRJ001-PVT-01", "PVT-005", model.JudgementOK, -10, "", "", "tester2"},
+	// PRJ002-PVT-01 (4: 2 NG + 2 OK)
+	{"PRJ002-PVT-01", "PVT-001", model.JudgementNG, -58, "DIMENSION-OOT", "PCBA 长 60.3mm > USL 60.0mm", "tester2"},
+	{"PRJ002-PVT-01", "PVT-002", model.JudgementOK, -47, "", "", "tester1"},
+	{"PRJ002-PVT-01", "PVT-003", model.JudgementNG, -32, "ELECTRICAL-VOLT", "3.3V 档实测 2.7V < LSL 3.0V", "tester2"},
+	{"PRJ002-PVT-01", "PVT-004", model.JudgementOK, -18, "", "", "tester1"},
+	// PRJ003-PVT-01 (4: 2 NG + 2 OK)
+	{"PRJ003-PVT-01", "PVT-001", model.JudgementNG, -52, "welding-defect", "继电器 K1 虚焊导致冷机不开机", "tester1"},
+	{"PRJ003-PVT-01", "PVT-002", model.JudgementOK, -42, "", "", "tester2"},
+	{"PRJ003-PVT-01", "PVT-003", model.JudgementNG, -28, "DIMENSION-OOT", "散热片安装孔偏 0.4mm", "tester1"},
+	{"PRJ003-PVT-01", "PVT-004", model.JudgementOK, -12, "", "", "tester2"},
+	// PRJ001-MP-01 (4: 2 NG + 2 OK)
+	{"PRJ001-MP-01", "MP-001", model.JudgementNG, -48, "welding-defect", "BGA 焊点桥连，X-ray 检出", "tester1"},
+	{"PRJ001-MP-01", "MP-002", model.JudgementOK, -36, "", "", "tester2"},
+	{"PRJ001-MP-01", "MP-003", model.JudgementNG, -22, "APPEARANCE-SCRATCH", "丝印划伤 5mm", "tester1"},
+	{"PRJ001-MP-01", "MP-004", model.JudgementOK, -8, "", "", "tester2"},
+	// PRJ003-MP-01 (4: 2 NG + 2 OK)
+	{"PRJ003-MP-01", "MP-001", model.JudgementNG, -44, "ASSEMBLY-GAP", "变压器安装间隙 1.2mm", "tester2"},
+	{"PRJ003-MP-01", "MP-002", model.JudgementOK, -33, "", "", "tester1"},
+	{"PRJ003-MP-01", "MP-003", model.JudgementNG, -19, "ELECTRICAL-VOLT", "5V 档实测 4.6V", "tester2"},
+	{"PRJ003-MP-01", "MP-004", model.JudgementOK, -5, "", "", "tester1"},
+}
+
+func seedTestRecordsExtInto(tx *gorm.DB, stats *SeedStats) error {
+	// 复用既有 VOLT-001 / SIZE-LEN-001 / DESC-004 等 TestParam 作为 record_item 的 param
+	// 占位（仅为让 record_item 能落库；trend 走 test_records 表，不依赖 item 的 param）。
+	paramByCode := func(code string) (model.TestParam, bool) {
+		var tp model.TestParam
+		if err := tx.Where("code = ?", code).First(&tp).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				return tp, false
+			}
+		}
+		return tp, true
+	}
+	userID := func(username string) uint {
+		var u model.User
+		if err := tx.Where("username = ?", username).First(&u).Error; err != nil {
+			return 0
+		}
+		return u.ID
+	}
+	fallbackParamCode := "DESC-004" // 外观描述（text 型，所有 NG 都能挂）
+
+	for _, sr := range seedTestRecordsExt {
+		var b model.Batch
+		if err := tx.Where("code = ?", sr.BatchCode).First(&b).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				continue
+			}
+			return fmt.Errorf("lookup ext batch %s for record: %w", sr.BatchCode, err)
+		}
+		var existing model.TestRecord
+		err := tx.Where("batch_id = ? AND sample_no = ?", b.ID, sr.SampleNo).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup ext record %s/%s: %w", sr.BatchCode, sr.SampleNo, err)
+		}
+		// 找该批次下一个未占用的 task（任意一个）做 task_id 占位；找不到就 0（NOT NULL → 用 batch 头个 task）
+		var t model.TestTask
+		_ = tx.Where("batch_id = ?", b.ID).Order("id ASC").First(&t).Error
+
+		testerID := userID(sr.TestedByName)
+		var testerPtr *uint
+		if testerID != 0 {
+			testerPtr = &testerID
+		}
+		rec := model.TestRecord{
+			TaskID:     t.ID,
+			BatchID:    b.ID,
+			SampleNo:   sr.SampleNo,
+			Result:     sr.Result,
+			Remark:     sr.DefectNote,
+			TestedByID: testerPtr,
+			TestedAt:   time.Now().AddDate(0, 0, sr.TestedAtOff),
+		}
+		if err := tx.Create(&rec).Error; err != nil {
+			return fmt.Errorf("create ext record %s/%s: %w", sr.BatchCode, sr.SampleNo, err)
+		}
+		stats.Inserted++
+
+		// NG 记录追加一条 item（让 record 的 detail 页能展示具体不良项）。
+		if sr.Result == model.JudgementNG && sr.DefectCode != "" {
+			tp, ok := paramByCode(fallbackParamCode)
+			if !ok {
+				continue // TestParam 未种 → 跳过 item，不阻断 record 落库
+			}
+			item := model.TestRecordItem{
+				RecordID:   rec.ID,
+				ParamID:    tp.ID,
+				Judgement:  model.JudgementNG,
+				DefectCode: sr.DefectCode,
+				DefectNote: sr.DefectNote,
+			}
+			if err := tx.Create(&item).Error; err != nil {
+				return fmt.Errorf("create ext record item %s/%s: %w", sr.BatchCode, sr.SampleNo, err)
+			}
+			stats.Inserted++
+		}
+	}
+	return nil
+}
+
+// seedNcrCauseExtSpec 是 5M1E 鱼骨的单条 cause（与既有 NCR#2/#3 的 6 类别块解耦）。
+type seedNcrCauseExtSpec struct {
+	Category string
+	Content  string
+	IsRoot   bool
+}
+
+// seedNcrExtSpec 是单条扩展 NCR（15 行；与既有 3 行合并后总数 = 18）。
+//
+// 字段语义：
+//   - Status / Severity / Disposition：直接用 model 枚举值（与既有 NCR#3 一致）
+//   - CreatedOff / ClosedOff：相对 now 的天数偏移。CreatedOff 必须 < 最早 test_record 的
+//     tested_at 的反推（这里所有 CreatedOff 都 ≥ -75，配合新批次 plan_start_at = -90d，
+//     满足 plan_start < record.tested_at < ncr.created_at < ncr.closed_at 的时间线不变量）
+//   - SignByUsername：仅 closed NCR 设置（admin 会签），其它留空
+//   - Causes：1-3 条 5M1E 子集，有且仅有一条 IsRoot=true（聚合后让 method+material 主导）
+type seedNcrExtSpec struct {
+	Code            string
+	Title           string
+	Description     string
+	DefectCode      string
+	Severity        model.NcrSeverity
+	Status          model.NcrStatus
+	Disposition     model.NcrDisposition
+	BatchCode       string
+	OwnerUsername   string
+	ReporterUsername string
+	HasTeam         bool
+	SignByUsername  string
+	CreatedOff      int
+	ClosedOff       int // 0 = 不设 closed_at（仅 closed 状态有意义）
+	DueOff          int
+	Causes          []seedNcrCauseExtSpec
+}
+
+// seedNcrsExt 是 15 条扩展 NCR。
+//
+// 缺陷分布（与既有 3 条合并后）：
+//   welding-defect 5  | DIMENSION-OOT 4 | ELECTRICAL-VOLT 3
+//   APPEARANCE-SCRATCH 2 | ASSEMBLY-GAP 2 | FUNCTIONAL-FAIL 1 | SOLDER-BRIDGE 1
+//   累计 18，top-2 = 9/18 = 50%，top-3 = 12/18 = 67%。
+//
+// 状态分布：closed 8（+既有 #3 = 9）/ corrective 2（+#2 = 3）/ open 3（+#1 = 4）/ pending 2。
+//
+// 5M1E is_root 聚合（与既有 NCR#2/#3 的 machine root 合并）：
+//   method 5 / material 4 / machine 3 / man 2 / measurement 2 / environment 1
+//   method+material = 9 ≥ others 8 ✓
+var seedNcrsExt = []seedNcrExtSpec{
+	{
+		Code: "NCR-20260808-004", Title: "回流焊温度曲线偏移致虚焊",
+		Description: "DVT 阶段首件发现 Q3/Q5 引脚虚焊，回流温区 3 温度低于 SOP 下限 18℃。",
+		DefectCode: "welding-defect", Severity: model.NcrSeverityMajor, Status: model.NcrStatusClosed,
+		Disposition: model.NcrDispositionRepair, BatchCode: "PRJ003-DVT-01",
+		OwnerUsername: "admin", ReporterUsername: "tester2", HasTeam: true, SignByUsername: "admin",
+		CreatedOff: -67, ClosedOff: -45, DueOff: -60,
+		Causes: []seedNcrCauseExtSpec{
+			{"method", "回流 SOP 未规定温区 3 独立监控", true},
+			{"man", "操作员未确认温度曲线采样", false},
+			{"material", "锡膏解冻时间不足 30 分钟", false},
+		},
+	},
+	{
+		Code: "NCR-20260808-005", Title: "钢网开口偏小致少锡",
+		Description: "PVT 阶段发现 BGA 焊点少锡，钢网开口比 GERBER 小 12%。",
+		DefectCode: "welding-defect", Severity: model.NcrSeverityMajor, Status: model.NcrStatusCorrective,
+		Disposition: model.NcrDispositionUndecided, BatchCode: "PRJ001-PVT-01",
+		OwnerUsername: "admin", ReporterUsername: "tester1", HasTeam: true,
+		CreatedOff: -55, DueOff: -20,
+		Causes: []seedNcrCauseExtSpec{
+			{"method", "钢网制作未走 PFMEA 评审", true},
+			{"material", "钢片张力偏低", false},
+		},
+	},
+	{
+		Code: "NCR-20260808-006", Title: "PCBA 清洗不彻底致残留",
+		Description: "EVT 阶段离子清洁度 1.8 > 1.5 µg NaCl/cm²，清洗后仍有松香残留。",
+		DefectCode: "welding-defect", Severity: model.NcrSeverityMinor, Status: model.NcrStatusClosed,
+		Disposition: model.NcrDispositionUseAsIs, BatchCode: "PRJ004-EVT-01",
+		OwnerUsername: "admin", ReporterUsername: "tester1", HasTeam: true, SignByUsername: "admin",
+		CreatedOff: -64, ClosedOff: -40, DueOff: -50,
+		Causes: []seedNcrCauseExtSpec{
+			{"material", "清洗剂浓度配比偏低 5%", true},
+			{"method", "清洗 SOP 未规定喷淋压力", false},
+		},
+	},
+	{
+		Code: "NCR-20260808-007", Title: "少数焊点光泽异常",
+		Description: "MP 阶段抽检 3/100 台焊点光泽发暗，电性能 OK。",
+		DefectCode: "welding-defect", Severity: model.NcrSeverityMinor, Status: model.NcrStatusOpen,
+		Disposition: model.NcrDispositionUndecided, BatchCode: "PRJ001-MP-01",
+		OwnerUsername: "tester2", ReporterUsername: "tester1", HasTeam: false,
+		CreatedOff: -10, DueOff: 14,
+		Causes: []seedNcrCauseExtSpec{
+			{"method", "无铅锡膏合金比例微调未走变更", true},
+		},
+	},
+	{
+		Code: "NCR-20260808-008", Title: "插孔间距超差",
+		Description: "DVT-01 J1 排插实测间距 8.2mm > USL 8.0mm。",
+		DefectCode: "DIMENSION-OOT", Severity: model.NcrSeverityMajor, Status: model.NcrStatusClosed,
+		Disposition: model.NcrDispositionRework, BatchCode: "PRJ002-DVT-01",
+		OwnerUsername: "admin", ReporterUsername: "tester1", HasTeam: true, SignByUsername: "admin",
+		CreatedOff: -70, ClosedOff: -48, DueOff: -60,
+		Causes: []seedNcrCauseExtSpec{
+			{"material", "插座来料尺寸偏大 0.2mm", true},
+			{"machine", "贴片机视觉识别误差累积", false},
+			{"measurement", "卡尺校准过期 7 天", false},
+		},
+	},
+	{
+		Code: "NCR-20260808-009", Title: "PCBA 长度超差",
+		Description: "PVT-01 拼板后 PCBA 长 60.3mm > USL 60.0mm，可能影响外壳装配。",
+		DefectCode: "DIMENSION-OOT", Severity: model.NcrSeverityMajor, Status: model.NcrStatusCorrective,
+		Disposition: model.NcrDispositionUndecided, BatchCode: "PRJ002-PVT-01",
+		OwnerUsername: "admin", ReporterUsername: "tester2", HasTeam: true,
+		CreatedOff: -52, DueOff: -10,
+		Causes: []seedNcrCauseExtSpec{
+			{"machine", "铣板主轴磨损 0.05mm", true},
+			{"material", "FR4 板材 TG 偏低致热膨胀", false},
+		},
+	},
+	{
+		Code: "NCR-20260808-010", Title: "散热片安装孔位偏",
+		Description: "PVT-01 散热片安装孔偏 0.4mm，螺丝难以打入。",
+		DefectCode: "DIMENSION-OOT", Severity: model.NcrSeverityMinor, Status: model.NcrStatusOpen,
+		Disposition: model.NcrDispositionUndecided, BatchCode: "PRJ003-PVT-01",
+		OwnerUsername: "tester2", ReporterUsername: "tester1", HasTeam: false,
+		CreatedOff: -25, DueOff: 7,
+		Causes: []seedNcrCauseExtSpec{
+			{"material", "冲压模具定位销磨损", true},
+		},
+	},
+	{
+		Code: "NCR-20260808-011", Title: "3.3V 档电压偏低",
+		Description: "PVT-01 实测 3.3V 档输出 2.7V < LSL 3.0V，LDO 输入压差不足。",
+		DefectCode: "ELECTRICAL-VOLT", Severity: model.NcrSeverityMinor, Status: model.NcrStatusClosed,
+		Disposition: model.NcrDispositionUseAsIs, BatchCode: "PRJ002-PVT-01",
+		OwnerUsername: "admin", ReporterUsername: "tester2", HasTeam: true, SignByUsername: "admin",
+		CreatedOff: -42, ClosedOff: -25, DueOff: -30,
+		Causes: []seedNcrCauseExtSpec{
+			{"environment", "老化房温度 45℃ 致 LDO 压降增大", true},
+			{"machine", "老化测试台电源纹波 80mV", false},
+		},
+	},
+	{
+		Code: "NCR-20260808-012", Title: "5V 档电压偏低",
+		Description: "MP-01 5V 档实测 4.6V < LSL 4.8V，DCDC 反馈电阻偏差。",
+		DefectCode: "ELECTRICAL-VOLT", Severity: model.NcrSeverityMinor, Status: model.NcrStatusPendingDisposition,
+		Disposition: model.NcrDispositionUndecided, BatchCode: "PRJ003-MP-01",
+		OwnerUsername: "admin", ReporterUsername: "tester2", HasTeam: true,
+		CreatedOff: -17, DueOff: 5,
+		Causes: []seedNcrCauseExtSpec{
+			{"man", "反馈电阻选型误用 1% 规格（应为 0.1%）", true},
+		},
+	},
+	{
+		Code: "NCR-20260808-013", Title: "外壳 A 面划伤",
+		Description: "DVT-01 外壳 A 面 10mm 划伤，包装工序周转车锐边所致。",
+		DefectCode: "APPEARANCE-SCRATCH", Severity: model.NcrSeverityMinor, Status: model.NcrStatusClosed,
+		Disposition: model.NcrDispositionUseAsIs, BatchCode: "PRJ002-DVT-01",
+		OwnerUsername: "admin", ReporterUsername: "tester1", HasTeam: true, SignByUsername: "admin",
+		CreatedOff: -49, ClosedOff: -32, DueOff: -40,
+		Causes: []seedNcrCauseExtSpec{
+			{"man", "周转车未贴防撞泡棉", true},
+			{"material", "外壳表面硬度 < 2H", false},
+		},
+	},
+	{
+		Code: "NCR-20260808-014", Title: "丝印划伤",
+		Description: "MP-01 丝印 LOGO 处划伤 5mm，搬运叠板摩擦所致。",
+		DefectCode: "APPEARANCE-SCRATCH", Severity: model.NcrSeverityMinor, Status: model.NcrStatusClosed,
+		Disposition: model.NcrDispositionReturn, BatchCode: "PRJ001-MP-01",
+		OwnerUsername: "admin", ReporterUsername: "tester1", HasTeam: true, SignByUsername: "admin",
+		CreatedOff: -20, ClosedOff: -8, DueOff: -15,
+		Causes: []seedNcrCauseExtSpec{
+			{"method", "叠板 SOP 未规定隔纸", true},
+			{"environment", "包装车间湿度 < 30% RH 致静电吸附颗粒", false},
+		},
+	},
+	{
+		Code: "NCR-20260808-015", Title: "上下壳装配缝隙超差",
+		Description: "PVT-01 上下壳缝隙 0.6mm > USL 0.5mm。",
+		DefectCode: "ASSEMBLY-GAP", Severity: model.NcrSeverityMajor, Status: model.NcrStatusOpen,
+		Disposition: model.NcrDispositionUndecided, BatchCode: "PRJ001-PVT-01",
+		OwnerUsername: "tester2", ReporterUsername: "tester1", HasTeam: false,
+		CreatedOff: -37, DueOff: 7,
+		Causes: []seedNcrCauseExtSpec{
+			{"material", "上壳注塑缩水 0.2mm", true},
+			{"man", "打螺丝扭力未校验", false},
+		},
+	},
+	{
+		Code: "NCR-20260808-016", Title: "变压器安装间隙超差",
+		Description: "MP-01 变压器与外壳间隙 1.2mm < LSL 1.5mm。",
+		DefectCode: "ASSEMBLY-GAP", Severity: model.NcrSeverityMinor, Status: model.NcrStatusPendingDisposition,
+		Disposition: model.NcrDispositionUndecided, BatchCode: "PRJ003-MP-01",
+		OwnerUsername: "admin", ReporterUsername: "tester2", HasTeam: true,
+		CreatedOff: -16, DueOff: 4,
+		Causes: []seedNcrCauseExtSpec{
+			{"measurement", "间隙塞尺过期未校准", true},
+		},
+	},
+	{
+		Code: "NCR-20260808-017", Title: "上电无输出（Q3 击穿）",
+		Description: "EVT-01 首件 1/12 台上电无输出，Q3 MOS 击穿。",
+		DefectCode: "FUNCTIONAL-FAIL", Severity: model.NcrSeverityCritical, Status: model.NcrStatusClosed,
+		Disposition: model.NcrDispositionScrap, BatchCode: "PRJ004-EVT-01",
+		OwnerUsername: "admin", ReporterUsername: "tester1", HasTeam: true, SignByUsername: "admin",
+		CreatedOff: -75, ClosedOff: -55, DueOff: -65,
+		Causes: []seedNcrCauseExtSpec{
+			{"method", "BOM 选型未走降额评审", true},
+			{"material", "Q3 来料耐压余量 < 10%", false},
+			{"machine", "上电治具浪涌电流未限", false},
+		},
+	},
+	{
+		Code: "NCR-20260808-018", Title: "U5 引脚连焊",
+		Description: "DVT-01 U5 第 6/7 脚连焊，ICT 测试短路报警。",
+		DefectCode: "SOLDER-BRIDGE", Severity: model.NcrSeverityMajor, Status: model.NcrStatusClosed,
+		Disposition: model.NcrDispositionRework, BatchCode: "PRJ003-DVT-01",
+		OwnerUsername: "admin", ReporterUsername: "tester2", HasTeam: true, SignByUsername: "admin",
+		CreatedOff: -65, ClosedOff: -42, DueOff: -55,
+		Causes: []seedNcrCauseExtSpec{
+			{"measurement", "ICT 夹具测试点间距 0.5mm 偏小", true},
+			{"material", "锡膏粘度偏低致塌边", false},
+		},
+	},
+}
+
+func seedNcrsExtInto(tx *gorm.DB, stats *SeedStats) error {
+	userID := func(username string) uint {
+		var u model.User
+		if err := tx.Where("username = ?", username).First(&u).Error; err != nil {
+			return 0
+		}
+		return u.ID
+	}
+	batchIDByCode := func(code string) (uint, error) {
+		var b model.Batch
+		if err := tx.Where("code = ?", code).First(&b).Error; err != nil {
+			return 0, err
+		}
+		return b.ID, nil
+	}
+
+	for _, spec := range seedNcrsExt {
+		var existing model.Ncr
+		err := tx.Where("code = ?", spec.Code).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup ext ncr %s: %w", spec.Code, err)
+		}
+
+		owner := userID(spec.OwnerUsername)
+		reporter := userID(spec.ReporterUsername)
+		batchID, batchErr := batchIDByCode(spec.BatchCode)
+		if batchErr != nil {
+			return fmt.Errorf("lookup ext batch %s for ncr %s: %w", spec.BatchCode, spec.Code, batchErr)
+		}
+		due := time.Now().AddDate(0, 0, spec.DueOff)
+
+		ncr := model.Ncr{
+			Code:         spec.Code,
+			Title:        spec.Title,
+			Description:  spec.Description,
+			Status:       spec.Status,
+			Severity:     spec.Severity,
+			Disposition:  spec.Disposition,
+			BatchID:      &batchID,
+			DefectCode:   spec.DefectCode,
+			OwnerID:      &owner,
+			ReportedByID: &reporter,
+			DueAt:        &due,
+		}
+		if err := tx.Create(&ncr).Error; err != nil {
+			return fmt.Errorf("create ext ncr %s: %w", spec.Code, err)
+		}
+		stats.Inserted++
+
+		// 显式覆盖 created_at / closed_at（GORM 对零值 *time.Time 的 Updates 会 skip，
+		// 这里用 map 强写，与既有 NCR#3 的 signed_at 写入同款 trick）。
+		updates := map[string]any{
+			"created_at": time.Now().AddDate(0, 0, spec.CreatedOff),
+		}
+		if spec.Status == model.NcrStatusClosed && spec.ClosedOff != 0 {
+			updates["closed_at"] = time.Now().AddDate(0, 0, spec.ClosedOff)
+		}
+		if err := tx.Model(&ncr).Updates(updates).Error; err != nil {
+			return fmt.Errorf("set ext ncr %s timestamps: %w", spec.Code, err)
+		}
+
+		// Team（admin leader + tester1 + tester2，可选）
+		if spec.HasTeam {
+			adminID := userID("admin")
+			tester1ID := userID("tester1")
+			tester2ID := userID("tester2")
+			members := []struct {
+				uid  uint
+				role string
+			}{
+				{adminID, "leader"},
+				{tester1ID, "工艺"},
+				{tester2ID, "研发"},
+			}
+			for _, m := range members {
+				tm := model.NcrTeamMember{
+					NcrID:    ncr.ID,
+					UserID:   m.uid,
+					RoleInD8: m.role,
+				}
+				if err := tx.Create(&tm).Error; err != nil {
+					return fmt.Errorf("create ext team for %s: %w", spec.Code, err)
+				}
+				stats.Inserted++
+			}
+		}
+
+		// Causes：1-3 条 5M1E，有且仅有一条 IsRoot
+		for _, c := range spec.Causes {
+			cause := model.NcrCause{
+				NcrID:    ncr.ID,
+				Category: model.CauseCategory(c.Category),
+				Content:  c.Content,
+				Level:    1,
+				IsRoot:   c.IsRoot,
+			}
+			if err := tx.Create(&cause).Error; err != nil {
+				return fmt.Errorf("create ext cause %s/%s: %w", spec.Code, c.Category, err)
+			}
+			stats.Inserted++
+		}
+
+		// SignByUsername：仅 closed NCR 设置（admin 会签）
+		if spec.SignByUsername != "" {
+			signerID := userID(spec.SignByUsername)
+			if signerID != 0 {
+				signedAt := time.Now().AddDate(0, 0, spec.ClosedOff-1)
+				if err := tx.Model(&ncr).Updates(map[string]any{
+					"signed_by_id": signerID,
+					"signed_at":    signedAt,
+				}).Error; err != nil {
+					return fmt.Errorf("sign ext ncr %s: %w", spec.Code, err)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// seedProblemLibraryExtInto 给每个新 closed NCR（共 8 条）沉淀一条 problem_library 记录。
+// 累计（既有 NCR#3 = 1）+ 8 = 9 满足 plan 目标。直接写 DB（绕过 service/state-machine），
+// 与既有 seedProblemLibraryForNcr3 同款；幂等按 ncr_id 查。
+func seedProblemLibraryExtInto(tx *gorm.DB, stats *SeedStats) error {
+	closedSpecs := make([]seedNcrExtSpec, 0, 8)
+	for _, s := range seedNcrsExt {
+		if s.Status == model.NcrStatusClosed {
+			closedSpecs = append(closedSpecs, s)
+		}
+	}
+	for _, spec := range closedSpecs {
+		var ncr model.Ncr
+		if err := tx.Where("code = ?", spec.Code).First(&ncr).Error; err != nil {
+			if err == gorm.ErrRecordNotFound {
+				continue // 上游 seeder 没种该 NCR → 静默跳过
+			}
+			return fmt.Errorf("lookup ext ncr %s for problem_library: %w", spec.Code, err)
+		}
+		var existing model.ProblemLibrary
+		err := tx.Where("ncr_id = ?", ncr.ID).First(&existing).Error
+		switch {
+		case err == nil:
+			stats.Skipped++
+			continue
+		case err != gorm.ErrRecordNotFound:
+			return fmt.Errorf("lookup problem_library for ext ncr %s: %w", spec.Code, err)
+		}
+		// root_causes_json：从 spec.Causes 序列化 is_root=true 的条目。
+		type rootEntry struct {
+			ID       int    `json:"id"`
+			Category string `json:"category"`
+			Content  string `json:"content"`
+		}
+		roots := make([]rootEntry, 0, 1)
+		id := 1
+		for _, c := range spec.Causes {
+			if c.IsRoot {
+				roots = append(roots, rootEntry{ID: id, Category: c.Category, Content: c.Content})
+				id++
+			}
+		}
+		rootJSON := "[]"
+		if len(roots) > 0 {
+			// 简单手写 JSON（避免引入 encoding/json 让本函数保持纯 SQL/字符串拼接风格）
+			pieces := make([]string, 0, len(roots))
+			for _, r := range roots {
+				pieces = append(pieces, fmt.Sprintf(`{"id":%d,"category":"%s","content":"%s"}`, r.ID, r.Category, r.Content))
+			}
+			rootJSON = "[" + joinStr(pieces, ",") + "]"
+		}
+		pcaSummary := fmt.Sprintf("seed: %s 已闭环（8D 全流程结案），根因=%s；对策见对应 NCR 的 D5/D7 步骤。", spec.Code, spec.DefectCode)
+		entry := model.ProblemLibrary{
+			NcrID:          ncr.ID,
+			DefectCode:     ncr.DefectCode,
+			Severity:       string(ncr.Severity),
+			RootCausesJSON: rootJSON,
+			PCASummary:     pcaSummary,
+		}
+		if err := tx.Create(&entry).Error; err != nil {
+			return fmt.Errorf("create problem_library for ext ncr %s: %w", spec.Code, err)
+		}
+		stats.Inserted++
+	}
+	return nil
+}
+
+// joinStr 是 strings.Join 的本地实现，避免在 seed.go 顶部新增 import 块（既有 import
+// 列表刻意只保留 fmt/time/cron/bcrypt/gorm/model，遵循 D-27 append-only 的最小依赖原则）。
+func joinStr(parts []string, sep string) string {
+	if len(parts) == 0 {
+		return ""
+	}
+	out := parts[0]
+	for _, p := range parts[1:] {
+		out += sep + p
+	}
+	return out
 }

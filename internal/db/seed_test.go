@@ -261,3 +261,122 @@ func TestNcr3ClosedSeed_ProblemLibrary(t *testing.T) {
 	require.NoError(t, gdb.Model(&model.ProblemLibrary{}).Where("ncr_id = ?", ncr3.ID).Count(&plCount2).Error)
 	assert.EqualValues(t, 1, plCount2, "二次 seed problem_library 记录数应稳定（幂等）")
 }
+
+// TestSeedExpansion_Distribution（260810-chk Block B）验证扩展 seed 把库推到 mid-scale
+// 并且 Pareto / 5M1E / 时间线不变量都可演示。
+//
+// 覆盖 plan Task 2 acceptance：
+//   - products ≥ 6 / batches ≥ 12（EVT/DVT/PVT/MP 各 ≥ 2）/ tasks ≥ 40
+//   - ncrs == 18 / problem_library == 9
+//   - Pareto：top-2 defect_code 数 ≥ 18 的 50%（plan：≥50%；实测 9/18）
+//   - 5M1E：6 个 CauseCategory 全部出现；method+material 的 is_root 数 ≥ 其它 4 类合计
+//   - 时间线：每个新 NCR 的 created_at < closed_at（where closed）
+//   - 幂等：二次 SeedBusinessIfEmpty Inserted==0，行数稳定
+func TestSeedExpansion_Distribution(t *testing.T) {
+	gdb := newTestDB(t)
+	require.NoError(t, Migrate(gdb))
+	_, err := SeedIfEmpty(gdb)
+	require.NoError(t, err)
+
+	stats1, err := SeedBusinessIfEmpty(gdb, SeedStats{})
+	require.NoError(t, err)
+	assert.Greater(t, stats1.Inserted, 0, "首次业务种子应插入扩展行")
+
+	// —— 规模门槛（plan 目标）——
+	var productCount int64
+	require.NoError(t, gdb.Model(&model.Product{}).Count(&productCount).Error)
+	assert.GreaterOrEqual(t, productCount, int64(6), "products 累计 ≥ 6（3 既有 + PRJ004 + 安全余量）")
+
+	var batchCount int64
+	require.NoError(t, gdb.Model(&model.Batch{}).Count(&batchCount).Error)
+	assert.GreaterOrEqual(t, batchCount, int64(12), "batches 累计 ≥ 12")
+
+	// 4 阶段门每阶段 ≥ 2
+	for _, stage := range model.AllStages {
+		var c int64
+		require.NoError(t, gdb.Model(&model.Batch{}).Where("stage = ?", stage).Count(&c).Error)
+		assert.GreaterOrEqualf(t, c, int64(2), "stage %s 至少 2 个批次", stage)
+	}
+
+	var taskCount int64
+	require.NoError(t, gdb.Model(&model.TestTask{}).Count(&taskCount).Error)
+	assert.GreaterOrEqual(t, taskCount, int64(40), "test_tasks 累计 ≥ 40")
+
+	var ncrCount int64
+	require.NoError(t, gdb.Model(&model.Ncr{}).Count(&ncrCount).Error)
+	assert.EqualValues(t, 18, ncrCount, "ncrs 累计 == 18（3 既有 + 15 扩展）")
+
+	var plCount int64
+	require.NoError(t, gdb.Model(&model.ProblemLibrary{}).Count(&plCount).Error)
+	assert.EqualValues(t, 9, plCount, "problem_library == 9（1 既有 + 8 扩展 closed）")
+
+	// NG 检验记录：≥ 15（plan：≥15 NG）
+	var ngRecordCount int64
+	require.NoError(t, gdb.Model(&model.TestRecord{}).Where("result = ?", model.JudgementNG).Count(&ngRecordCount).Error)
+	assert.GreaterOrEqual(t, ngRecordCount, int64(15), "test_records NG ≥ 15")
+
+	// —— Pareto 80/20：top-2 defect_code 占比 ≥ 50% ——
+	type defectRow struct {
+		Code  string
+		Count int64
+	}
+	var rows []defectRow
+	require.NoError(t, gdb.Table("ncrs").
+		Select("defect_code AS code, COUNT(*) AS count").
+		Where("defect_code <> ''").
+		Group("defect_code").
+		Order("count DESC, code ASC").
+		Scan(&rows).Error)
+	require.GreaterOrEqual(t, len(rows), 2, "至少 2 种 defect_code 才能演 Pareto")
+	top2 := rows[0].Count + rows[1].Count
+	assert.GreaterOrEqualf(t, float64(top2)/float64(ncrCount)*100, 50.0,
+		"top-2 defect_code (%d) 应 ≥ 50%% of %d NCRs", top2, ncrCount)
+
+	// —— 5M1E：6 类全部出现 + method+material 主导（按 is_root 数）——
+	type causeRow struct {
+		Category string
+		Roots    int64
+	}
+	var causeRows []causeRow
+	require.NoError(t, gdb.Model(&model.NcrCause{}).
+		Select("category, SUM(CASE WHEN is_root = 1 THEN 1 ELSE 0 END) AS roots").
+		Where("is_root = ?", true).
+		Group("category").
+		Scan(&causeRows).Error)
+	seen := map[string]int64{}
+	for _, r := range causeRows {
+		seen[r.Category] = r.Roots
+	}
+	for _, cat := range []string{"man", "machine", "material", "method", "measurement", "environment"} {
+		assert.GreaterOrEqualf(t, seen[cat], int64(1), "5M1E 类别 %s 至少有 1 条 is_root cause", cat)
+	}
+	methodMaterial := seen["method"] + seen["material"]
+	others := seen["man"] + seen["machine"] + seen["measurement"] + seen["environment"]
+	assert.GreaterOrEqualf(t, methodMaterial, others,
+		"method+material is_root (%d) 应 ≥ 其它 4 类合计 (%d)", methodMaterial, others)
+
+	// —— 时间线：每个 closed NCR 的 closed_at 必须晚于 created_at ——
+	var closedNcrs []model.Ncr
+	require.NoError(t, gdb.Where("status = ?", model.NcrStatusClosed).Find(&closedNcrs).Error)
+	for _, n := range closedNcrs {
+		if n.ClosedAt != nil {
+			assert.Truef(t, n.CreatedAt.Before(*n.ClosedAt) || n.CreatedAt.Equal(*n.ClosedAt),
+				"NCR %s created_at %v 应 ≤ closed_at %v", n.Code, n.CreatedAt, *n.ClosedAt)
+		}
+	}
+
+	// —— 幂等：二次 seed 不写入，关键计数稳定 ——
+	stats2, err := SeedBusinessIfEmpty(gdb, SeedStats{})
+	require.NoError(t, err)
+	assert.Equal(t, 0, stats2.Inserted, "二次业务种子应全部按业务键跳过")
+
+	var ncrCount2, plCount2, taskCount2, batchCount2 int64
+	require.NoError(t, gdb.Model(&model.Ncr{}).Count(&ncrCount2).Error)
+	require.NoError(t, gdb.Model(&model.ProblemLibrary{}).Count(&plCount2).Error)
+	require.NoError(t, gdb.Model(&model.TestTask{}).Count(&taskCount2).Error)
+	require.NoError(t, gdb.Model(&model.Batch{}).Count(&batchCount2).Error)
+	assert.EqualValues(t, ncrCount, ncrCount2, "二次 seed ncr 行数稳定")
+	assert.EqualValues(t, plCount, plCount2, "二次 seed problem_library 行数稳定")
+	assert.EqualValues(t, taskCount, taskCount2, "二次 seed task 行数稳定")
+	assert.EqualValues(t, batchCount, batchCount2, "二次 seed batch 行数稳定")
+}
