@@ -5,8 +5,10 @@
 //   - el-table（type=sop/fmea/control_plan 三选 + name + owner + due）+ 增删行
 //   - Content 序列化为 JSON 数组（serializePrevent 纯函数 + 严格 try-catch）
 //   - Pitfall #11：JSON.stringify 失败 → toast「JSON 格式错误：${err.message}`」且不调 API
+//   - 责任人 owner 以 username（字符串）存入 JSON，与既有默认 'tester1' 后向兼容；
+//     选项来自 GET /api/v1/users（status=active），不再依赖硬编码 mock
 //
-// 依赖：Element Plus + ncrApi + ElMessage + serializePrevent helper
+// 依赖：Element Plus + ncrApi + ElMessage + serializePrevent helper + usersApi
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as ncrApi from '@/api/ncr'
@@ -17,7 +19,8 @@ import {
   type D7PreventRow,
   type D7PreventType,
 } from './_dstep-helpers'
-import { SEED_USERS } from './_seed-users'
+import * as usersApi from '@/api/users'
+import type { UserListItem } from '@/api/users'
 import type { NcrStep } from '@/api/ncr'
 
 const props = defineProps<{
@@ -37,6 +40,25 @@ const TYPE_OPTIONS: Array<{ value: D7PreventType; label: string }> = [
 const rows = ref<D7PreventRow[]>([])
 const submitting = ref(false)
 const loading = ref(false)
+
+// 用户选项来自真实 /users 端点；D7 owner 存 username 字符串（与既有默认 'tester1' 后向兼容）。
+const users = ref<UserListItem[]>([])
+const usersLoading = ref(false)
+const userOptions = () => users.value
+
+async function loadUsers(): Promise<void> {
+  usersLoading.value = true
+  try {
+    const env = await usersApi.listUsers({ status: 'active' })
+    if (env.code === 0) {
+      users.value = env.data.items
+    }
+  } catch (e) {
+    users.value = []
+  } finally {
+    usersLoading.value = false
+  }
+}
 
 async function loadExisting(): Promise<void> {
   loading.value = true
@@ -93,7 +115,10 @@ async function onSubmit(): Promise<void> {
   }
 }
 
-onMounted(loadExisting)
+onMounted(() => {
+  loadUsers()
+  loadExisting()
+})
 </script>
 
 <template>
@@ -116,8 +141,13 @@ onMounted(loadExisting)
       </el-table-column>
       <el-table-column label="责任人" width="180">
         <template #default="{ row }">
-          <el-select v-model="row.owner" style="width: 160px">
-            <el-option v-for="u in SEED_USERS" :key="u.label" :label="u.label" :value="u.label" />
+          <el-select v-model="row.owner" style="width: 160px" :loading="usersLoading">
+            <el-option
+              v-for="u in userOptions()"
+              :key="u.username"
+              :label="`${u.display_name}（${u.username}）`"
+              :value="u.username"
+            />
           </el-select>
         </template>
       </el-table-column>

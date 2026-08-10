@@ -5,13 +5,15 @@
 //   - Content + OwnerID + DueAt 三项必填（D-11 硬约束）
 //   - 可选 section「PCA 后库存影响」(D-19, segment='post_pca')：1 段 + inlineForm（与 D3 共用 AddScope API）
 //   - 保存 → PUT steps/D5 body {content, owner_id, due_at} + 如有 post_pca 行：addIcaScope(...{segment:'post_pca'})
+//   - 用户列表来自 GET /api/v1/users（status=active），不再依赖硬编码 mock
 //
-// 依赖：Element Plus + ncrApi + ElMessage
+// 依赖：Element Plus + ncrApi + ElMessage + usersApi
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as ncrApi from '@/api/ncr'
 import type { NcrStep, NcrIcaScope, NcrIcaAction } from '@/api/ncr'
-import { SEED_USERS } from './_seed-users'
+import * as usersApi from '@/api/users'
+import type { UserListItem } from '@/api/users'
 
 const props = defineProps<{
   ncrId: number
@@ -46,6 +48,25 @@ const postPcaForm = reactive({
 
 const submitting = ref(false)
 const loading = ref(false)
+
+// 用户选项来自真实 /users 端点。
+const users = ref<UserListItem[]>([])
+const usersLoading = ref(false)
+const userOptions = () => users.value
+
+async function loadUsers(): Promise<void> {
+  usersLoading.value = true
+  try {
+    const env = await usersApi.listUsers({ status: 'active' })
+    if (env.code === 0) {
+      users.value = env.data.items
+    }
+  } catch (e) {
+    users.value = []
+  } finally {
+    usersLoading.value = false
+  }
+}
 
 async function loadExisting(): Promise<void> {
   loading.value = true
@@ -118,7 +139,10 @@ async function onDeletePostPca(scopeId: number): Promise<void> {
   }
 }
 
-onMounted(loadExisting)
+onMounted(() => {
+  loadUsers()
+  loadExisting()
+})
 </script>
 
 <template>
@@ -137,8 +161,13 @@ onMounted(loadExisting)
         />
       </el-form-item>
       <el-form-item label="责任人" required>
-        <el-select v-model="form.owner_id" style="width: 240px">
-          <el-option v-for="u in SEED_USERS" :key="u.id" :label="u.label" :value="u.id" />
+        <el-select v-model="form.owner_id" style="width: 240px" :loading="usersLoading">
+          <el-option
+            v-for="u in userOptions()"
+            :key="u.id"
+            :label="`${u.display_name}（${u.username}）`"
+            :value="u.id"
+          />
         </el-select>
       </el-form-item>
       <el-form-item label="计划完成日" required>

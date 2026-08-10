@@ -1,19 +1,20 @@
 <script setup lang="ts">
 // DStepFormD1Team —— D1 小组组建（Phase 5 05-03 Task 1，CONTEXT §D-11 D1 + §D-16 + §D-17）。
 //
-// 设计要点（Fix 3.4 [users API 撤销]）：
-//   - 4 seed 用户硬编码 dropdown（admin / tester1 / tester2 / viewer）
+// 设计要点：
 //   - 用户选 + 角色单选（研发/品质/工艺/生产）+ is_leader switch
 //   - 同一 NCR 同用户不可重复（catch 409 ErrNcrTeamMemberExists 显示「该用户已在小组中」）
 //   - 删除行调 ncrApi.deleteTeamMember
 //   - 提交后 emit('saved') → NcrDetailView 触发 store.loadDetail
+//   - 用户列表来自 GET /api/v1/users（status=active），不再依赖硬编码 mock
 //
-// 依赖：Element Plus + ncrApi + ElMessage
+// 依赖：Element Plus + ncrApi + ElMessage + usersApi
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as ncrApi from '@/api/ncr'
 import { NCR_CODES, type NcrTeamMember } from '@/api/ncr'
-import { SEED_USERS } from './_seed-users'
+import * as usersApi from '@/api/users'
+import type { UserListItem } from '@/api/users'
 
 const props = defineProps<{
   ncrId: number
@@ -35,6 +36,26 @@ const form = ref<{ user_id: number; role_in_d8: string; is_leader: boolean }>({
 })
 const submitting = ref(false)
 const loading = ref(false)
+
+// 用户选项来自真实 /users 端点（loading 时 picker 显示 loading）。
+const users = ref<UserListItem[]>([])
+const usersLoading = ref(false)
+const userOptions = () => users.value
+
+async function loadUsers(): Promise<void> {
+  usersLoading.value = true
+  try {
+    const env = await usersApi.listUsers({ status: 'active' })
+    if (env.code === 0) {
+      users.value = env.data.items
+    }
+  } catch (e) {
+    // http 拦截器已弹；fallback 到空列表
+    users.value = []
+  } finally {
+    usersLoading.value = false
+  }
+}
 
 async function loadTeam(): Promise<void> {
   loading.value = true
@@ -89,10 +110,14 @@ async function onDelete(memberId: number): Promise<void> {
 }
 
 function userLabel(userId: number): string {
-  return SEED_USERS.find((u) => u.id === userId)?.label || `用户 #${userId}`
+  // 优先用后端返回的 row.user_display_name；否则查本地 users 列表（加载完之前显示 #id 占位）。
+  const u = userOptions().find((x) => x.id === userId)
+  if (u) return `${u.display_name}（${u.username}）`
+  return `用户 #${userId}`
 }
 
 onMounted(() => {
+  loadUsers()
   if (!props.team) loadTeam()
 })
 
@@ -148,11 +173,16 @@ watch(
     >
       <el-form label-width="80px">
         <el-form-item label="用户" required>
-          <el-select v-model="form.user_id" placeholder="选择用户" style="width: 100%">
+          <el-select
+            v-model="form.user_id"
+            placeholder="选择用户"
+            style="width: 100%"
+            :loading="usersLoading"
+          >
             <el-option
-              v-for="u in SEED_USERS"
+              v-for="u in userOptions()"
               :key="u.id"
-              :label="u.label"
+              :label="`${u.display_name}（${u.username}）`"
               :value="u.id"
             />
           </el-select>

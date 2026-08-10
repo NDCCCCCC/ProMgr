@@ -90,6 +90,35 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 	}, nil
 }
 
+// ListUsersFilter 是 ListUsers 的可选过滤条件（空 = 全部用户）。
+//
+// Role 与 ActiveOnly 都是可选的；零值 ListUsersFilter{} 返回全部用户。
+// 用于 8D D1/D5/D7 picker 等场景：UI 一般传 ActiveOnly=true 仅拉可用账号。
+type ListUsersFilter struct {
+	Role       model.Role
+	ActiveOnly bool
+}
+
+// ListUsers 按 id ASC 列出用户，可选用 Role / ActiveOnly 收窄。
+//
+// 不分页：picker 列表需要全部 active 用户（演示库 4 条；线上规模亦有限，全员可见才便于组队）。
+// PasswordHash 字段在 model 已 `json:"-"`，本方法返回的 *model.User 由 handler 层 DTO 再剥一遍
+// （defense-in-depth：handler 显式不映射 PasswordHash 到响应 DTO）。
+func (s *Service) ListUsers(ctx context.Context, f ListUsersFilter) ([]model.User, error) {
+	q := s.DB.WithContext(ctx).Order("id ASC")
+	if f.Role != "" {
+		q = q.Where("role = ?", f.Role)
+	}
+	if f.ActiveOnly {
+		q = q.Where("status = ?", model.UserStatusActive)
+	}
+	var users []model.User
+	if err := q.Find(&users).Error; err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
+	return users, nil
+}
+
 // Me 返回当前用户信息（含权限码），供 /api/v1/me 使用。
 type MeInfo struct {
 	UserID      uint        `json:"user_id"`

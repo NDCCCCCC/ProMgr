@@ -182,6 +182,13 @@ func NewRouter(dist fs.FS, authSvc *auth.Service, api *API, uploadDir string) *g
 			middleware.RequirePerm(model.PermMaterialDelete),
 			api.HandleDeleteMaterialAlt)
 
+		// —— Users list（picker 用；D-27 append-only，PermUserRead 复用，不新增 perm code）——
+		// 用于 8D D1/D5/D7 选小组/负责人；admin/tester/viewer 全员已持有 user:read。
+		v1.GET("/users",
+			middleware.JWT(authSvc),
+			middleware.RequirePerm(model.PermUserRead),
+			api.HandleListUsers)
+
 		// —— Column Schemes（Phase 4 MAT-02/03；3 endpoints；path-level 仅 JWT，
 		//    service 层校 scheme.UserID == actor.UserID ownership，admin 不豁免 D-22）——
 		colSchemes := v1.Group("/users/me/column-schemes", middleware.JWT(authSvc))
