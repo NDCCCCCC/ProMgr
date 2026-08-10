@@ -5,7 +5,7 @@
 
 面向硬件**试制 / 测试**环节的全流程管理平台：用禅道式的项目管理**骨架**，承载制造业试制的**业务实质**。产品型号对应禅道的产品，试制批次（EVT/DVT/PVT/MP 阶段门）对应迭代，测试工单对应任务，而禅道的 Bug 在这里是**异常单 NCR**，走 8D 不良处理流程。
 
-定位是**演示级 MVP**，对标"以禅道的形式管理制造业生产流程"类管理形态。既要有可演示的完整业务闭环，也要在实现中留下可讲的工程决策。
+定位是**演示级 MVP**，以禅道式的项目管理骨架承载制造业试制业务。既要有可演示的完整业务闭环，也要在实现中留下可讲的工程决策。
 
 **Core Value:** **一条完整的质量闭环必须跑通并可演示：**
 
@@ -22,7 +22,7 @@
 ### Constraints
 
 - **Timeline**: 16 人日 / 3 周 — 演示项目需在有限窗口交付，超期即失去意义
-- **Tech stack (后端)**: Go 1.24 + Gin + GORM + glebarez/sqlite + golang-jwt + robfig/cron + excelize + swaggo — 对齐目标技术栈 技术要求
+- **Tech stack (后端)**: Go 1.24 + Gin + GORM + glebarez/sqlite + golang-jwt + robfig/cron + excelize + swaggo — 对齐目标技术栈
 - **Tech stack (前端)**: Vue 3 + TypeScript + Vite + Element Plus + Pinia + ECharts + vuedraggable@next + vue-pdf-embed + SheetJS
 - **Dependencies**: **禁用 cgo 依赖** — Windows 开发机无 gcc，且 cgo 破坏交叉编译
 - **Delivery**: 单进程单二进制（`//go:embed all:web/dist`）— 制造业内网无 Docker/K8s
