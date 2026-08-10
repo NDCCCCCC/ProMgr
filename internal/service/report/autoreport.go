@@ -33,15 +33,15 @@ func NewReportServiceAdapter(svc *Service) jobs.ReportGenerator {
 	return &ReportServiceAdapter{Svc: svc}
 }
 
-// GenerateForBatch 委托给 Svc.GenerateForBatch。
+// GenerateForBatch 委托给 Svc.GenerateForBatch（已在 instance.go 中完整实装）。
 //
 // 这是 jobs.ReportGenerator 接口的唯一方法，签名与 Service.GenerateForBatch 完全对齐。
 // 不引入额外逻辑（错误转换 / retry / metrics）—— MVP 阶段调度路径已经在 dispatcher.safeInvoke
 // 层有 panic-safe + fail_count 处理，adapter 再做转换反而是 leaky abstraction。
 //
-// 06-02a RED 阶段：本方法已实装（委托到 Service.GenerateForBatch stub）。
-// 当 Service.GenerateForBatch 是 stub 时，本方法返回 stub 的错误，让 GenerateForBatch
-// 测试 RED。GREEN 阶段 Service.GenerateForBatch 实装后，本方法自动获得真实行为。
+// 历史注记：06-02a 落地时本委托方法先于 Service 业务方法存在，作为 TDD 的「先壳后肉」
+// 占位；当 instance.go 的 GenerateForBatch 实装完成后，adapter 自动获得真实行为，
+// 本文件无需任何改动。这是依赖反转（D-T-DI）+ 显式 Adapter 模式的可演价值之一。
 func (a *ReportServiceAdapter) GenerateForBatch(ctx context.Context, act actor.Actor, batchID uint, templateID uint) (uint, error) {
 	return a.Svc.GenerateForBatch(ctx, act, batchID, templateID)
 }
